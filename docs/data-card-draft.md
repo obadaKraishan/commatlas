@@ -92,9 +92,22 @@ subfield waits for the maintainer (`results/low_share_review.csv`, P18).
 - **The caveat.** With so few checks per stratum this is rough, but it gives no sign that the
   declared language misleads at scale.
 
-**SJR data (P15 D6).** The public card describes SJR membership and the edition only. The
-journal list uses the SCImago (SJR) 2025 Communication category, and SJR's quartile and rank
-stay internal until SCImago's terms for republishing them have been checked.
+**SJR data (P15 D6, P18).** The journal list uses the SCImago Journal Rank (SJR) 2025
+"Communication" category.
+- **SCImago's terms.** Its site grants that "all the information shown in the SCImago Journal
+  Country & Rank website can be used for non-commercial purposes as long as it is cited". Its
+  legal notice (<https://www.scimagojr.com/legal-notice.php>) requires "the prior written
+  authorisation" of SCImago for any "reproduction, use, exploitation, distribution and
+  commercialisation". These texts were read through search captures on 2026-11-11.
+- **So the public release carries** each journal's identifiers and its inclusion reason (in
+  the SJR 2025 Communication category), with the citation SCImago asks for: SCImago, (n.d.).
+  SJR - SCImago Journal & Country Rank [Portal]. Retrieved November 11, 2026, from
+  https://www.scimagojr.com.
+- **It carries no quartiles, ranks or SJR values** until SCImago agrees in writing. A rebuild
+  script, checked against the export's SHA-256, lets users regenerate those columns from
+  their own SCImago export ([licenses.md](licenses.md)).
+- **Licenses stay per record.** Each record keeps its own license, and a `cc-by-sa` abstract
+  keeps its share-alike terms.
 
 ## What each record holds
 

@@ -50,6 +50,22 @@ All notable changes to this project are recorded here. The format follows
   and match no JMLE-like pattern. *Communication Sciences and Disorders* has its own pre-DOI
   articles on KCI, and JTAS has its own items on eScholarship, with no duplicates. So no rule
   was added.
+- **SCImago's terms** (P18 task 7). `docs/licenses.md` and the data card quote SCImago's grant
+  (non-commercial use with citation) and its legal notice (prior written authorisation for
+  any distribution).
+  - **What public releases carry:** journal identifiers and the inclusion reason, with the
+    SCImago citation.
+  - **What they leave out:** quartiles, ranks and SJR values, until SCImago agrees in writing.
+  - **The rebuild.** A planned rebuild script regenerates those columns from a user's own
+    export, checked against its SHA-256, which `docs/journal-list.md` now gives in full.
+  - **The files.** `licenses.md` lists every tracked file, current or in history, that holds
+    SJR-derived values.
+  - **The roadmap** gains a go-public checklist: SCImago's permission, or a decision on those
+    files.
+  - **The email.** `docs/drafts/scimago-permission.md` drafts the request to SCImago for the
+    maintainer to send.
+  - **Licenses stay per record:** each record keeps its own license, and `cc-by-sa`
+    abstracts keep their share-alike terms.
 - **A coding kit** for the two human coders (P18 task 6), in `commatlas.coding`:
   - **`commatlas coding sheet --sample pilot|gold --coder XX`** writes
     `data/interim/coding/<sample>_v0_<XX>.xlsx`. It has the rows and the order of the CSV

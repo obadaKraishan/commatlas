@@ -160,8 +160,8 @@ topic is in the Communication subfield (3315), out of works with any primary top
 - **How it was downloaded.** By hand, on 2026-11-11, from scimagojr.com: Journal Rankings →
   Social Sciences → Communication → Journals → Download data. The site answers scripted
   requests with a Cloudflare challenge (HTTP 403).
-- **Where it is.** `data/external/sjr_communication_2025.csv`, which is not committed;
-  SHA-256 `e7259e6e…fc26`.
+- **Where it is.** `data/external/sjr_communication_2025.csv`, which is not committed.
+  SHA-256: `e7259e6e553e554bea12cb64858e585fd1da4f8ce96946cf634345b36647fc26`.
 - **What is in it.** 499 journals with ranks 1 to 499, all of type "journal", and 853
   distinct ISSNs. Every ISSN passes the check digit.
 - **Quartiles.** The Communication quartiles are Q1 125, Q2 126, Q3 125, Q4 118, and 5
