@@ -114,3 +114,7 @@ class Paths:
     @property
     def usage_log(self) -> Path:
         return self.data / "usage_log.csv"
+
+    @property
+    def exclusions(self) -> Path:
+        return self.data / "exclusions.csv"

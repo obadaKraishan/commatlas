@@ -11,6 +11,20 @@ All notable changes to this project are recorded here. The format follows
   `tag_scope_reason`, so 14 columns. A `no` journal is still harvested but its works are not
   tagged (P15 D1). `validate` checks them and prints the counts. ION GNSS+ and Speech
   Communication are out of the tagging scope; the other 486 included journals are in it.
+- `normalize` adds four columns: `journal_tag_scope`, `landing_page_url` (the primary
+  location's), `excluded` and `exclusion_rule`. Excluded works stay in the table, flagged. The
+  summary counts them per rule, and its other counts leave them out. It also counts the
+  tagging scope and the gold-set population (articles and reviews in scope, in English, with
+  an abstract) by quartile group and decade.
+
+### Added (S3)
+- `data/exclusions.csv` and `commatlas.exclusions`.
+  - **The file:** one row per excluded work (`work_id`) or source (`source_id`), with the
+    `rule` and a short `reason`, never a title. The loader checks the ids, the rule names,
+    the reasons and duplicates.
+  - **Use:** `normalize` applies it.
+  - **Regeneration:** `replace_rules` regenerates rules computed from the data and keeps the
+    rows added by hand.
 - `data/journals.csv` has twelve columns. `origin` (seed, aejmc_division, former_title, sjr or
   topic_share) and the journal's SJR edition, quartile and rank in the Communication category
   join the eight S1 columns. `journals validate` checks them (an origin from the list, Q1 to

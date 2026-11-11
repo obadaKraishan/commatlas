@@ -6,6 +6,7 @@ import pytest
 import responses
 
 from commatlas.cli import main
+from commatlas.exclusions import Exclusion, write_exclusions
 from commatlas.harvest import harvest_issns
 from commatlas.journals import Journal, write_journals
 from commatlas.normalize import (
@@ -65,6 +66,7 @@ def work(wid, *, year=2024, kind="article", language="en", abstract=None, best=N
         "language": language,
         "primary_location": {
             "license": primary,
+            "landing_page_url": f"https://journal.example/{wid.lower()}",
             "source": {
                 "id": "https://openalex.org/S1",
                 "display_name": "Journal A",
@@ -174,6 +176,10 @@ def test_one_row_per_work_with_the_fields(harvested, tmp_path):
     assert w2["journal_issn_l"] == "0021-9916"  # the first journal in list order wins
     assert (w3["journal_origin"], w3["journal_sjr_quartile"], w3["language"]) == ("sjr", "Q2", "de")
     assert w1["journal_sjr_quartile"] is None and w1["harvest_run_id"] == "run1"
+    assert (w1["journal_tag_scope"], w1["landing_page_url"]) == (
+        "yes",
+        "https://journal.example/w1",
+    )
     assert not (tmp_path / "interim" / "works.parquet.tmp").exists()
 
 
@@ -244,3 +250,50 @@ def test_cli_normalize_reports_missing_journals(tmp_path, monkeypatch, capsys):
     write_journals(data / "journals.csv", [A])
     assert main(["--data-dir", str(data), "normalize", "--year", "2024"]) == 2
     assert "no complete harvest" in capsys.readouterr().err
+
+
+def test_exclusions_flag_rows_and_leave_them_out_of_the_counts(harvested, tmp_path):
+    exclusions = [
+        Exclusion("W3", "", "test_rule", "an invented reason"),
+        Exclusion("", "S1", "source_rule", "every work of source S1"),
+    ]
+    out = tmp_path / "w.parquet"
+    summary = normalize([A, B], harvested, out, dates=DATES, exclusions=exclusions)
+    rows = {r["id"]: r for r in pq.read_table(out).to_pylist()}
+    assert len(rows) == 3  # flagged, never dropped
+    assert [rows[w]["excluded"] for w in ("W1", "W2", "W3")] == [True, True, True]
+    assert rows["W3"]["exclusion_rule"] == "source_rule;test_rule"
+    d = summary.to_dict()
+    assert (d["rows"], d["rows_excluded"], d["rows_in_dataset"]) == (3, 3, 0)
+    assert d["excluded_by_rule"] == {"source_rule": 3, "test_rule": 1}
+    assert d["by_type"] == {}
+
+
+def test_a_work_exclusion_leaves_the_rest_counted(harvested, tmp_path):
+    exclusions = [Exclusion("W1", "", "test_rule", "an invented reason")]
+    d = normalize([A, B], harvested, tmp_path / "w.parquet", dates=DATES, exclusions=exclusions)
+    d = d.to_dict()
+    assert (d["rows_in_dataset"], d["excluded_by_rule"]) == (2, {"test_rule": 1})
+    assert d["by_type"] == {"review": 1, "book-review": 1}
+    assert d["gold_population"] == 0  # W1 was the only English article with an abstract
+
+
+def test_the_gold_population_needs_scope_language_and_abstract(harvested, tmp_path):
+    d = normalize([A, B], harvested, tmp_path / "w.parquet", dates=DATES).to_dict()
+    assert d["gold_population_by_cell"] == {"none/2020s": 1}
+    out_of_scope = A.updated(tag_scope="no", tag_scope_reason="test")
+    d = normalize([out_of_scope, B], harvested, tmp_path / "w2.parquet", dates=DATES).to_dict()
+    assert d["gold_population"] == 0
+
+
+def test_cli_normalize_reads_the_exclusions_file(harvested, tmp_path, monkeypatch, capsys):
+    data = tmp_path / "data"
+    (data / "raw").symlink_to(harvested)
+    write_journals(data / "journals.csv", [A, B, C])
+    write_exclusions(data / "exclusions.csv", [Exclusion("W2", "", "test_rule", "invented")])
+    span = ["--from-date", DATES["from_date"], "--to-date", DATES["to_date"]]
+    assert main(["--data-dir", str(data), "normalize", *span]) == 0
+    out = capsys.readouterr().out
+    assert "excluded: 1 works ({'test_rule': 1}) by 1 rows of exclusions.csv" in out
+    (data / "exclusions.csv").write_text("bad,header\n")
+    assert main(["--data-dir", str(data), "normalize", *span]) == 2

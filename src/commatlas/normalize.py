@@ -27,6 +27,7 @@ from typing import Any
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from commatlas.exclusions import Exclusion, ExclusionIndex
 from commatlas.harvest import is_complete, iter_works, journal_dir, latest_manifest, works_query
 from commatlas.journals import Journal
 
@@ -49,6 +50,7 @@ SCHEMA = pa.schema(
         ("journal_issn_l", pa.string()),
         ("journal_origin", pa.string()),
         ("journal_sjr_quartile", pa.string()),
+        ("journal_tag_scope", pa.string()),
         ("author_count", pa.int32()),
         ("author_ids", pa.list_(pa.string())),
         ("author_names", pa.list_(pa.string())),
@@ -62,12 +64,15 @@ SCHEMA = pa.schema(
         ("oa_status", pa.string()),
         ("best_oa_license", pa.string()),
         ("primary_license", pa.string()),
+        ("landing_page_url", pa.string()),
         ("license_group", pa.string()),
         ("has_abstract", pa.bool_()),
         ("abstract", pa.string()),
         ("abstract_sha256", pa.string()),
         ("updated_date", pa.string()),
         ("harvest_run_id", pa.string()),
+        ("excluded", pa.bool_()),
+        ("exclusion_rule", pa.string()),
     ]
 )
 
@@ -159,6 +164,7 @@ def work_row(work: Mapping[str, Any], journal: Journal, run_id: str) -> dict[str
         "journal_issn_l": journal.issn_l,
         "journal_origin": journal.origin,
         "journal_sjr_quartile": journal.sjr_quartile or None,
+        "journal_tag_scope": journal.tag_scope or None,
         "author_count": len(authorships),
         "author_ids": [short_id(a.get("id")) or "" for a in authors],
         "author_names": [str(a.get("display_name") or "") for a in authors],
@@ -172,12 +178,15 @@ def work_row(work: Mapping[str, Any], journal: Journal, run_id: str) -> dict[str
         "oa_status": oa.get("oa_status"),
         "best_oa_license": best_license,
         "primary_license": primary.get("license"),
+        "landing_page_url": primary.get("landing_page_url"),
         "license_group": license_group(best_license),
         "has_abstract": abstract is not None,
         "abstract": abstract,
         "abstract_sha256": hashlib.sha256(abstract.encode()).hexdigest() if abstract else None,
         "updated_date": work.get("updated_date"),
         "harvest_run_id": run_id,
+        "excluded": False,
+        "exclusion_rule": None,
     }
 
 
@@ -186,6 +195,8 @@ class Summary:
     """Counts gathered while normalizing; every value is an aggregate."""
 
     rows: int = 0
+    rows_excluded: int = 0
+    excluded_by_rule: Counter[str] = field(default_factory=Counter)
     duplicates: int = 0
     journals_read: int = 0
     journals_missing: list[str] = field(default_factory=list)
@@ -202,10 +213,17 @@ class Summary:
     license_group: Counter[str] = field(default_factory=Counter)
     license_group_by_primary: Counter[str] = field(default_factory=Counter)
     tagging_scope: Counter[str] = field(default_factory=Counter)
+    gold_population: Counter[str] = field(default_factory=Counter)
 
     def add(self, row: Mapping[str, Any]) -> None:
-        year = str(row["publication_year"])
+        """Count one row. An excluded row counts only under its rules."""
         self.rows += 1
+        if row["excluded"]:
+            self.rows_excluded += 1
+            for rule in str(row["exclusion_rule"]).split(";"):
+                self.excluded_by_rule[rule] += 1
+            return
+        year = str(row["publication_year"])
         self.by_type[str(row["type"])] += 1
         self.by_year[year] += 1
         self.by_origin[str(row["journal_origin"])] += 1
@@ -217,7 +235,11 @@ class Summary:
         self.primary_license[str(row["primary_license"] or "none")] += 1
         self.license_group[row["license_group"]] += 1
         self.license_group_by_primary[license_group(row["primary_license"])] += 1
-        if row["type"] in ("article", "review"):
+        if row["type"] in ("article", "review") and row["journal_tag_scope"] == "yes":
+            if row["language"] == "en" and row["has_abstract"]:
+                quartile = row["journal_sjr_quartile"] or "none"
+                decade = f"{int(row['publication_year']) // 10 * 10}s"
+                self.gold_population[f"{quartile}/{decade}"] += 1
             self.tagging_scope["works"] += 1
             self.tagging_scope["with_abstract"] += bool(row["has_abstract"])
             self.tagging_scope[f"license_{row['license_group']}"] += 1
@@ -229,6 +251,10 @@ class Summary:
 
         return {
             "rows": self.rows,
+            "rows_excluded": self.rows_excluded,
+            "rows_in_dataset": self.rows - self.rows_excluded,
+            "excluded_by_rule": dict(self.excluded_by_rule.most_common()),
+            "note": "Every count below is over the works not excluded.",
             "duplicates": self.duplicates,
             "journals_read": self.journals_read,
             "journals_missing": self.journals_missing,
@@ -250,6 +276,8 @@ class Summary:
             "license_group": dict(self.license_group.most_common()),
             "license_group_by_primary_location": dict(self.license_group_by_primary.most_common()),
             "tagging_scope_article_review": dict(sorted(self.tagging_scope.items())),
+            "gold_population_by_cell": ordered(self.gold_population),
+            "gold_population": sum(self.gold_population.values()),
         }
 
 
@@ -274,6 +302,7 @@ def normalize(
     out: Path,
     *,
     dates: Mapping[str, Any],
+    exclusions: Sequence[Exclusion] = (),
     allow_missing: bool = False,
     batch_rows: int = BATCH_ROWS,
 ) -> Summary:
@@ -281,8 +310,10 @@ def normalize(
 
     Raises NormalizeError when a journal has no complete harvest for the query, unless
     ``allow_missing``. The table is written to a temporary file and moved into place at the
-    end, so a failed run leaves no half-written table.
+    end, so a failed run leaves no half-written table. Works matched by ``exclusions`` (by work
+    id, by the work's source id or by the journal's source id) stay in the table, flagged.
     """
+    index = ExclusionIndex(exclusions)
     wanted = [j for j in journals if j.include == "yes"]
     runs, missing = runs_for(wanted, Path(raw), dates)
     if missing and not allow_missing:
@@ -303,6 +334,8 @@ def normalize(
             summary.journals_read += 1
             for work in iter_works(path):
                 row = work_row(work, journal, run_id)
+                rules = index.rules_for(row["id"], row["source_id"], journal.openalex_source_id)
+                row["excluded"], row["exclusion_rule"] = bool(rules), ";".join(rules) or None
                 if not row["id"] or row["id"] in seen:
                     summary.duplicates += 1
                     continue

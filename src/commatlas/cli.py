@@ -35,6 +35,7 @@ from commatlas.estimate import (
     estimate_backfill,
     seconds_per_page_from_log,
 )
+from commatlas.exclusions import ExclusionsError
 from commatlas.harvest import (
     DEFAULT_PER_PAGE,
     MAX_PER_PAGE,
@@ -309,17 +310,20 @@ def cmd_check(args: argparse.Namespace, paths: Paths) -> int:
 
 
 def cmd_normalize(args: argparse.Namespace, paths: Paths) -> int:
+    from commatlas.exclusions import load_exclusions
     from commatlas.normalize import NormalizeError, normalize, write_summary  # pyarrow
 
     out = Path(args.out) if args.out else paths.interim / "works.parquet"
     summary_path = Path(args.summary) if args.summary else out.with_name(f"{out.stem}_summary.json")
     dates = _dates(args)
+    exclusions = load_exclusions(paths.exclusions)
     try:
         summary = normalize(
             load_journals(paths.journals),
             paths.raw,
             out,
             dates=dates,
+            exclusions=exclusions,
             allow_missing=args.allow_missing,
         )
     except NormalizeError as exc:
@@ -339,9 +343,14 @@ def cmd_normalize(args: argparse.Namespace, paths: Paths) -> int:
         f"({summary.duplicates} repeated ids dropped; "
         f"{len(summary.journals_missing)} journals missing)"
     )
+    print(
+        f"  excluded: {summary.rows_excluded} works ({d['excluded_by_rule']}) by "
+        f"{len(exclusions)} rows of {paths.exclusions.name}; the counts below leave them out"
+    )
     print(f"  types: {d['by_type']}")
     print(f"  origins: {d['by_origin']}")
-    print(f"  abstracts: {with_abstract} of {summary.rows}")
+    print(f"  abstracts: {with_abstract} of {d['rows_in_dataset']}")
+    print(f"  gold-set population: {d['gold_population']}")
     print(f"  license group (D4, best OA location): {d['license_group']}")
     print(f"  summary -> {summary_path}")
     return 0
@@ -714,6 +723,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (
         MissingKeyError,
         JournalListError,
+        ExclusionsError,
         RawDirUnavailable,
         FileNotFoundError,
         FileExistsError,
