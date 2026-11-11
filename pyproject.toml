@@ -26,10 +26,12 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Information Analysis",
 ]
 # pyalex builds the OpenAlex queries; requests carries them (see src/commatlas/client.py);
-# pyarrow writes the normalized works as Parquet (src/commatlas/normalize.py).
+# pyarrow writes the normalized works as Parquet (src/commatlas/normalize.py); reliacode loads
+# and validates the codebook (codebooks/), pinned to a commit until it is on PyPI.
 dependencies = [
     "pyalex>=0.21,<0.22",
     "pyarrow>=17",
+    "reliacode @ git+https://github.com/obadaKraishan/reliacode@5fc23bacb5a839364c1c1666162e7198d566ccf8",
     "requests>=2.31",
 ]
 
@@ -43,6 +45,11 @@ commatlas = "commatlas.cli:main"
 
 [tool.hatch.version]
 path = "src/commatlas/__init__.py"
+
+# reliacode is not on PyPI yet, so it is pinned to a commit on GitHub. PyPI refuses packages
+# with direct references, so reliacode must be released on PyPI before CommAtlas is.
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/commatlas"]

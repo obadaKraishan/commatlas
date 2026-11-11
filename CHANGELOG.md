@@ -131,6 +131,13 @@ All notable changes to this project are recorded here. The format follows
 - `docs/licenses.md`: the license of each part; the abstract policy (D4: text only under CC BY,
   CC BY-SA, CC0 or public domain, a rebuild script for the rest); the tagging-model decision
   (D6), pending until S4; and the SJR columns, whose terms must be checked before release.
+- **Dependency (S3):** reliacode (MIT), pinned to commit `5fc23ba` of
+  github.com/obadaKraishan/reliacode as a direct reference, because it is not on PyPI yet.
+  - **Why:** it loads and validates the CommAtlas codebook in reliacode's format and gives
+    its content hash.
+  - **What it brings:** pydantic and PyYAML.
+  - **Packaging:** hatchling needs `allow-direct-references` for it. PyPI refuses direct
+    references, so reliacode has to be released on PyPI before CommAtlas is.
 - **Dependency:** pyarrow (>=17) writes and reads the Parquet table, the format of the planned
   Hugging Face release. uv locks pyarrow 25.0.1 on Python 3.10 (26 dropped 3.10) and 26.0.1
   on 3.11 and later.
