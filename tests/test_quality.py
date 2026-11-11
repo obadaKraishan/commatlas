@@ -147,6 +147,20 @@ def test_shares_and_the_low_share_list_leave_out_excluded_works():
     assert shares["1050-3293"]["share"] == 0.0 and shares["1050-3293"]["works"] == 3
     low, no_works = low_share_rows([COMM, ENG, EMPTY], shares, top=1)
     assert [r["issn_l"] for r in low] == ["1050-3293"] and no_works == [EMPTY]
+
+    def entry(works):
+        return {
+            "share": 0.0,
+            "works": works,
+            "articles_reviews": works,
+            "years": [2010],
+            "works_with_topic": works,
+            "top": [("Philosophy", 1.0)],
+        }
+
+    small, big = COMM.updated(issn_l="1234-5679", name="A"), COMM.updated(name="Z")
+    ties, _ = low_share_rows([small, big], {small.issn_l: entry(5), big.issn_l: entry(50)})
+    assert [r["name"] for r in ties] == ["Z", "A"]  # equal shares: the larger journal first
     assert (low[0]["subfield_1"], low[0]["share_1"], low[0]["works_with_topic"]) == (
         "Aerospace Engineering",
         "1.000",

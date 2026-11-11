@@ -205,12 +205,13 @@ def communication_shares(
 def low_share_rows(
     journals: Sequence[Journal], shares: Mapping[str, Mapping[str, Any]], *, top: int = 60
 ) -> tuple[list[dict[str, Any]], list[Journal]]:
-    """The ``top`` included journals with the lowest Communication share, and those with no
-    works to compute it from."""
+    """The ``top`` included journals with the lowest Communication share (ties: the larger
+    journals first), and those with no works to compute it from."""
     included = [j for j in journals if j.include == "yes"]
     scored = [j for j in included if shares.get(j.issn_l, {}).get("share") is not None]
     no_works = [j for j in included if j not in scored]
-    scored.sort(key=lambda j: (shares[j.issn_l]["share"], j.name))
+    # Lowest share first; among equal shares, the journals with the most works first.
+    scored.sort(key=lambda j: (shares[j.issn_l]["share"], -shares[j.issn_l]["works"], j.name))
     out = []
     for j in scored[:top]:
         s = shares[j.issn_l]
