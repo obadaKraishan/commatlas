@@ -273,9 +273,11 @@ def test_propose_applies_the_thresholds_and_skips_known_journals(mocked, make_cl
         headers=HEADERS_OK,
     )
     known = [journal("Seed Journal", "0021-9916", ["0021-9916"], sid="S1")]
-    proposals, stats = propose_journals(
+    proposals, stats, pool = propose_journals(
         make_client(), known, from_date="2000-01-01", to_date="2026-11-10"
     )
+    assert [c.source_id for c in pool] == ["S1", "S2", "S3", "S4"]  # S5 is below the floor
+    assert round(pool[2].share, 3) == 0.375
     assert [p.source_id for p in proposals] == ["S2"]
     p = proposals[0]
     assert (p.communication_works, p.works_with_topic, p.works, round(p.share, 3)) == (
@@ -287,6 +289,7 @@ def test_propose_applies_the_thresholds_and_skips_known_journals(mocked, make_cl
     assert p.tier == "strong" and p.country_code == "GB" and p.is_in_doaj is True
     assert stats == {
         "sources_with_communication_works": 5,
+        "communication_floor": 101,
         "sources_checked": 4,
         "sources_passing": 2,  # S1 (known) and S2; S3 share 37.5%; S4 has 160 < 200 works
         "already_listed": 1,

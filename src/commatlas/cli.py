@@ -220,7 +220,7 @@ def cmd_journals_propose(args: argparse.Namespace, paths: Paths) -> int:
         proposals = [c for c in candidates_from_csv(args.from_evidence) if c.source_id not in known]
         stats = {"from_evidence": str(args.from_evidence), "proposed": len(proposals)}
     else:
-        proposals, stats = propose_journals(
+        proposals, stats, pool = propose_journals(
             _client(args, paths, "propose"),
             journals,
             from_date=args.from_date,
@@ -231,6 +231,13 @@ def cmd_journals_propose(args: argparse.Namespace, paths: Paths) -> int:
     since = int(args.from_date[:4])
     merged, skipped = merge_proposals(journals, proposals, since_year=since)
     print(json.dumps({**stats, "skipped_duplicates": len(skipped)}, indent=2))
+    if args.pool and not args.from_evidence:
+        known = {j.openalex_source_id for j in journals}
+        rows = [{**c.to_dict(), "listed": c.source_id in known} for c in pool]
+        with Path(args.pool).open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(rows[0]) if rows else ["source_id"])
+            writer.writeheader()
+            writer.writerows(rows)
     if args.evidence and not args.from_evidence:
         rows = [c.to_dict() for c in proposals]
         with Path(args.evidence).open("w", newline="", encoding="utf-8") as handle:
@@ -318,6 +325,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--from-evidence", type=Path, help="re-merge from a saved evidence CSV (no API calls)"
     )
+    p.add_argument("--pool", help="write every checked source, with its share, here")
     _add_dates(p, year=False)
     p.set_defaults(func=cmd_journals_propose)
     return parser

@@ -21,7 +21,12 @@ from commatlas.usage import credits_to_usd
 def group_counts(
     client: OpenAlexClient, query_url: str, group_by: str, *, purpose: str
 ) -> list[dict[str, Any]]:
-    """All groups of a query, following group-by cursor paging. Returns key, name and count."""
+    """Every group of a query, following group-by cursor paging. Returns key, name and count.
+
+    Cursor paging is what makes the list complete: without a cursor OpenAlex returns only the
+    top ``per_page`` groups by count, and with one it returns all groups in key order, not by
+    count (checked live on 2026-11-11). So there is no early stop by count.
+    """
     groups: list[dict[str, Any]] = []
     cursor: str | None = "*"
     while cursor is not None:

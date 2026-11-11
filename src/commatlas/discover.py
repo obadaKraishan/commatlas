@@ -282,14 +282,18 @@ def propose_journals(
     to_date: str,
     min_works: int = 200,
     min_share: float = 0.5,
-) -> tuple[list[Candidate], dict[str, int]]:
-    """Candidates not already in ``known``, sorted by Communication works. Also returns stats."""
+) -> tuple[list[Candidate], dict[str, int], list[Candidate]]:
+    """Candidates not already in ``known``, sorted by Communication works.
+
+    Also returns stats, and every checked source (``pool``, with its share) so that other
+    thresholds can be compared without new calls.
+    """
+    # A share above min_share of at least min_works works needs more than min_works * min_share
+    # Communication works (works_with_topic <= works), so smaller sources are never checked.
+    floor = int(min_works * min_share) + 1
     comm = communication_sources(client, from_date=from_date, to_date=to_date)
     known_ids = {j.openalex_source_id for j in known if j.openalex_source_id}
     known_issns = {i for j in known for i in j.issns}
-    # share > min_share with works_with_topic >= ... needs more than min_works * min_share
-    # Communication works, since works_with_topic <= works.
-    floor = int(min_works * min_share) + 1
     pool = sorted(sid for sid, c in comm.items() if c.communication_works >= floor)
     with_topic = source_work_counts(
         client, pool, from_date=from_date, to_date=to_date, with_topic=True
@@ -327,12 +331,13 @@ def propose_journals(
     proposals.sort(key=lambda c: (-c.communication_works, c.name))
     stats = {
         "sources_with_communication_works": len(comm),
+        "communication_floor": floor,
         "sources_checked": len(pool),
         "sources_passing": len(passing),
         "already_listed": len(passing) - len(proposals),
         "proposed": len(proposals),
     }
-    return proposals, stats
+    return proposals, stats, [comm[sid] for sid in pool]
 
 
 def merge_proposals(
