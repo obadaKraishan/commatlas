@@ -357,9 +357,17 @@ def merge_sjr(
             claimed[at] = sjr
             by_rank[(edition, str(sjr.rank))] = at
             if row.origin == "topic_share":
+                # An S1 proposal may lack a valid ISSN-L (OpenAlex had a bad one); take the
+                # match's, with any of the match's ISSNs that no other row holds.
+                issn_l = row.issn_l or m.issn_l
+                extra = [i for i in m.issns if by_issn.get(i, at) == at]
+                issns = tuple(dict.fromkeys([issn_l, *row.issns, *extra]))
+                by_issn.update({i: at for i in issns})
                 rows[at] = row.updated(
                     origin="sjr",
                     include="yes",
+                    issn_l=issn_l,
+                    issns=issns,
                     publisher=row.publisher or sjr.publisher,
                     reason=f"{note}; {found}; also an S1 topic-share proposal: {row.reason}",
                     **sjr_fields,

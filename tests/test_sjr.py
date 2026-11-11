@@ -307,6 +307,20 @@ def test_merge_applies_the_sjr_rule_and_retires_other_proposals():
     assert stats2["already merged"] == 6
 
 
+def test_a_proposal_without_an_issn_l_takes_the_matched_one():
+    # S1 left out OpenAlex's invalid ISSN-L for Press/Politics, so the row had none
+    row = journal("Press/Politics", "S8", ["1940-1612", "1940-1620"], "topic_share", "pending")
+    row = row.updated(issn_l="")
+    m = matched(1, "International Journal of Press/Politics", "S8", ["1940-1612", "1940-1620"])
+    rows, _ = merge_sjr([row], [m], edition="2025", size=1, checked_on="2026-11-11")
+    assert check_journals(rows) == []
+    assert (rows[0].include, rows[0].issn_l, rows[0].issns) == (
+        "yes",
+        "1940-1612",
+        ("1940-1612", "1940-1620"),
+    )
+
+
 def test_a_discontinued_journal_is_noted_in_its_reason():
     m = matched(9, "Gone Journal", "S20", ["1041-0236"])
     m.sjr = sjr(9, "Gone Journal", ["1041-0236"], quartile="", discontinued=True)
