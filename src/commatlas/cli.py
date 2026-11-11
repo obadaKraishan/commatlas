@@ -1,0 +1,340 @@
+"""Command line: ``commatlas usage | count | harvest | estimate | journals ...``.
+
+Exit codes: 0 success, 1 an error, 2 bad input or a list that fails validation, 3 a budget stop.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import sys
+from collections.abc import Sequence
+from datetime import date
+from pathlib import Path
+
+from commatlas import __version__
+from commatlas.client import OpenAlexClient, OpenAlexError, StopHarvest
+from commatlas.config import MissingKeyError, Paths, load_api_key
+from commatlas.discover import (
+    apply_verification,
+    merge_proposals,
+    propose_journals,
+    verify_journal,
+)
+from commatlas.estimate import count, estimate_backfill, seconds_per_page_from_log
+from commatlas.harvest import (
+    DEFAULT_PER_PAGE,
+    MAX_PER_PAGE,
+    RawDirUnavailable,
+    add_params,
+    harvest_issns,
+    works_query,
+)
+from commatlas.journals import (
+    JournalListError,
+    find_journal,
+    load_journals,
+    normalize_issn,
+    write_journals,
+)
+from commatlas.usage import DEFAULT_DAILY_CAP_USD, UsageLog, credits_to_usd, utc_now
+
+EXIT_ERROR, EXIT_INPUT, EXIT_BUDGET = 1, 2, 3
+
+
+def _run_id(command: str) -> str:
+    return f"{utc_now():%Y%m%dT%H%M%SZ}-{command}"
+
+
+def _client(args: argparse.Namespace, paths: Paths, command: str) -> OpenAlexClient:
+    return OpenAlexClient(
+        load_api_key(), UsageLog(paths.usage_log), run_id=_run_id(command), cap_usd=args.cap
+    )
+
+
+def _dates(args: argparse.Namespace) -> dict[str, object]:
+    if getattr(args, "year", None) is not None:
+        return {"year": args.year}
+    return {"from_date": args.from_date, "to_date": args.to_date}
+
+
+# -- commands --------------------------------------------------------------------------------
+
+
+def cmd_usage(args: argparse.Namespace, paths: Paths) -> int:
+    day = args.day or f"{utc_now():%Y-%m-%d}"
+    log = UsageLog(paths.usage_log)
+    rows = [r for r in log.rows() if r.get("date_utc") == day]
+    credits = log.credits_on(day)
+    print(
+        f"{day} (UTC): {len(rows)} logged responses, {credits} credits = "
+        f"${credits_to_usd(credits):.4f}"
+    )
+    print(
+        f"cap: ${args.cap:.2f}; left under the cap: "
+        f"${max(0.0, args.cap - credits_to_usd(credits)):.4f}"
+    )
+    last = next((r for r in reversed(rows) if r.get("remaining")), None)
+    if last:
+        print(
+            f"last server report: limit {last['daily_limit']}, "
+            f"remaining {last['remaining']} credits"
+        )
+    return 0
+
+
+def cmd_count(args: argparse.Namespace, paths: Paths) -> int:
+    issns = [normalize_issn(i) for i in args.issn]
+    url = works_query(issns, **_dates(args)).url
+    if args.corpus:
+        url = add_params(url, corpus=args.corpus)
+    n = count(_client(args, paths, "count"), url, purpose=f"count corpus={args.corpus or 'core'}")
+    print(f"{n} works ({url})")
+    return 0
+
+
+def cmd_harvest(args: argparse.Namespace, paths: Paths) -> int:
+    journals = load_journals(paths.journals)
+    if args.all:
+        targets = [j for j in journals if j.include == "yes"]
+    else:
+        targets = []
+        for issn in args.issn:
+            journal = find_journal(journals, issn)
+            if journal is None:
+                print(f"error: {issn} is not in {paths.journals}", file=sys.stderr)
+                return EXIT_INPUT
+            if journal.include != "yes" and not args.allow_pending:
+                print(
+                    f"error: {journal.name} is include={journal.include}; only include=yes "
+                    "journals are harvested (or pass --allow-pending)",
+                    file=sys.stderr,
+                )
+                return EXIT_INPUT
+            targets.append(journal)
+    client = _client(args, paths, "harvest")
+    for journal in targets:
+        result = harvest_issns(
+            client,
+            issn_l=journal.issn_l,
+            name=journal.name,
+            issns=journal.harvest_issns,
+            raw_dir=paths.raw,
+            run_id=client.run_id,
+            per_page=args.per_page,
+            max_pages=args.max_pages,
+            **_dates(args),
+        )
+        state = "complete" if result.complete else f"STOPPED ({result.stop_reason})"
+        print(
+            f"{journal.name} [{journal.issn_l}]: {result.works} works "
+            f"({result.unique_ids} unique; meta.count {result.meta_count}) "
+            f"in {result.pages} pages, "
+            f"{result.credits} credits = ${result.cost_usd:.4f}, {result.elapsed_s:.1f} s, {state}"
+        )
+        print(f"  -> {paths.raw / 'works' / journal.issn_l / result.jsonl}")
+        if result.stopped:
+            return EXIT_BUDGET if "max_pages" not in result.stop_reason else 0
+    return 0
+
+
+def cmd_estimate(args: argparse.Namespace, paths: Paths) -> int:
+    journals = [j for j in load_journals(paths.journals) if j.include == "yes"]
+    log = UsageLog(paths.usage_log)
+    spp = args.seconds_per_page or seconds_per_page_from_log(log.rows(), purpose_prefix="harvest")
+    est = estimate_backfill(
+        _client(args, paths, "estimate"),
+        journals,
+        from_date=args.from_date,
+        to_date=args.to_date,
+        per_page=args.per_page,
+        seconds_per_page=spp,
+    )
+    for j in sorted(est.journals, key=lambda j: -j.works):
+        print(f"{j.works:>7} works {j.pages:>5} pages  {j.name} [{j.issn_l}]")
+    for u in est.unmatched_sources:
+        print(f"  note: {u['works']} works under {u['source_id']} ({u['name']}), not in the list")
+    print(
+        f"total: {est.works} works, {est.pages} pages, {est.credits} credits = "
+        f"${est.cost_usd:.4f}, about {est.seconds / 60:.1f} min at {spp} s/page"
+    )
+    if args.json:
+        Path(args.json).write_text(json.dumps(est.to_dict(), indent=2) + "\n", encoding="utf-8")
+    return 0
+
+
+def cmd_journals_validate(args: argparse.Namespace, paths: Paths) -> int:
+    journals = load_journals(paths.journals)
+    counts = {v: sum(1 for j in journals if j.include == v) for v in ("yes", "pending", "no")}
+    print(f"{paths.journals}: {len(journals)} journals OK ({counts})")
+    return 0
+
+
+def cmd_journals_verify(args: argparse.Namespace, paths: Paths) -> int:
+    journals = load_journals(paths.journals, strict=False)
+    wanted = set(args.include.split(","))
+    client = _client(args, paths, "verify")
+    out, report, bad = [], [], 0
+    for journal in journals:
+        if journal.include not in wanted or not journal.issns:
+            out.append(journal)
+            continue
+        result = verify_journal(client, journal)
+        bad += not result.ok
+        mark = "ok " if result.ok else "BAD"
+        print(
+            f"{mark} {journal.name} -> {result.source_id} {result.openalex_name!r} {result.issn_l}"
+        )
+        for problem in result.problems:
+            print(f"      {problem}")
+        report.append(result)
+        if args.write:
+            journal = apply_verification(journal, result)
+        out.append(journal)
+    if args.write:
+        write_journals(paths.journals, out)
+    if args.report:
+        rows = [
+            {
+                **r.__dict__,
+                "issns": ";".join(r.issns),
+                "societies": ";".join(r.societies),
+                "problems": " | ".join(r.problems),
+            }
+            for r in report
+        ]
+        with Path(args.report).open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(rows[0]) if rows else ["name"])
+            writer.writeheader()
+            writer.writerows(rows)
+    print(f"{len(report)} checked, {bad} with problems")
+    return 0 if bad == 0 else EXIT_ERROR
+
+
+def cmd_journals_propose(args: argparse.Namespace, paths: Paths) -> int:
+    journals = load_journals(paths.journals, strict=False)
+    proposals, stats = propose_journals(
+        _client(args, paths, "propose"),
+        journals,
+        from_date=args.from_date,
+        to_date=args.to_date,
+        min_works=args.min_works,
+        min_share=args.min_share,
+    )
+    since = int(args.from_date[:4])
+    merged, skipped = merge_proposals(journals, proposals, since_year=since)
+    print(json.dumps({**stats, "skipped_duplicates": len(skipped)}, indent=2))
+    if args.evidence:
+        rows = [c.to_dict() for c in proposals]
+        with Path(args.evidence).open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(rows[0]) if rows else ["source_id"])
+            writer.writeheader()
+            writer.writerows(rows)
+    if args.write:
+        write_journals(paths.journals, merged)
+        print(f"wrote {len(merged) - len(journals)} pending rows to {paths.journals}")
+    return 0
+
+
+# -- parser ----------------------------------------------------------------------------------
+
+
+def _add_dates(p: argparse.ArgumentParser, *, year: bool) -> None:
+    if year:
+        p.add_argument("--year", type=int, help="publication year (instead of a date range)")
+    p.add_argument(
+        "--from-date", default="2000-01-01", help="first publication date (default 2000-01-01)"
+    )
+    p.add_argument(
+        "--to-date", default=date.today().isoformat(), help="last publication date (default today)"
+    )
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="commatlas", description=__doc__)
+    parser.add_argument("--version", action="version", version=f"commatlas {__version__}")
+    parser.add_argument("--data-dir", type=Path, help="data directory (default ./data)")
+    parser.add_argument(
+        "--cap",
+        type=float,
+        default=DEFAULT_DAILY_CAP_USD,
+        help=f"daily OpenAlex spending cap in USD, UTC day (default {DEFAULT_DAILY_CAP_USD:.2f})",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("usage", help="show the day's logged OpenAlex cost")
+    p.add_argument("--day", help="UTC date YYYY-MM-DD (default today)")
+    p.set_defaults(func=cmd_usage)
+
+    p = sub.add_parser("count", help="count works for ISSNs and dates (1 credit)")
+    p.add_argument("--issn", action="append", required=True)
+    p.add_argument("--corpus", choices=["core", "all", "expansion"], help="OpenAlex works corpus")
+    _add_dates(p, year=True)
+    p.set_defaults(func=cmd_count)
+
+    p = sub.add_parser("harvest", help="harvest works to data/raw/ as JSONL")
+    who = p.add_mutually_exclusive_group(required=True)
+    who.add_argument("--issn", action="append", help="a journal's ISSN (repeatable)")
+    who.add_argument("--all", action="store_true", help="every include=yes journal")
+    p.add_argument("--allow-pending", action="store_true", help="also allow include=pending rows")
+    p.add_argument(
+        "--per-page",
+        type=int,
+        default=DEFAULT_PER_PAGE,
+        help=f"results per page, 1 to {MAX_PER_PAGE} (default {DEFAULT_PER_PAGE}, supported max)",
+    )
+    p.add_argument("--max-pages", type=int, help="stop each journal after this many pages")
+    _add_dates(p, year=True)
+    p.set_defaults(func=cmd_harvest)
+
+    p = sub.add_parser("estimate", help="estimate a backfill of the include=yes journals")
+    p.add_argument("--per-page", type=int, default=DEFAULT_PER_PAGE)
+    p.add_argument("--seconds-per-page", type=float, help="default: the median from the usage log")
+    p.add_argument("--json", help="write the estimate as JSON here")
+    _add_dates(p, year=False)
+    p.set_defaults(func=cmd_estimate)
+
+    journals = sub.add_parser("journals", help="validate, verify or extend data/journals.csv")
+    jsub = journals.add_subparsers(dest="journals_command", required=True)
+    p = jsub.add_parser("validate", help="check the list (no network)")
+    p.set_defaults(func=cmd_journals_validate)
+    p = jsub.add_parser("verify", help="check rows against OpenAlex (free lookups)")
+    p.add_argument("--include", default="yes,pending", help="which include values to check")
+    p.add_argument("--write", action="store_true", help="fill ISSN-L, ISSNs, source id, publisher")
+    p.add_argument("--report", help="write a CSV report here")
+    p.set_defaults(func=cmd_journals_verify)
+    p = jsub.add_parser("propose", help="propose Communication-subfield journals (group-bys)")
+    p.add_argument("--min-works", type=int, default=200)
+    p.add_argument("--min-share", type=float, default=0.5)
+    p.add_argument("--write", action="store_true", help="append proposals as include=pending")
+    p.add_argument("--evidence", help="write the candidates' evidence CSV here")
+    _add_dates(p, year=False)
+    p.set_defaults(func=cmd_journals_propose)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    paths = Paths(args.data_dir) if args.data_dir else Paths.default()
+    try:
+        return args.func(args, paths)
+    except StopHarvest as exc:
+        print(f"stopped: {exc}", file=sys.stderr)
+        return EXIT_BUDGET
+    except (
+        MissingKeyError,
+        JournalListError,
+        RawDirUnavailable,
+        FileNotFoundError,
+        ValueError,
+    ) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    except OpenAlexError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+
+
+if __name__ == "__main__":
+    sys.exit(main())
