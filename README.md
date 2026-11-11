@@ -45,6 +45,9 @@ following:
   divisions, and methods. It is a draft.
 - **A gold set** of 300 works and a 30-work pilot, seeded and weighted, ready for two human
   coders.
+- **A coding kit** for the coders (S3b): spreadsheet sheets with a dropdown per variable, a
+  check for returned sheets, and a coder guide
+  ([docs/share/coder-guide.pdf](docs/share/coder-guide.pdf)).
 - **A draft data card** ([docs/data-card-draft.md](docs/data-card-draft.md)) and the license
   plan ([docs/licenses.md](docs/licenses.md)).
 

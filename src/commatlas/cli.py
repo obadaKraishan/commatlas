@@ -586,6 +586,140 @@ def cmd_coding_csv(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def cmd_coding_sheet(args: argparse.Namespace, paths: Paths) -> int:
+    """Write a coder's xlsx sheet from the blank CSV sheet: the same rows in the same order,
+    with dropdowns, the method flags at "absent", and the journal, year and bookkeeping
+    columns hidden (P18)."""
+    import reliacode
+
+    from commatlas.codebook import coding_columns, label
+    from commatlas.coding import CODER_RE, CodingError, coded_cells, read_sheet, write_xlsx
+
+    coder = args.coder.upper()
+    if not CODER_RE.match(coder):
+        print(
+            f"error: --coder takes 2 to 4 letters (initials), not {args.coder!r}", file=sys.stderr
+        )
+        return EXIT_INPUT
+    coding = paths.interim / "coding"
+    source = coding / f"{args.sample}_{args.version}.csv"
+    target = coding / f"{args.sample}_{args.version}_{coder}.xlsx"
+    try:
+        codebook = _codebook(args)
+        rows = read_sheet(source)
+    except (reliacode.CodebookError, CodingError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    variables, current = coding_columns(codebook), label(codebook)
+    labels = sorted({r.get("codebook", "") for r in rows})
+    if labels != [current]:
+        print(
+            f"error: {source.name} was written under {', '.join(labels) or 'no codebook'}, not "
+            f"{current}; rewrite it first with `commatlas coding csv --force`",
+            file=sys.stderr,
+        )
+        return EXIT_INPUT
+    filled = coded_cells(source, variables)
+    if filled:
+        print(
+            f"error: {source} holds {filled} codes; a coder's sheet starts blank", file=sys.stderr
+        )
+        return EXIT_INPUT
+    if target.exists():
+        filled = coded_cells(target, variables)
+        if filled:
+            print(f"error: {target} holds {filled} codes; move it away first", file=sys.stderr)
+            return EXIT_INPUT
+        if not args.force:
+            print(f"error: {target} exists; pass --force to rewrite it", file=sys.stderr)
+            return EXIT_INPUT
+    write_xlsx(target, rows, codebook, coder=coder, sample=args.sample, codebook_label=current)
+    print(
+        f"wrote {target}: {len(rows)} works, in the order of {source.name}, for coder {coder}; "
+        f"codebook {current}"
+    )
+    return 0
+
+
+def cmd_coding_check(args: argparse.Namespace, paths: Paths) -> int:
+    """Check a returned coding sheet (.xlsx or .csv) against the design file and the codebook.
+    Problems are printed by work id and variable; titles, abstracts and notes never are."""
+    import reliacode
+
+    from commatlas.codebook import coding_columns, label
+    from commatlas.coding import CodingError, check_rows, read_design, read_sheet
+
+    path = Path(args.file)
+    try:
+        codebook = _codebook(args)
+        rows = read_sheet(path)
+        design = read_design(paths.data / "gold" / f"samples_{args.version}.csv")
+    except (reliacode.CodebookError, CodingError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    result = check_rows(
+        rows, design, codebook, codebook_label=label(codebook), complete=args.complete
+    )
+    coders = ", ".join(c for c in result.coders if c) or "none"
+    print(
+        f"{path.name}: {result.rows} rows, sample {result.sample or 'unknown'} "
+        f"({result.expected} works in the design), coder {coders}"
+    )
+    cells = result.rows * len(coding_columns(codebook))
+    blank = sum(result.not_coded.values())
+    if blank:
+        print(f"not coded: {blank} of {cells} cells")
+        for name, n in result.not_coded.items():
+            print(f"  {name:<36}{n:>5}")
+    else:
+        print(f"coded: all {cells} cells")
+    if result.problems:
+        print(f"{len(result.problems)} problems:")
+        for problem in result.problems:
+            print(f"  {problem}")
+        return 1
+    print("no problems")
+    return 0
+
+
+def cmd_coding_guide(args: argparse.Namespace, paths: Paths) -> int:
+    """Write the coder guide, docs/share/coder-guide.html, and print it to PDF with headless
+    Chrome when one is installed (P18)."""
+    import subprocess
+
+    import reliacode
+
+    from commatlas.codebook import label
+    from commatlas.coding import CodingError, find_chrome, guide_html, print_pdf
+
+    try:
+        codebook = _codebook(args)
+    except (reliacode.CodebookError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    out = Path(args.out) if args.out else Path("docs/share/coder-guide.html")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    page = guide_html(
+        codebook, codebook_label=label(codebook), generated_on=f"{utc_now():%Y-%m-%d}"
+    )
+    out.write_text(page, encoding="utf-8")
+    print(f"wrote {out} (codebook {label(codebook)})")
+    if args.no_pdf:
+        return 0
+    chrome = find_chrome()
+    if chrome is None:
+        print("note: no Chrome or Chromium found, so no PDF was printed")
+        return 0
+    pdf = out.with_suffix(".pdf")
+    try:
+        print_pdf(out, pdf, chrome)
+    except (subprocess.SubprocessError, CodingError, OSError) as exc:
+        print(f"error: printing the PDF failed: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    print(f"wrote {pdf} ({pdf.stat().st_size:,} bytes) with headless Chrome")
+    return 0
+
+
 def cmd_language_check(args: argparse.Namespace, paths: Paths) -> int:
     """The weighted share of wrongly declared languages, from the filled sample (P15 D7)."""
     from commatlas.sample import language_error_rate
@@ -1095,6 +1229,24 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
     p.add_argument("--force", action="store_true", help="rewrite an existing blank sheet")
     p.set_defaults(func=cmd_coding_csv)
+    p = csub.add_parser("sheet", help="write a coder's xlsx sheet, with dropdowns")
+    p.add_argument("--sample", choices=["pilot", "gold"], required=True)
+    p.add_argument("--coder", required=True, help="the coder's initials (2 to 4 letters)")
+    p.add_argument("--version", default="v0", help="the design version (default v0)")
+    p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
+    p.add_argument("--force", action="store_true", help="rewrite an existing blank sheet")
+    p.set_defaults(func=cmd_coding_sheet)
+    p = csub.add_parser("check", help="check a returned sheet (.xlsx or .csv); never prints text")
+    p.add_argument("file", help="the returned sheet")
+    p.add_argument("--version", default="v0", help="the design version (default v0)")
+    p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
+    p.add_argument("--complete", action="store_true", help="a blank cell is a problem too")
+    p.set_defaults(func=cmd_coding_check)
+    p = csub.add_parser("guide", help="write the coder guide (HTML, and PDF with Chrome)")
+    p.add_argument("--out", help="the HTML file (default docs/share/coder-guide.html)")
+    p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
+    p.add_argument("--no-pdf", action="store_true", help="write the HTML only")
+    p.set_defaults(func=cmd_coding_guide)
 
     p = sub.add_parser("language-check", help="weighted error rate of declared languages")
     p.add_argument("--sample", help="the filled CSV (default data/interim/language_check.csv)")

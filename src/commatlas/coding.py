@@ -1,21 +1,51 @@
-"""The coding kit: blank coding sheets for the pilot and the gold set, and their checks (P18).
+"""The coding kit: blank coding sheets for the pilot and the gold set, their checks, and the
+coder guide (P18).
 
 The sheets hold titles and abstracts, so they live in ``data/interim/coding/`` (gitignored)
 and go to coders as files, never through the repository. Every sheet is rebuilt from the
 tracked design file (``data/gold/samples_<version>.csv``: ids, cells and weights), so the same
 works come back in the same seeded order; nothing is redrawn.
+
+- **The CSV sheet** (``<sample>_<version>.csv``) is the master copy, with every column.
+- **The xlsx sheet** (``<sample>_<version>_<coder>.xlsx``) is what a coder fills. It shows
+  the id, the title, the abstract, the codebook's variables and the notes, with a dropdown of
+  codes per variable. The journal, the year and the bookkeeping columns are hidden.
+- **The check** (``check_rows``) reads a returned sheet and reports problems by work id and
+  variable. It never prints a title, an abstract or a note.
 """
 
 from __future__ import annotations
 
 import csv
-from collections.abc import Sequence
+import html
+import os
+import re
+import shutil
+import subprocess
+from collections import Counter
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 #: The columns of a coding sheet around the codebook's variables.
 LEAD_COLUMNS = ["id", "journal", "year", "title", "abstract"]
 TRAIL_COLUMNS = ["coder", "provenance", "codebook", "notes"]
 SAMPLES = ("pilot", "gold")
+#: Hidden in the xlsx sheet. Coders see only the unit the codebook defines, the title and the
+#: abstract, which is also all a model will see.
+HIDDEN_COLUMNS = ("journal", "year", "coder", "provenance", "codebook")
+WRAPPED_COLUMNS = ("title", "abstract", "notes")
+WIDTHS = {"id": 13, "title": 45, "abstract": 90, "notes": 35}
+METHOD_PREFIX = "method_"
+#: The prefilled value of the method flags.
+FLAG_DEFAULT = "absent"
+PROVENANCE = "human_written"
+SHEET_NAME, CODES_NAME, ABOUT_NAME = "coding", "codes", "about"
+CODER_RE = re.compile(r"^[A-Za-z]{2,4}$")
+WORK_ID_RE = re.compile(r"^W\d+$")
+#: A value that looks like a code; anything else is never printed, since it could be text.
+CODE_LIKE_RE = re.compile(r"^[A-Za-z0-9_\-]{1,40}$")
 
 
 class CodingError(ValueError):
@@ -42,9 +72,490 @@ def design_seed(design: Sequence[dict[str, str]]) -> int:
     return int(seeds.pop())
 
 
+def _blank(variable: str) -> str:
+    return FLAG_DEFAULT if variable.startswith(METHOD_PREFIX) else ""
+
+
 def coded_cells(path: Path, variables: Sequence[str]) -> int:
-    """How many variable cells of an existing CSV sheet are filled in."""
-    with Path(path).open(newline="", encoding="utf-8") as handle:
-        return sum(
-            1 for row in csv.DictReader(handle) for v in variables if (row.get(v) or "").strip()
+    """How many variable cells of an existing sheet (CSV or xlsx) hold more than the blank
+    prefill: anything but an empty cell, or anything but "absent" in a method flag."""
+    return sum(
+        1
+        for row in read_sheet(path)
+        for v in variables
+        if (row.get(v) or "") not in ("", _blank(v))
+    )
+
+
+# -- reading a sheet ---------------------------------------------------------------------------
+
+
+def _text(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value).strip()
+
+
+def read_sheet(path: Path) -> list[dict[str, str]]:
+    """The rows of a coding sheet, as text: an .xlsx (its ``coding`` sheet, or the first) or a
+    .csv. Empty rows are skipped."""
+    path = Path(path)
+    suffix = path.suffix.lower()
+    if suffix == ".xlsx":
+        from openpyxl import load_workbook
+
+        wb = load_workbook(path, read_only=True, data_only=True)
+        try:
+            ws = wb[SHEET_NAME] if SHEET_NAME in wb.sheetnames else wb.worksheets[0]
+            values = ws.iter_rows(values_only=True)
+            header = [_text(h) for h in next(values, ())]
+            rows = [
+                {h: _text(v) for h, v in zip(header, row, strict=False) if h}
+                for row in values
+                if row and any(_text(v) for v in row)
+            ]
+        finally:
+            wb.close()
+        return rows
+    if suffix == ".csv":
+        with path.open(newline="", encoding="utf-8-sig") as handle:
+            return [
+                {k: (v or "").strip() for k, v in r.items() if k} for r in csv.DictReader(handle)
+            ]
+    raise CodingError(f"{path.name}: a coding sheet is an .xlsx or a .csv file")
+
+
+# -- the xlsx sheet ----------------------------------------------------------------------------
+
+
+def write_xlsx(
+    path: Path,
+    rows: Sequence[Mapping[str, Any]],
+    codebook: Any,
+    *,
+    coder: str,
+    sample: str,
+    codebook_label: str,
+) -> None:
+    """Write a coder's sheet: the rows of the CSV sheet, in its order, with dropdowns.
+
+    The dropdowns validate against ranges of a hidden ``codes`` sheet, not inline lists, which
+    Excel caps at 255 characters; Google Sheets keeps range validations on import.
+    """
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+    from openpyxl.worksheet.datavalidation import DataValidation
+
+    if not CODER_RE.match(coder):
+        raise CodingError(f"the coder is given by 2 to 4 letters (initials), not {coder!r}")
+    variables = [v.name for v in codebook.variables]
+    columns = sheet_columns(variables)
+    wb = Workbook()
+    ws = wb.active
+    ws.title = SHEET_NAME
+    ws.append(columns)
+    for row in rows:
+        out: list[Any] = []
+        for col in columns:
+            value: Any = row.get(col, "")
+            if col == "coder":
+                value = coder
+            elif col == "provenance":
+                value = value or PROVENANCE
+            elif col in variables and not value:
+                value = _blank(col)
+            elif col == "year" and str(value).isdigit():
+                value = int(value)
+            out.append(value)
+        ws.append(out)
+
+    codes = wb.create_sheet(CODES_NAME)
+    for j, v in enumerate(codebook.variables, start=1):
+        codes.cell(row=1, column=j, value=v.name)
+        for i, code in enumerate(v.codes, start=2):
+            codes.cell(row=i, column=j, value=code)
+    codes.sheet_state = "hidden"
+
+    last = max(len(rows) + 1, 2)
+    for j, v in enumerate(codebook.variables, start=1):
+        src = get_column_letter(j)
+        dv = DataValidation(
+            type="list",
+            formula1=f"{CODES_NAME}!${src}$2:${src}${len(v.codes) + 1}",
+            allow_blank=True,
+            showErrorMessage=True,
+            errorStyle="stop",
+            errorTitle="Not a code",
+            error=f"Choose one of the codes of {v.name} from the list.",
+            showInputMessage=True,
+            promptTitle=v.name[:32],
+            prompt=str(v.label)[:255],
         )
+        col = get_column_letter(columns.index(v.name) + 1)
+        dv.add(f"{col}2:{col}{last}")
+        ws.add_data_validation(dv)
+
+    bold, grey = Font(bold=True), PatternFill("solid", fgColor="DDDDDD")
+    top, wrapped = Alignment(vertical="top"), Alignment(vertical="top", wrap_text=True)
+    for j, name in enumerate(columns, start=1):
+        letter = get_column_letter(j)
+        dim = ws.column_dimensions[letter]
+        dim.width = WIDTHS.get(name, max(14, min(len(name) + 2, 30)))
+        dim.hidden = name in HIDDEN_COLUMNS
+        head = ws.cell(row=1, column=j)
+        head.font, head.fill, head.alignment = bold, grey, wrapped
+        for i in range(2, len(rows) + 2):
+            ws.cell(row=i, column=j).alignment = wrapped if name in WRAPPED_COLUMNS else top
+    ws.freeze_panes = "B2"
+
+    about = wb.create_sheet(ABOUT_NAME, 1)
+    for line in (
+        ("CommAtlas coding sheet", ""),
+        ("sample", sample),
+        ("coder", coder),
+        ("works", len(rows)),
+        ("codebook", codebook_label),
+        ("how to code", "Read coder-guide.pdf first. Code on the coding sheet, one row at a time."),
+        (
+            "method flags",
+            f'They start as "{FLAG_DEFAULT}". Set each method the work uses to "present".',
+        ),
+        ("notes", "Remarks go in the notes column, never in a code cell."),
+    ):
+        about.append(list(line))
+    about["A1"].font = bold
+    about.column_dimensions["A"].width = 16
+    about.column_dimensions["B"].width = 100
+    wb.active = 0
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.stem + ".tmp.xlsx")
+    wb.save(tmp)
+    tmp.replace(path)
+
+
+# -- the check ---------------------------------------------------------------------------------
+
+
+@dataclass
+class Problem:
+    """One problem in a returned sheet: a work id (or "row N", or "sheet"), a variable, and
+    what is wrong. It never carries a title, an abstract or a note."""
+
+    where: str
+    variable: str
+    message: str
+
+    def __str__(self) -> str:
+        return f"{self.where} {self.variable}: {self.message}"
+
+
+@dataclass
+class CheckResult:
+    rows: int
+    sample: str = ""
+    expected: int = 0
+    coders: Counter[str] = field(default_factory=Counter)
+    labels: Counter[str] = field(default_factory=Counter)
+    not_coded: Counter[str] = field(default_factory=Counter)
+    problems: list[Problem] = field(default_factory=list)
+
+
+def rule_problems(values: Mapping[str, str]) -> list[tuple[str, str]]:
+    """The cross-variable rules reliacode cannot express yet (docs/codebook.md), over the valid
+    codes of one row. A rule whose variables are not coded yet is skipped."""
+    out = []
+    primary = values.get("primary_topic", "")
+    s1, s2 = values.get("secondary_topic_1", ""), values.get("secondary_topic_2", "")
+    for name, code in (("secondary_topic_1", s1), ("secondary_topic_2", s2)):
+        if code and code != "none" and code == primary:
+            out.append((name, f"repeats primary_topic ({code})"))
+    if s1 and s2 and s2 != "none" and s1 == s2:
+        out.append(("secondary_topic_2", f"repeats secondary_topic_1 ({s2})"))
+    if s1 == "none" and s2 and s2 != "none":
+        out.append(("secondary_topic_2", "is a topic while secondary_topic_1 is none"))
+    method = values.get("primary_method", "")
+    if method and values.get(f"{METHOD_PREFIX}{method}") == "absent":
+        out.append(("primary_method", f"is {method}, but {METHOD_PREFIX}{method} is absent"))
+    if values.get("empirical") == "not_empirical" and method and method != "theoretical":
+        out.append(("primary_method", f"is {method}, but a not_empirical work is theoretical"))
+    return out
+
+
+def check_rows(
+    rows: Sequence[Mapping[str, str]],
+    design: Sequence[Mapping[str, str]],
+    codebook: Any,
+    *,
+    codebook_label: str,
+    complete: bool = False,
+) -> CheckResult:
+    """Check a returned sheet against the design file and the codebook.
+
+    - **Ids:** each is an OpenAlex work id from one sample of the design and appears once, and
+      no work of that sample is missing.
+    - **Codes:** each filled cell is a code of its variable. A blank cell is counted as not
+      coded; with ``complete`` it is also a problem.
+    - **Rules:** ``rule_problems``.
+    - **Bookkeeping:** a coder on every row, ``human_written`` provenance, and the label of the
+      current codebook.
+    """
+    variables = [v.name for v in codebook.variables]
+    codes = {v.name: set(v.codes) for v in codebook.variables}
+    sample_of = {r["id"]: r["sample"] for r in design}
+    result = CheckResult(rows=len(rows))
+    problems = result.problems
+    header = set(rows[0]) if rows else set()
+    absent = [c for c in ("id", *variables) if c not in header]
+    if absent:
+        problems.append(Problem("sheet", "columns", f"missing: {', '.join(absent)}"))
+        return result
+    seen: Counter[str] = Counter()
+    for n, row in enumerate(rows, start=2):
+        wid = row.get("id", "")
+        if not WORK_ID_RE.match(wid):
+            problems.append(Problem(f"row {n}", "id", "is not an OpenAlex work id"))
+            continue
+        seen[wid] += 1
+        if seen[wid] == 2:
+            problems.append(Problem(wid, "id", "appears more than once"))
+        if wid not in sample_of:
+            problems.append(Problem(wid, "id", "is not in the design file"))
+        result.coders[row.get("coder", "")] += 1
+        result.labels[row.get("codebook", "")] += 1
+        if row.get("provenance", PROVENANCE) != PROVENANCE:
+            problems.append(Problem(wid, "provenance", f"is not {PROVENANCE}"))
+        valid = {}
+        for v in variables:
+            value = row.get(v, "")
+            if not value:
+                result.not_coded[v] += 1
+                if complete:
+                    problems.append(Problem(wid, v, "is not coded"))
+            elif value in codes[v]:
+                valid[v] = value
+            else:
+                shown = repr(value) if CODE_LIKE_RE.match(value) else "a free-text value"
+                problems.append(Problem(wid, v, f"{shown} is not one of its codes"))
+        problems.extend(Problem(wid, var, msg) for var, msg in rule_problems(valid))
+    samples = Counter(sample_of[w] for w in seen if w in sample_of)
+    if samples:
+        result.sample = samples.most_common(1)[0][0]
+        if len(samples) > 1:
+            mix = ", ".join(f"{s} {n}" for s, n in samples.most_common())
+            problems.append(Problem("sheet", "id", f"mixes works of several samples ({mix})"))
+        expected = {w for w, s in sample_of.items() if s == result.sample}
+        result.expected = len(expected)
+        problems.extend(
+            Problem(w, "id", f"is missing ({result.sample} sample)")
+            for w in sorted(expected - set(seen))
+        )
+    if result.coders.get("", 0):
+        problems.append(Problem("sheet", "coder", f"is blank on {result.coders['']} rows"))
+    for other, n in result.labels.items():
+        if other != codebook_label:
+            problems.append(
+                Problem(
+                    "sheet", "codebook", f"{n} rows say {other or 'nothing'}, not {codebook_label}"
+                )
+            )
+    return result
+
+
+# -- the coder guide ---------------------------------------------------------------------------
+
+GUIDE_STYLE = """
+@page { size: A4; margin: 18mm 16mm; }
+body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 10.5pt;
+  line-height: 1.45; color: #111; background: #fff; max-width: 52em; margin: 0 auto;
+  padding: 0 16px; }
+h1 { font-size: 20pt; margin: 12pt 0 4pt; }
+h2 { font-size: 14pt; margin: 18pt 0 6pt; border-bottom: 1px solid #999; padding-bottom: 2pt; }
+h3 { font-size: 11.5pt; margin: 14pt 0 4pt; }
+table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; }
+th, td { border: 1px solid #bbb; padding: 4pt 6pt; vertical-align: top; text-align: left; }
+th { background: #eee; }
+tr, li { page-break-inside: avoid; }
+code { font-family: Menlo, Consolas, monospace; font-size: 9pt; background: #f3f3f3;
+  padding: 0 2pt; }
+td:first-child { white-space: nowrap; width: 1%; }
+.meta { color: #444; }
+.example { color: #333; font-style: italic; margin: 3pt 0 0; }
+.box { border: 1px solid #999; padding: 4pt 10pt; background: #f8f8f8; }
+"""
+
+GUIDE_INSTRUCTIONS = [
+    "Read this guide once before you start, and keep it open while you code.",
+    "Open your sheet, an .xlsx file, in Excel, LibreOffice or Google Sheets. Code on the "
+    "<b>coding</b> sheet. The <b>about</b> sheet names your sample and the codebook version.",
+    "Fill <b>one row at a time</b>: read the title and the abstract, then code every variable "
+    "of that row before you move to the next. Work in the order of the rows.",
+    "Choose every code from the cell's dropdown. The method flags start as <code>absent</code>; "
+    "set each method the work uses to <code>present</code>.",
+    "Code only what the title and the abstract say. Do not look up the full text, the journal "
+    "or the authors, and never record or guess anything about the authors.",
+    "Remarks go in the <b>notes</b> column, never in a code cell: for example "
+    "<i>not communication research</i>, <i>thin abstract</i>, the name of an "
+    "<code>other</code> method, or a doubt you want to discuss later.",
+    "<b>Do not discuss codes with the other coder</b> until both of you have finished and sent "
+    "your sheets. The gold set measures how well two independent coders agree.",
+    "Do not edit the id, title or abstract cells, and do not add, delete, sort or reorder rows "
+    "or columns.",
+    "To send the file back, save it as .xlsx (in Google Sheets: File, Download, Microsoft "
+    "Excel), keep its file name, and email it to Obada as an attachment. Do not share it "
+    "through a public link, because it holds titles and abstracts.",
+]
+
+
+def _esc(text: Any) -> str:
+    return html.escape(str(text or ""))
+
+
+def _p(text: Any) -> str:
+    return f"<p>{_esc(text)}</p>" if text else ""
+
+
+def _categories(categories: Sequence[Any]) -> str:
+    rows = []
+    for c in categories:
+        examples = "".join(
+            f'<p class="example">Example (invented): {_esc(e.text)}</p>' for e in c.examples or ()
+        )
+        rows.append(
+            f"<tr><td><code>{_esc(c.code)}</code></td><td><b>{_esc(c.label)}</b><br>"
+            f"{_esc(c.definition)}{examples}</td></tr>"
+        )
+    return "<table><tr><th>Code</th><th>Meaning</th></tr>" + "".join(rows) + "</table>"
+
+
+def _variable(v: Any, seen: dict[tuple[str, ...], str]) -> str:
+    parts = [
+        f"<h3><code>{_esc(v.name)}</code>: {_esc(v.label)}</h3>",
+        _p(v.definition),
+        _p(v.instructions),
+    ]
+    if v.decision_rules:
+        rules = "".join(f"<li>{_esc(r)}</li>" for r in v.decision_rules)
+        parts.append(f"<p><b>Decision rules</b></p><ul>{rules}</ul>")
+    codes = tuple(v.codes)
+    if codes in seen:
+        parts.append(f"<p>Codes: the same as <code>{_esc(seen[codes])}</code>.</p>")
+    elif codes[1:] in seen:
+        first = v.categories[0]
+        parts.append(
+            f"<p>Codes: <code>{_esc(first.code)}</code> ({_esc(first.definition)}), then the "
+            f"codes of <code>{_esc(seen[codes[1:]])}</code>.</p>"
+        )
+        seen[codes] = v.name
+    else:
+        parts.append(_categories(v.categories))
+        seen[codes] = v.name
+    return "\n".join(p for p in parts if p)
+
+
+def guide_html(codebook: Any, *, codebook_label: str, generated_on: str) -> str:
+    """The coder guide as one self-contained HTML page: the instructions, then the whole
+    codebook (definitions, decision rules and invented examples), then what the check looks
+    for."""
+    flags = [v for v in codebook.variables if v.name.startswith(METHOD_PREFIX)]
+    others = [v for v in codebook.variables if not v.name.startswith(METHOD_PREFIX)]
+    seen: dict[tuple[str, ...], str] = {}
+    content_hash = codebook_label.rsplit(" ", 1)[-1]
+    body = [
+        "<h1>CommAtlas coder guide</h1>",
+        f'<p class="meta">Codebook <b>{_esc(codebook.name)} v{_esc(codebook.version)}</b>: '
+        f"{_esc(codebook.title)}. Content hash <code>{_esc(content_hash)}</code>. The "
+        "<code>codebook</code> entry on your sheet's <b>about</b> sheet names the same version "
+        "and hash.</p>",
+        "<h2>How to code</h2><ol>"
+        + "".join(f"<li>{line}</li>" for line in GUIDE_INSTRUCTIONS)
+        + "</ol>",
+        "<h2>The unit and the general rules</h2>",
+        f'<div class="box">{_p(codebook.unit_of_analysis)}{_p(codebook.instructions)}</div>',
+        _p(codebook.description),
+        "<h2>The variables</h2>",
+        "<p>Every row is coded on all of the variables below, in this order.</p>",
+    ]
+    body.extend(_variable(v, seen) for v in others)
+    if flags:
+        rule_sets = {tuple(v.decision_rules or ()) for v in flags}
+        shared = rule_sets.pop() if len(rule_sets) == 1 else ()
+        rows = "".join(
+            f"<tr><td><code>{_esc(v.name)}</code></td><td><b>{_esc(v.label)}</b><br>"
+            f"{_esc(v.definition)}"
+            + "".join(
+                f"<br><i>{_esc(r)}</i>" for r in ((v.decision_rules or ()) if not shared else ())
+            )
+            + "</td></tr>"
+            for v in flags
+        )
+        rules = "".join(f"<li>{_esc(r)}</li>" for r in shared)
+        body.append(
+            "<h3>The method flags</h3><p>Each flag is <code>present</code> or "
+            "<code>absent</code>, and the flags start as <code>absent</code>.</p>"
+            + (f"<p><b>Decision rules, for every flag</b></p><ul>{rules}</ul>" if rules else "")
+            + f"<table><tr><th>Flag</th><th>Meaning</th></tr>{rows}</table>"
+        )
+    body.append(
+        "<h2>What the check looks for</h2><p>When your sheet comes back, it is checked for "
+        "the following, and any break is discussed with you:</p><ul>"
+        "<li>every cell holds a code of its variable</li>"
+        "<li>a secondary topic differs from the main topic, and the two secondary topics differ "
+        "from each other, unless they are <code>none</code></li>"
+        "<li><code>secondary_topic_2</code> is <code>none</code> when "
+        "<code>secondary_topic_1</code> is <code>none</code></li>"
+        "<li><code>primary_method</code> is one of the methods whose flag is "
+        "<code>present</code></li>"
+        "<li>a <code>not_empirical</code> work has <code>theoretical</code> as its main "
+        "method</li></ul>"
+    )
+    refs = "".join(f"<li>{_esc(r)}</li>" for r in codebook.references or ())
+    if refs:
+        body.append(f"<h2>References</h2><ul>{refs}</ul>")
+    body.append(
+        f'<p class="meta">Generated on {_esc(generated_on)} from the CommAtlas codebook by '
+        "<code>commatlas coding guide</code>. Every example is invented.</p>"
+    )
+    return (
+        '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        f"<title>CommAtlas coder guide</title>\n<style>{GUIDE_STYLE}</style>\n</head>\n<body>\n"
+        + "\n".join(p for p in body if p)
+        + "\n</body>\n</html>\n"
+    )
+
+
+def find_chrome() -> str | None:
+    """A local Chrome or Chromium for printing the guide, or None."""
+    candidates = [
+        os.environ.get("CHROME", ""),
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Chromium.app/Contents/MacOS/Chromium",
+        shutil.which("google-chrome") or "",
+        shutil.which("chromium") or "",
+        shutil.which("chromium-browser") or "",
+    ]
+    return next((c for c in candidates if c and Path(c).exists()), None)
+
+
+def print_pdf(html_path: Path, pdf_path: Path, chrome: str) -> None:
+    """Print the guide to PDF with headless Chrome, without a header or a footer."""
+    pdf_path.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        [
+            chrome,
+            "--headless",
+            "--disable-gpu",
+            "--no-pdf-header-footer",
+            "--print-to-pdf-no-header",
+            f"--print-to-pdf={pdf_path.resolve()}",
+            html_path.resolve().as_uri(),
+        ],
+        check=True,
+        capture_output=True,
+        timeout=180,
+    )
+    if not pdf_path.is_file() or pdf_path.stat().st_size == 0:
+        raise CodingError(f"Chrome wrote no PDF at {pdf_path}")

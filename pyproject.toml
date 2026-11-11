@@ -29,6 +29,7 @@ classifiers = [
 # pyarrow writes the normalized works as Parquet (src/commatlas/normalize.py); reliacode loads
 # and validates the codebook (codebooks/), pinned to a commit until it is on PyPI.
 dependencies = [
+    "openpyxl>=3.1",
     "pyalex>=0.21,<0.22",
     "pyarrow>=17",
     "reliacode @ git+https://github.com/obadaKraishan/reliacode@5fc23bacb5a839364c1c1666162e7198d566ccf8",

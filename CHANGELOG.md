@@ -50,6 +50,21 @@ All notable changes to this project are recorded here. The format follows
   and match no JMLE-like pattern. *Communication Sciences and Disorders* has its own pre-DOI
   articles on KCI, and JTAS has its own items on eScholarship, with no duplicates. So no rule
   was added.
+- **A coding kit** for the two human coders (P18 task 6), in `commatlas.coding`:
+  - **`commatlas coding sheet --sample pilot|gold --coder XX`** writes
+    `data/interim/coding/<sample>_v0_<XX>.xlsx`. It has the rows and the order of the CSV
+    sheet; a dropdown per variable (range validations on a hidden `codes` sheet); the method
+    flags prefilled `absent`; and journal, year, coder, provenance and codebook hidden.
+  - **`commatlas coding check FILE`** checks a returned .xlsx or .csv: the ids against the
+    design file, the codes against the codebook, and the cross-variable rules reliacode
+    cannot express yet. It reports by work id and variable, never with a title.
+  - **`commatlas coding guide`** writes `docs/share/coder-guide.html` from the codebook, with
+    instructions for coders, and prints `docs/share/coder-guide.pdf` with headless Chrome.
+  - **`docs/codebook.md`** gives the five-step procedure; no gold coding happens before the
+    gold set is redrawn on the final population.
+  - **A new dependency, openpyxl,** writes and reads the .xlsx sheets. The second coder works
+    from files and cannot use the private repository, and a spreadsheet with dropdowns
+    prevents most invalid codes.
 - `commatlas coding csv [--sample pilot|gold] [--force]` rewrites blank CSV coding sheets from
   `data/gold/samples_v0.csv` with the current codebook. It keeps the same works in the same
   seeded order, and it never replaces a sheet that holds a code.
