@@ -118,3 +118,12 @@ class Paths:
     @property
     def exclusions(self) -> Path:
         return self.data / "exclusions.csv"
+
+    @property
+    def results(self) -> Path:
+        """Tracked review files for the maintainer, beside the data directory."""
+        return self.data.parent / "results"
+
+    @property
+    def external(self) -> Path:
+        return self.data / "external"

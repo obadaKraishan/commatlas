@@ -12,6 +12,7 @@ import csv
 import json
 import shlex
 import sys
+from collections import Counter
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -356,6 +357,75 @@ def cmd_normalize(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def cmd_quality(args: argparse.Namespace, paths: Paths) -> int:
+    """Review lists for the maintainer and the rule-based exclusions (P15 D1 and D2)."""
+    from commatlas.exclusions import load_exclusions, replace_rules, write_exclusions
+    from commatlas.quality import (
+        JMLE_RULES,
+        LOW_SHARE_COLUMNS,
+        QUALITY_COLUMNS,
+        QualityError,
+        communication_shares,
+        excluded_ids,
+        jmle_exclusions,
+        journal_diagnostics,
+        low_share_rows,
+        read_rows,
+        write_review,
+    )
+    from commatlas.sjr import read_sjr_csv
+
+    table = Path(args.table) if args.table else paths.interim / "works.parquet"
+    try:
+        rows = read_rows(table)
+    except (QualityError, FileNotFoundError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    journals = load_journals(paths.journals)
+    jmle = jmle_exclusions(rows)
+    merged = replace_rules(load_exclusions(paths.exclusions), jmle, JMLE_RULES)
+    excluded = excluded_ids(rows, merged, journals)
+    sjr_csv = Path(args.sjr_csv) if args.sjr_csv else None
+    if sjr_csv is None:
+        found = sorted(paths.external.glob("sjr_communication_*.csv"))
+        sjr_csv = found[-1] if found else None
+    coverage: dict[str, str] = {}
+    if sjr_csv and sjr_csv.is_file():
+        edition, sjr_journals, _ = read_sjr_csv(sjr_csv)
+        editions = {j.sjr_edition for j in journals if j.sjr_edition}
+        if editions and editions != {edition}:
+            print(f"error: {sjr_csv.name} is the {edition} edition; the list uses {editions}")
+            return EXIT_INPUT
+        coverage = {str(j.rank): j.coverage for j in sjr_journals}
+    else:
+        print("note: no SJR export found, so the coverage checks are left blank")
+    shares = communication_shares(rows, excluded)
+    low, no_works = low_share_rows(journals, shares, top=args.top)
+    diag = journal_diagnostics(rows, journals, coverage=coverage, excluded=excluded)
+    rules = Counter(e.rule for e in merged)
+    print(
+        f"{table}: {len(rows)} works; exclusions {dict(sorted(rules.items()))} flag {len(excluded)}"
+    )
+    flags = Counter(f for d in diag for f in d["flags"].split(";") if f)
+    print(f"review flags (for a look, not exclusions): {dict(flags.most_common())}")
+    if low:
+        print(
+            f"lowest Communication shares: {low[0]['communication_share']} to "
+            f"{low[-1]['communication_share']} over {len(low)} journals; "
+            f"{len(no_works)} included journals have no works"
+        )
+    if args.write:
+        write_exclusions(paths.exclusions, merged)
+        kept_low = write_review(paths.results / "low_share_review.csv", low, LOW_SHARE_COLUMNS)
+        kept_q = write_review(paths.results / "quality_review.csv", diag, QUALITY_COLUMNS)
+        print(
+            f"wrote {paths.exclusions} ({len(merged)} rows), "
+            f"{paths.results / 'low_share_review.csv'} ({len(low)} rows, {kept_low} decisions "
+            f"kept), {paths.results / 'quality_review.csv'} ({len(diag)} rows, {kept_q} kept)"
+        )
+    return 0
+
+
 def cmd_sample_language(args: argparse.Namespace, paths: Paths) -> int:
     from commatlas.sample import language_sample, write_sample  # pyarrow
 
@@ -525,8 +595,6 @@ def cmd_journals_propose(args: argparse.Namespace, paths: Paths) -> int:
 
 
 def cmd_journals_sjr(args: argparse.Namespace, paths: Paths) -> int:
-    from collections import Counter
-
     from commatlas.sjr import SjrFileError, match_sjr, merge_sjr, read_sjr_csv
 
     try:
@@ -673,6 +741,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_dates(p, year=True)
     p.set_defaults(func=cmd_normalize)
+
+    p = sub.add_parser("quality", help="review lists and rule-based exclusions (no network)")
+    p.add_argument("--table", help="the works table (default data/interim/works.parquet)")
+    p.add_argument("--sjr-csv", help="the SJR export (default: the newest in data/external/)")
+    p.add_argument("--top", type=int, default=60, help="journals on the low-share list")
+    p.add_argument(
+        "--write", action="store_true", help="write data/exclusions.csv and results/*.csv"
+    )
+    p.set_defaults(func=cmd_quality)
 
     p = sub.add_parser("sample-language", help="a seeded sample for checking declared languages")
     p.add_argument("--table", help="the works table (default data/interim/works.parquet)")

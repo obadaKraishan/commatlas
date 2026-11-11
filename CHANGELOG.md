@@ -25,6 +25,16 @@ All notable changes to this project are recorded here. The format follows
   - **Use:** `normalize` applies it.
   - **Regeneration:** `replace_rules` regenerates rules computed from the data and keeps the
     rows added by hand.
+- `commatlas quality [--write]` (`commatlas.quality`), which needs no network.
+  - **The JMLE rule (P15 D2).** Of the works OpenAlex attributes to JMLE's source, it keeps
+    those from 2009 on whose DOI starts with 10.23860 or whose page is on the journal's own
+    site, and flags the rest (`jmle_before_2009`, `jmle_not_journal_item`).
+  - **`results/low_share_review.csv`:** the included journals with the lowest
+    Communication-subfield share and their top three subfields (D1).
+  - **`results/quality_review.csv`:** per journal, works before the SJR coverage start and how
+    many lack the main DOI prefix, the DOI-prefix mix, yearly volume outliers and DOI-less
+    repository copies, with flags for review (D2).
+  - **Decisions are kept.** Typed decisions and notes survive a rewrite of either review file.
 - `data/journals.csv` has twelve columns. `origin` (seed, aejmc_division, former_title, sjr or
   topic_share) and the journal's SJR edition, quartile and rank in the Communication category
   join the eight S1 columns. `journals validate` checks them (an origin from the list, Q1 to
