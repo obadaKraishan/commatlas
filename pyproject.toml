@@ -1,0 +1,75 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "commatlas"
+dynamic = ["version"]
+description = "Communication-journal works from OpenAlex, with validated topic and method tags."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.10"
+authors = [{ name = "Obada Kraishan" }]
+keywords = ["openalex", "bibliometrics", "meta-science", "communication", "dataset"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+]
+# pyalex builds the OpenAlex queries; requests carries them (see src/commatlas/client.py).
+dependencies = ["pyalex>=0.21,<0.22", "requests>=2.31"]
+
+[project.urls]
+Repository = "https://github.com/obadaKraishan/commatlas"
+Issues = "https://github.com/obadaKraishan/commatlas/issues"
+Changelog = "https://github.com/obadaKraishan/commatlas/blob/main/CHANGELOG.md"
+
+[project.scripts]
+commatlas = "commatlas.cli:main"
+
+[tool.hatch.version]
+path = "src/commatlas/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/commatlas"]
+
+# The sdist carries the code, the tests and the journal list: no harvested data, no planning notes.
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src",
+    "/tests",
+    "/data/journals.csv",
+    "/README.md",
+    "/LICENSE",
+    "/NOTICE",
+    "/CHANGELOG.md",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-cov>=7.1.0",
+    "responses>=0.25",
+    "ruff>=0.6",
+]

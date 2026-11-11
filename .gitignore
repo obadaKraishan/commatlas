@@ -1,0 +1,38 @@
+# Raw and intermediate harvests are never committed. data/raw/ is a symlink to the external
+# data drive; data/interim/ holds working files. data/journals.csv and data/usage_log.csv are
+# tracked: the journal list is reviewed in git, and the usage log is the public cost record.
+data/raw/
+data/raw
+data/interim/
+
+# Secrets
+*.env
+.env
+.env.*
+!.env.example
+kaggle.json
+access_token
+secrets/
+
+# Publishing gate: created by the maintainer only, never committed
+RELEASE_APPROVED
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+.coverage
+htmlcov/
+
+# OS and editors
+.DS_Store
+.idea/
+.vscode/
+
+# Session report bundles: local evidence for each report, never committed
+reports/bundles/

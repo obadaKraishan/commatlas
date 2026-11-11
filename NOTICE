@@ -1,0 +1,11 @@
+CommAtlas
+Copyright 2026 Obada Kraishan
+
+The CommAtlas software (everything under src/ and tests/) is licensed under the Apache
+License, Version 2.0 (see LICENSE).
+
+The bibliographic metadata CommAtlas harvests comes from OpenAlex (https://openalex.org), which
+releases it under CC0 1.0 (public domain dedication). The topic and method tags that CommAtlas
+adds will be released under Creative Commons Attribution 4.0 International (CC BY 4.0).
+
+See docs/data-card-draft.md.
