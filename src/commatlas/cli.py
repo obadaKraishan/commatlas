@@ -445,6 +445,94 @@ def cmd_codebook(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def cmd_sample_gold(args: argparse.Namespace, paths: Paths) -> int:
+    """Draw the pilot and the gold set and write their coding sheets (P15 D10)."""
+    import reliacode
+
+    from commatlas.codebook import DEFAULT_CODEBOOK, coding_columns, label, load
+    from commatlas.sample import (
+        DESIGN_COLUMNS,
+        coding_sheet,
+        gold_population,
+        sample_gold,
+        write_rows,
+    )
+
+    table = Path(args.table) if args.table else paths.interim / "works.parquet"
+    try:
+        codebook = load(Path(args.codebook) if args.codebook else DEFAULT_CODEBOOK)
+    except (reliacode.CodebookError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    cells = gold_population(table)
+    design, alloc = sample_gold(
+        cells, n=args.n, pilot=args.pilot, minimum=args.min_per_cell, seed=args.seed
+    )
+    names = {j.issn_l: j.name for j in load_journals(paths.journals)}
+    variables = coding_columns(codebook)
+    columns = ["id", "journal", "year", "title", "abstract", *variables]
+    columns += ["coder", "provenance", "codebook", "notes"]
+    coding = paths.interim / "coding"
+    sheets = {
+        name: coding_sheet(
+            table,
+            design,
+            sample=name,
+            variables=variables,
+            codebook_label=label(codebook),
+            journal_names=names,
+            seed=args.seed,
+        )
+        for name in ("pilot", "gold")
+    }
+    design_path = paths.data / "gold" / f"samples_{args.version}.csv"
+    for path in (design_path, *(coding / f"{n}_{args.version}.csv" for n in sheets)):
+        if path.exists() and not args.force:
+            print(f"error: {path} exists and may hold coding; pass --force", file=sys.stderr)
+            return EXIT_INPUT
+    write_rows(design_path, design, DESIGN_COLUMNS, overwrite=args.force)
+    for name, rows in sheets.items():
+        write_rows(coding / f"{name}_{args.version}.csv", rows, columns, overwrite=args.force)
+    population = sum(a["population"] for a in alloc.values())
+    print(f"population: {population} works in {len(alloc)} cells (seed {args.seed})")
+    print(f"  {'cell':<12}{'population':>11}{'gold':>6}{'weight':>9}{'pilot':>7}")
+    for cell, a in alloc.items():
+        weight = a["population"] / a["gold"] if a["gold"] else 0
+        print(f"  {cell:<12}{a['population']:>11}{a['gold']:>6}{weight:>9.1f}{a['pilot']:>7}")
+    print(
+        f"wrote {design_path} (ids and weights), {coding}/pilot_{args.version}.csv "
+        f"({len(sheets['pilot'])}) and gold_{args.version}.csv ({len(sheets['gold'])}); "
+        f"codebook {label(codebook)}"
+    )
+    return 0
+
+
+def cmd_language_check(args: argparse.Namespace, paths: Paths) -> int:
+    """The weighted share of wrongly declared languages, from the filled sample (P15 D7)."""
+    from commatlas.sample import language_error_rate
+
+    path = Path(args.sample) if args.sample else paths.interim / "language_check.csv"
+    result = language_error_rate(path)
+    if not result["checked"]:
+        print(f"{path}: no manual checks yet (manual_language is empty)")
+        return 0
+
+    def pct(x: float | None) -> str:
+        return "n/a" if x is None else f"{x:.2%}"
+
+    print(f"{path}: {result['checked']} checked, {result['errors']} declared wrongly")
+    print(
+        f"  weighted error rate: {pct(result['weighted_error_rate'])} overall; English "
+        f"{pct(result['weighted_error_rate_english'])}; other languages "
+        f"{pct(result['weighted_error_rate_other_languages'])} (few checks per stratum: rough)"
+    )
+    for name, st in result["strata"].items():
+        print(f"  {name:<14}{st['size']:>8} works  {st['errors']}/{st['checked']} wrong")
+    if args.json:
+        Path(args.json).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    return 0
+
+
 def cmd_sample_language(args: argparse.Namespace, paths: Paths) -> int:
     from commatlas.sample import language_sample, write_sample  # pyarrow
 
@@ -803,6 +891,22 @@ def build_parser() -> argparse.ArgumentParser:
         "--write", action="store_true", help="write data/exclusions.csv and results/*.csv"
     )
     p.set_defaults(func=cmd_quality)
+
+    p = sub.add_parser("sample-gold", help="draw the pilot and the gold set; write coding sheets")
+    p.add_argument("--table", help="the works table (default data/interim/works.parquet)")
+    p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
+    p.add_argument("--n", type=int, default=300, help="gold-set size (default 300)")
+    p.add_argument("--pilot", type=int, default=30, help="pilot size (default 30)")
+    p.add_argument("--min-per-cell", type=int, default=10, help="gold minimum per cell (10)")
+    p.add_argument("--seed", type=int, default=20261111, help="random seed (default 20261111)")
+    p.add_argument("--version", default="v0", help="file suffix, after the codebook (v0)")
+    p.add_argument("--force", action="store_true", help="replace existing sheets (lose coding)")
+    p.set_defaults(func=cmd_sample_gold)
+
+    p = sub.add_parser("language-check", help="weighted error rate of declared languages")
+    p.add_argument("--sample", help="the filled CSV (default data/interim/language_check.csv)")
+    p.add_argument("--json", help="write the result as JSON here")
+    p.set_defaults(func=cmd_language_check)
 
     p = sub.add_parser("codebook", help="validate the codebook (reliacode) and print its hash")
     p.add_argument("--path", help="the codebook (default codebooks/commatlas_v0.yaml)")

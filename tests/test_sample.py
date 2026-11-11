@@ -77,3 +77,225 @@ def test_write_sample_keeps_an_existing_file(tmp_path):
     with pytest.raises(FileExistsError):
         write_sample([], out)
     write_sample([], out, overwrite=True)
+
+
+# -- the gold set (P15 D10) and the language check (D7) ---------------------------------------
+
+import csv as _csv  # noqa: E402
+from pathlib import Path as _Path  # noqa: E402
+
+from commatlas.sample import (  # noqa: E402
+    allocate_proportional,
+    coding_sheet,
+    gold_population,
+    language_error_rate,
+    sample_gold,
+)
+
+ROOT = _Path(__file__).resolve().parents[1]
+
+
+def test_proportional_allocation_with_a_minimum():
+    sizes = {"a": 1000, "b": 500, "c": 20, "d": 5}
+    assert allocate_proportional(sizes, 100, 10) == {"a": 57, "b": 28, "c": 10, "d": 5}
+    # fixing small cells can push another below the minimum, which is then fixed too
+    sizes = {"a": 1000, "b": 60, "c": 40}
+    assert allocate_proportional(sizes, 30, 10) == {"a": 10, "b": 10, "c": 10}
+    with pytest.raises(ValueError, match="need more than"):
+        allocate_proportional({"a": 50, "b": 50, "c": 50}, 20, 10)
+    with pytest.raises(ValueError, match="smaller than"):
+        allocate_proportional({"a": 5}, 10, 1)
+
+
+def cells_fixture():
+    return {
+        "Q1/2000s": [f"W1{i:03d}" for i in range(200)],
+        "Q2/2010s": [f"W2{i:03d}" for i in range(100)],
+        "none/2020s": [f"W3{i:03d}" for i in range(6)],
+    }
+
+
+def test_gold_and_pilot_do_not_overlap_and_carry_weights():
+    rows, table = sample_gold(cells_fixture(), n=30, pilot=6, minimum=5, seed=1)
+    gold = [r for r in rows if r["sample"] == "gold"]
+    pilot = [r for r in rows if r["sample"] == "pilot"]
+    assert len(gold) == 30 and len(pilot) == 6
+    assert not {r["id"] for r in gold} & {r["id"] for r in pilot}
+    assert table["none/2020s"] == {"population": 6, "gold": 5, "pilot": 1}
+    assert table["Q1/2000s"]["gold"] == 17 and table["Q2/2010s"]["gold"] == 8
+    q1 = next(r for r in gold if r["quartile_group"] == "Q1")
+    assert q1["weight"] == round(200 / 17, 4) and q1["seed"] == 1
+    p1 = next(r for r in pilot if r["quartile_group"] == "none")
+    assert p1["cell_population"] == 1 and p1["weight"] == 1.0  # one work left after the gold
+    for cell, a in table.items():
+        weights = sum(r["weight"] for r in gold if f"{r['quartile_group']}/{r['decade']}" == cell)
+        assert weights == pytest.approx(a["population"], rel=1e-3)
+    again, _ = sample_gold(cells_fixture(), n=30, pilot=6, minimum=5, seed=1)
+    other, _ = sample_gold(cells_fixture(), n=30, pilot=6, minimum=5, seed=2)
+    assert again == rows and other != rows
+
+
+def gold_table(tmp_path):
+    rows = []
+    for i in range(12):
+        rows.append(
+            {
+                "id": f"W{i}",
+                "type": "article" if i % 6 else "editorial",
+                "language": "en",
+                "has_abstract": i != 3,
+                "journal_tag_scope": "no" if i == 4 else "yes",
+                "excluded": i == 5,
+                "journal_sjr_quartile": "Q1" if i < 8 else None,
+                "publication_year": 2005 if i % 2 else 2015,
+                "journal_issn_l": "0021-9916",
+                "title": f"Invented title {i}",
+                "abstract": f"Invented abstract {i}",
+            }
+        )
+    rows.append(dict(rows[1], id="W99", language="es"))
+    path = tmp_path / "works.parquet"
+    pq.write_table(pa.Table.from_pylist(rows), path)
+    return path
+
+
+def test_the_gold_population_filters(tmp_path):
+    cells = gold_population(gold_table(tmp_path))
+    # left out: W0 and W6 (editorials), W3 (no abstract), W4 (out of scope), W5 (excluded), W99 (es)
+    assert cells == {
+        "Q1/2000s": ["W1", "W7"],
+        "Q1/2010s": ["W2"],
+        "none/2000s": ["W11", "W9"],
+        "none/2010s": ["W10", "W8"],
+    }
+
+
+def test_coding_sheet_has_a_column_per_variable_in_a_seeded_order(tmp_path):
+    table = gold_table(tmp_path)
+    design = [{"id": w, "sample": "gold"} for w in ("W1", "W2", "W7", "W8")]
+    sheet = coding_sheet(
+        table,
+        design,
+        sample="gold",
+        variables=["primary_topic", "empirical"],
+        codebook_label="commatlas v0 sha256:x",
+        journal_names={"0021-9916": "A Journal"},
+    )
+    assert sorted(r["id"] for r in sheet) == ["W1", "W2", "W7", "W8"]
+    first = sheet[0]
+    assert list(first)[:5] == ["id", "journal", "year", "title", "abstract"]
+    assert (first["primary_topic"], first["empirical"], first["coder"]) == ("", "", "")
+    assert (first["provenance"], first["codebook"], first["journal"]) == (
+        "human_written",
+        "commatlas v0 sha256:x",
+        "A Journal",
+    )
+    again = coding_sheet(
+        table,
+        design,
+        sample="gold",
+        variables=["primary_topic", "empirical"],
+        codebook_label="x",
+        journal_names={},
+    )
+    assert [r["id"] for r in again] == [r["id"] for r in sheet]
+    with pytest.raises(ValueError, match="not in"):
+        coding_sheet(
+            table,
+            [{"id": "W404", "sample": "gold"}],
+            sample="gold",
+            variables=[],
+            codebook_label="x",
+            journal_names={},
+        )
+
+
+def test_cli_sample_gold_writes_and_refuses_to_overwrite(tmp_path, monkeypatch, capsys):
+    from commatlas.cli import main
+    from commatlas.journals import Journal, write_journals
+
+    monkeypatch.chdir(ROOT)  # for the default codebook path
+    data = tmp_path / "data"
+    (data / "interim").mkdir(parents=True)
+    table = gold_table(data / "interim")
+    write_journals(
+        data / "journals.csv",
+        [
+            Journal(
+                "A Journal",
+                "0021-9916",
+                ("0021-9916",),
+                "S1",
+                "",
+                "ICA",
+                "yes",
+                "",
+                origin="seed",
+                tag_scope="yes",
+            )
+        ],
+    )
+    args = [
+        "--data-dir",
+        str(data),
+        "sample-gold",
+        "--table",
+        str(table),
+        "--n",
+        "4",
+        "--pilot",
+        "2",
+        "--min-per-cell",
+        "1",
+    ]
+    assert main(args) == 0
+    out = capsys.readouterr().out
+    assert "population: 7 works in 4 cells (seed 20261111)" in out
+    gold = list(_csv.DictReader((data / "interim" / "coding" / "gold_v0.csv").open()))
+    assert len(gold) == 4 and "secondary_topic_2" in gold[0] and "method_other" in gold[0]
+    assert gold[0]["codebook"].startswith("commatlas v0 sha256:")
+    design = list(_csv.DictReader((data / "gold" / "samples_v0.csv").open()))
+    assert {r["sample"] for r in design} == {"gold", "pilot"} and "title" not in design[0]
+    assert main(args) == 2  # the sheets may hold coding now
+    assert "may hold coding" in capsys.readouterr().err
+    assert main([*args, "--force"]) == 0
+
+
+def test_language_error_rate_weights_strata(tmp_path):
+    path = tmp_path / "check.csv"
+    cols = ["id", "declared_language", "stratum", "stratum_size", "manual_language"]
+    rows = [
+        ["W1", "en", "en/2000s", "900", "en"],
+        ["W2", "en", "en/2000s", "900", "en"],
+        ["W3", "fr", "fr/2020s", "100", "es"],
+        ["W4", "fr", "fr/2020s", "100", "fr"],
+        ["W5", "pt", "pt/2010s", "100", ""],  # not checked yet
+    ]
+    with path.open("w", newline="") as handle:
+        writer = _csv.writer(handle)
+        writer.writerow(cols)
+        writer.writerows(rows)
+    r = language_error_rate(path)
+    assert (r["checked"], r["errors"]) == (4, 1)
+    assert r["weighted_error_rate"] == pytest.approx(100 * 0.5 / 1000)
+    assert r["weighted_error_rate_english"] == 0.0
+    assert r["weighted_error_rate_other_languages"] == pytest.approx(0.5)
+    assert "pt/2010s" not in r["strata"]
+
+
+def test_cli_language_check(tmp_path, capsys):
+    from commatlas.cli import main
+
+    path = tmp_path / "check.csv"
+    path.write_text(
+        "id,declared_language,stratum,stratum_size,manual_language\nW1,lt,other/2000s,10,en\n"
+    )
+    out_json = tmp_path / "r.json"
+    assert main(["language-check", "--sample", str(path), "--json", str(out_json)]) == 0
+    assert "1 checked, 1 declared wrongly" in capsys.readouterr().out
+    assert out_json.is_file()
+    path.write_text(
+        "id,declared_language,stratum,stratum_size,manual_language\nW1,lt,other/2000s,10,\n"
+    )
+    assert main(["language-check", "--sample", str(path)]) == 0
+    assert "no manual checks yet" in capsys.readouterr().out

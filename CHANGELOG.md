@@ -38,6 +38,21 @@ All notable changes to this project are recorded here. The format follows
     many lack the main DOI prefix, the DOI-prefix mix, yearly volume outliers and DOI-less
     repository copies, with flags for review (D2).
   - **Decisions are kept.** Typed decisions and notes survive a rewrite of either review file.
+- `commatlas sample-gold` (P15 D10) draws the gold set and the pilot.
+  - **The population:** articles and reviews, English, with an abstract, in scope, and not
+    excluded.
+  - **The design:** 300 gold works over SJR quartile group × decade (15 cells), proportional
+    with at least 10 per cell, and a 30-work pilot (2 per cell) from the rest, so they never
+    overlap. It is seeded (20261111), with weights N_h / n_h recorded for PPI.
+  - **The outputs:**
+    - the gitignored coding sheets `data/interim/coding/{pilot,gold}_v0.csv`: id, journal,
+      year, title, abstract, an empty column per codebook variable, coder,
+      `provenance=human_written`, the codebook's name and hash, notes
+    - the tracked design file `data/gold/samples_v0.csv` (ids, cells, weights)
+
+    Existing sheets are never replaced without `--force`.
+- `commatlas language-check` (P15 D7) gives the stratum-weighted share of wrongly declared
+  languages from the filled manual check, overall, for English and for the other languages.
 - **Codebook v0** (P15 D9): `codebooks/commatlas_v0.yaml` in reliacode's format, and
   `docs/codebook.md`, a draft with provenance `llm_drafted` that is not yet reviewed.
   - **The variables (18):**
