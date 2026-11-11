@@ -1,9 +1,12 @@
 # Raw and intermediate harvests are never committed. data/raw/ is a symlink to the external
 # data drive; data/interim/ holds working files. data/journals.csv and data/usage_log.csv are
 # tracked: the journal list is reviewed in git, and the usage log is the public cost record.
+# data/evidence/ is tracked too: small aggregates behind past journal-list decisions.
 data/raw/
 data/raw
 data/interim/
+# Third-party downloads (the SCImago SJR export). Only the derived journal list is committed.
+data/external/
 
 # Secrets
 *.env

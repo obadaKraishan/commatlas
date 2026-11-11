@@ -1,0 +1,710 @@
+source_id,name,communication_works,works_with_topic,works,share,issn_l,issns,publisher,country_code,is_in_doaj,tier,listed
+S1000944648,Historia y Comunicación Social,206,1038,1043,0.19845857418111754,,,,,,majority,False
+S1002109714,Communication & Society,376,1117,1119,0.3366159355416294,,,,,,majority,False
+S10134376,Sustainability,173,111010,111030,0.0015584181605260788,,,,,,majority,False
+S102129144,First Monday,474,2476,2534,0.19143780290791598,,,,,,majority,False
+S103253184,Communication Theory,339,714,823,0.47478991596638653,,,,,,majority,True
+S103714085,British Journalism Review,2173,2401,2411,0.905039566847147,0956-4748,0956-4748;1741-2668,SAGE Publishing,GB,False,strong,True
+S103858575,Presidential Studies Quarterly,223,1821,2044,0.12246018671059858,,,,,,majority,False
+S104369171,Journal of Information Technology & Politics,415,736,748,0.563858695652174,1933-1681,1933-1681;1933-169X,Routledge,US,False,majority,True
+S104917558,Procedia - Social and Behavioral Sciences,272,30325,30588,0.008969497114591921,,,,,,majority,False
+S104920066,The New Scientist,390,51436,55847,0.007582238121160277,,,,,,majority,False
+S10496491,Journal of Communication Management,470,806,825,0.5831265508684863,1363-254X,1363-254X;1478-0852,Emerald Publishing Limited,GB,False,majority,True
+S107737141,Journal of Communication,796,1663,1820,0.47865303668069753,,,,,,majority,True
+S108418534,International Journal of Digital Television,163,294,314,0.5544217687074829,2040-4182,2040-4182;2040-4190,Intellect,GB,False,majority,True
+S108453729,Health Communication,735,3707,3760,0.1982735365524683,,,,,,majority,False
+S10977462,Visual Communication Quarterly,123,692,849,0.1777456647398844,,,,,,majority,True
+S110015799,Language and Intercultural Communication,329,1056,1071,0.3115530303030303,,,,,,majority,False
+S111964278,Journalism,2142,2641,2688,0.811056418023476,1464-8849,1464-8849;1741-3001,SAGE Publishing,GB,False,strong,True
+S117541660,Journal of Contingencies and Crisis Management,316,1202,1389,0.2628951747088186,,,,,,majority,False
+S118119762,Quaderni,106,975,990,0.10871794871794872,,,,,,majority,False
+S118431517,Rhetorica,267,858,1084,0.3111888111888112,,,,,,majority,False
+S119437531,Journalism Studies,1819,2184,2290,0.8328754578754579,1461-670X,1461-670X;1469-9699,Routledge,GB,False,strong,True
+S121139077,Radio Journal International Studies in Broadcast & Audio Media,219,358,387,0.611731843575419,1476-4504,1476-4504;2040-1388,Intellect,GB,False,majority,True
+S121442443,Global Media and Communication,305,612,641,0.49836601307189543,,,,,,majority,False
+S12175909,International Journal of Public Opinion Research,186,973,1052,0.19116135662898254,,,,,,majority,False
+S124907306,Public Understanding of Science,172,1632,1712,0.1053921568627451,,,,,,majority,False
+S126319040,Communication Teacher,465,1077,1086,0.43175487465181056,,,,,,majority,True
+S127118166,Social Science Computer Review,236,1507,1557,0.15660252156602522,,,,,,majority,False
+S13129305,Journal of Research in International Education,103,602,633,0.17109634551495018,,,,,,majority,False
+S134363990,The Journal of Popular Culture,130,2823,3104,0.04605030109812257,,,,,,majority,False
+S136157080,Journal of Arab & Muslim Media Research,112,297,305,0.3771043771043771,,,,,,majority,False
+S136172864,International Journal of Strategic Communication,299,540,554,0.5537037037037037,1553-118X,1553-118X;1553-1198,Taylor & Francis,US,False,majority,True
+S136193619,International Journal of Media and Cultural Politics,167,504,531,0.33134920634920634,,,,,,majority,False
+S137773608,Nature,209,108906,109831,0.0019190861844159183,,,,,,majority,False
+S143982487,Journal of Broadcasting & Electronic Media,599,1278,1354,0.46870109546165883,,,,,,majority,False
+S144363146,The Information Society,146,1004,1026,0.1454183266932271,,,,,,majority,False
+S147336826,Harvard International Journal of Press/Politics,172,254,319,0.6771653543307087,1081-180X,1081-180X;1531-328X,SAGE Publishing,US,False,majority,True
+S147855554,Journal of Business and Technical Communication,184,610,716,0.3016393442622951,,,,,,majority,False
+S148277943,SAGE Open,225,10840,10846,0.020756457564575646,,,,,,majority,False
+S148413113,Asian Journal of Communication,379,846,885,0.44799054373522457,,,,,,majority,False
+S149994590,Rhetoric Society Quarterly,765,996,1060,0.7680722891566265,0277-3945,0277-3945;1930-322X,Taylor & Francis,US,False,strong,True
+S151949019,Communication Culture and Critique,186,777,827,0.23938223938223938,,,,,,majority,True
+S15239247,International Journal of Environmental Research and Public Health,250,66861,66876,0.0037391005219784327,,,,,,majority,False
+S15273895,Philosophy and Rhetoric,327,863,928,0.37891077636152953,,,,,,majority,False
+S153570774,Mass Communication & Society,625,1177,1225,0.5310110450297366,1520-5436,1520-5436;1532-7825,Taylor & Francis,US,False,majority,True
+S154433558,Continuum,173,1807,1853,0.0957387935805202,,,,,,majority,False
+S155760987,Information technology newsletter,121,10293,10304,0.011755562032449237,,,,,,majority,False
+S161861253,The International Journal of Press/Politics,500,831,857,0.601684717208183,1040-1620,1040-1620;1940-1612;1940-1620,SAGE Publishing,US,False,majority,True
+S164037493,Pacific Journalism Review – Te Koakoa,543,955,956,0.5685863874345549,1023-9499,1023-9499;2324-2035,Tuwhera Open Access Publisher,NZ,True,majority,True
+S16452476,Journal of Political Marketing,132,564,576,0.23404255319148937,,,,,,majority,False
+S164618427,Technical Communication Quarterly,266,802,882,0.3316708229426434,,,,,,majority,False
+S167406155,Journal of Media Psychology Theories Methods and Applications,153,477,566,0.32075471698113206,,,,,,majority,False
+S168865305,Intercultural Education,150,1365,1441,0.10989010989010989,,,,,,majority,False
+S17147534,Journal of Medical Internet Research,115,12125,12142,0.009484536082474227,,,,,,majority,False
+S172728280,Journalism & Communication Monographs,150,252,276,0.5952380952380952,1522-6379,1522-6379;2161-4342,SAGE Publishing,US,False,majority,True
+S173657377,Perspectives on Politics,130,8631,8853,0.015061985864905572,,,,,,majority,False
+S173776643,Communication Monographs,125,707,719,0.1768033946251768,,,,,,majority,True
+S174253135,Communication Booknotes Quarterly,298,720,834,0.41388888888888886,,,,,,majority,False
+S174538591,International Journal of Intercultural Relations,550,2057,2238,0.26737967914438504,,,,,,majority,False
+S176497116,Management Communication Quarterly,192,852,922,0.22535211267605634,,,,,,majority,False
+S176911384,Journal of African Media Studies,217,456,465,0.4758771929824561,,,,,,majority,False
+S179039853,Publizistik,1306,2157,2428,0.6054705609643023,0033-4006,0033-4006;1862-2569,Springer VS,DE,False,majority,True
+S179409916,Index on Censorship,190,3707,3841,0.05125438359859725,,,,,,majority,False
+S180455664,El Profesional de la Informacion,513,2497,2560,0.20544653584301162,,,,,,majority,False
+S18318442,Journal of Applied Communication Research,199,842,871,0.23634204275534443,,,,,,majority,True
+S184215881,Rhetoric Review,643,876,901,0.7340182648401826,0735-0198,0735-0198;1532-7981,Routledge,GB,False,majority,True
+S184800087,Journal of Radio & Audio Media,308,618,628,0.49838187702265374,,,,,,majority,False
+S184846731,The International Journal of Human Resource Management,334,3619,3662,0.09229068803536888,,,,,,majority,False
+S18522216,Media Culture & Society,962,2281,2481,0.421744848750548,,,,,,majority,False
+S186255157,International Journal of Cultural Studies,136,1141,1182,0.11919368974583698,,,,,,majority,False
+S190652642,Celebrity Studies,109,906,926,0.12030905077262694,,,,,,majority,False
+S190740074,The Mathematics Enthusiast,117,9982,10596,0.011721097976357443,,,,,,majority,False
+S191319304,International journal of communication,1506,3730,3734,0.4037533512064343,,,,,,majority,False
+S193408319,Corporate Communications An International Journal,371,1099,1123,0.3375796178343949,,,,,,majority,False
+S193575162,Public Relations Review,1816,2335,2561,0.7777301927194861,0363-8111,0363-8111;1873-4537,Elsevier BV,US,False,strong,True
+S194402510,Journalism Practice,1579,1841,1878,0.857686040195546,1751-2786,1751-2786;1751-2794,Taylor & Francis,GB,False,strong,True
+S194559896,Electronic News,339,417,435,0.8129496402877698,1931-2431,1931-2431;1931-244X,SAGE Publishing,US,False,strong,True
+S195553305,Human Communication Research,164,696,854,0.23563218390804597,,,,,,majority,True
+S196029703,Quarterly Journal of Speech,725,1028,1063,0.7052529182879378,0033-5630,0033-5630;1479-5779,Routledge,US,False,majority,True
+S196734849,Scientific Reports,109,320360,320361,0.0003402422274940692,,,,,,majority,False
+S198666238,College English,101,823,1053,0.1227217496962333,,,,,,majority,False
+S20010350,Journalism & Mass Communication Quarterly,1547,2819,3000,0.5487761617594892,1077-6990,1077-6990;2161-430X,SAGE Publishing,US,False,majority,True
+S200437886,BMC Public Health,118,36365,36371,0.0032448783170631102,,,,,,majority,False
+S2010360,Public Relations Inquiry,250,325,333,0.7692307692307693,2046-147X,2046-147X;2046-1488,SAGE Publishing,GB,False,strong,True
+S202325945,Journal of Mass Media Ethics,418,510,544,0.8196078431372549,0890-0523,0890-0523;1532-7728,Taylor & Francis,US,False,strong,True
+S202381698,PLoS ONE,435,343887,343892,0.0012649504052203195,,,,,,majority,False
+S203075635,Journal of Communication Inquiry,355,846,875,0.41962174940898345,,,,,,majority,True
+S203585231,Current Psychology,103,11324,11328,0.009095725891910985,,,,,,majority,False
+S204030396,Computers in Human Behavior,321,8302,8543,0.03866538183570224,,,,,,majority,False
+S204225869,Howard Journal of Communications,252,776,795,0.3247422680412371,,,,,,majority,False
+S20589029,American Behavioral Scientist,361,2972,3125,0.12146702557200538,,,,,,majority,False
+S2170549,Policy & Internet,116,525,652,0.22095238095238096,,,,,,majority,False
+S22209297,Journal of Media Business Studies,172,382,388,0.450261780104712,,,,,,majority,False
+S25720340,Telematics and Informatics,192,1797,1989,0.10684474123539232,,,,,,majority,False
+S2595931848,Frontiers in Public Health,145,31997,31997,0.004531674844516673,,,,,,majority,False
+S2596093566,Frontiers in Communication,405,2400,2400,0.16875,,,,,,majority,False
+S27211427,Political Communication,689,1271,1318,0.5420928402832416,1058-4609,1058-4609;1091-7675,Taylor & Francis,US,False,majority,True
+S2736490681,M/C Journal,155,1665,1666,0.09309309309309309,,,,,,majority,False
+S2736507771,Acervo,159,1526,1549,0.10419397116644823,,,,,,majority,False
+S2736900176,MedieKultur Journal of media and communication research,300,704,710,0.42613636363636365,,,,,,majority,False
+S2737086179,Revista Mídia e Cotidiano,183,578,641,0.3166089965397924,,,,,,majority,False
+S2737100467,Revista ICONO14,223,771,775,0.2892347600518807,,,,,,majority,False
+S2737286852,Revista Internacional de Relaciones Públicas,257,414,460,0.6207729468599034,2174-3681,2174-3681,IIPR,ES,False,majority,True
+S2737338687,Compolítica,112,240,296,0.4666666666666667,,,,,,majority,False
+S2737473029,Anàlisi,165,344,352,0.4796511627906977,,,,,,majority,False
+S2737607493,Nordicom review/NORDICOM review,406,714,741,0.5686274509803921,1403-1108,1403-1108;2001-5119,De Gruyter Open,SE,True,majority,True
+S2737640454,Novos Olhares,139,434,479,0.32027649769585254,,,,,,majority,False
+S2737713572,Animus Revista Interamericana de Comunicação Midiática,281,799,868,0.35168961201501875,,,,,,majority,False
+S2737864532,Revista Observatório,254,1148,1189,0.22125435540069685,,,,,,majority,False
+S2737963936,Razón y Palabra,343,995,1007,0.34472361809045227,,,,,,majority,False
+S2738308076,Revista Eletrônica Internacional de Economia Política da Informação da Comunicação e da Cultura c,223,780,838,0.2858974358974359,,,,,,majority,False
+S2738338074,Ação Midiática – Estudos em Comunicação Sociedade e Cultura,153,441,504,0.3469387755102041,,,,,,majority,False
+S2738345454,Galáxia (São Paulo),206,1059,1068,0.19452313503305005,,,,,,majority,False
+S2738372282,Comunicación y Medios,245,762,806,0.3215223097112861,,,,,,majority,False
+S2738404260,Anagramas - Rumbos y sentidos de la comunicación,118,416,417,0.28365384615384615,,,,,,majority,False
+S2738574829,Tripodos,228,617,640,0.3695299837925446,,,,,,majority,False
+S2738591941,"Comunicação, Mídia e Consumo",192,638,716,0.30094043887147337,,,,,,majority,False
+S2738625065,Revue française des sciences de l’information et de la communication,202,924,956,0.21861471861471862,,,,,,majority,False
+S2738630179,adComunica revista científica de estrategias tendencias e innovación en comunicación,256,533,557,0.4803001876172608,,,,,,majority,False
+S2738658678,Comunicação e Sociedade,435,1044,1052,0.4166666666666667,,,,,,majority,False
+S2738659841,Signo y Pensamiento,157,471,471,0.3333333333333333,,,,,,majority,False
+S2738919870,Comunicação & Sociedade,515,978,1009,0.5265848670756647,0101-2657,0101-2657;2175-7755,Methodist University of São Paulo,BR,False,majority,True
+S2739345066,Intexto,171,614,632,0.2785016286644951,,,,,,majority,False
+S2764351738,Surveillance & Society,135,1172,1175,0.11518771331058021,,,,,,majority,False
+S2764375719,Choice Reviews Online,1424,117912,119465,0.012076803039554922,,,,,,majority,False
+S2764377597,Journal of School Public Relations,132,407,412,0.32432432432432434,,,,,,majority,False
+S2764428378,The Philosophers Magazine,127,2720,2926,0.046691176470588236,,,,,,majority,False
+S2764445208,Journal of Hubei Radio & Television University,101,5543,5543,0.018221179866498287,,,,,,majority,False
+S2764446749,International Journal of Sport Communication,192,847,855,0.22668240850059032,,,,,,majority,False
+S2764461188,Studies in Communication Sciences,166,396,430,0.41919191919191917,,,,,,majority,False
+S2764492944,Journal of Applied Journalism & Media Studies,330,420,424,0.7857142857142857,2001-0818,2001-0818;2049-9531,Intellect,GB,False,strong,True
+S2764497610,Digital Journalism,954,1194,1200,0.7989949748743719,2167-0811,2167-0811;2167-082X,Taylor & Francis,GB,False,strong,True
+S2764498099,Eureka street,102,3910,3935,0.02608695652173913,,,,,,majority,False
+S2764505027,The Australian Journalism Review,395,510,515,0.7745098039215687,0810-2686,0810-2686;2517-620X,,,False,strong,True
+S2764537278,Frontiers The Interdisciplinary Journal of Study Abroad,453,619,675,0.7318255250403877,1085-4568,1085-4568;2380-8144,,US,True,majority,True
+S2764559393,Studies in Media and Communication,249,855,890,0.2912280701754386,,,,,,majority,False
+S2764566320,Mass Communicator International Journal of Communication Studies,154,340,340,0.45294117647058824,,,,,,majority,False
+S2764567453,Critical Studies in Television The International Journal of Television Studies,213,784,844,0.27168367346938777,,,,,,majority,False
+S2764570952,Social Media + Society,566,1572,1573,0.36005089058524176,,,,,,majority,False
+S2764587901,Journal of Applied Communications,220,588,664,0.3741496598639456,,,,,,majority,False
+S2764627845,Annals of the International Communication Association,217,484,508,0.44834710743801653,,,,,,majority,True
+S2764631557,ACR North American Advances,121,7567,7590,0.015990485000660765,,,,,,majority,False
+S2764635653,Southern Communication Journal,367,910,957,0.4032967032967033,,,,,,majority,False
+S2764671737,Rhodes Journalism Review,317,502,502,0.6314741035856574,,,,,False,majority,True
+S2764689596,Journal for the History of Rhetoric,284,456,464,0.6228070175438597,2687-8003,2687-8003;2687-8011,Taylor & Francis,US,False,majority,True
+S2764705343,Central European Journal of Communication,250,430,431,0.5813953488372093,1899-5101,1899-5101;3071-6837,Polish Communication Association,PL,False,majority,True
+S2764742061,Journalism & Mass Communication Educator,725,1147,1261,0.6320836965998257,0022-5517,0022-5517;1077-6958;2161-4326,SAGE Publishing,US,False,majority,True
+S2764745121,Journal of Public Relations,153,320,322,0.478125,,,,,,majority,False
+S2764759993,International Journal of Business Communication,153,567,572,0.2698412698412698,,,,,,majority,False
+S2764760285,American Journalism,507,1554,1701,0.32625482625482627,,,,,,majority,False
+S2764761873,Global media journal Australia,221,619,621,0.3570274636510501,,,,,,majority,False
+S2764771562,Rhetoric and Public Affairs,940,1478,1506,0.6359945872801083,1094-8392,1094-8392;1534-5238,Michigan State University,US,False,majority,True
+S2764771808,Communication & Sport,153,719,719,0.21279554937413073,,,,,,majority,False
+S2764780602,Jurnal Komunikasi Malaysian Journal of Communication,506,1472,1510,0.34375,,,,,,majority,False
+S2764791026,Canadian Journal of Communication,581,1598,1652,0.36357947434292864,,,,,,majority,False
+S2764827333,Mediascapes journal,114,314,316,0.3630573248407643,,,,,,majority,False
+S2764830010,International Journal of Disaster Risk Reduction,140,6199,6220,0.02258428778835296,,,,,,majority,False
+S2764848433,Mobile Media & Communication,132,543,549,0.2430939226519337,,,,,,majority,False
+S2764870102,Journalism and mass communication,183,658,690,0.27811550151975684,,,,,,majority,False
+S2764886611,African Journalism Studies,295,402,402,0.7338308457711443,2374-3670,2374-3670;2374-3689,Taylor & Francis,GB,False,majority,True
+S2764893971,Asian Communication Research,104,309,316,0.3365695792880259,,,,,,majority,False
+S2764924756,Media Watch,206,547,547,0.376599634369287,,,,,,majority,False
+S2764971081,Media and Communication,616,1335,1368,0.46142322097378274,,,,,,majority,False
+S2764981211,Against the grain,174,4120,4843,0.04223300970873786,,,,,,majority,False
+S2764993082,Journal of International Communication,989,1722,1783,0.5743321718931476,1321-6597,1321-6597;2158-3471;2162-7177,Taylor & Francis,GB,False,majority,True
+S2764999873,Columbia journalism review,146,210,210,0.6952380952380952,0010-194X,0010-194X,Columbia University Graduate School of Journalism,US,False,majority,True
+S2765015692,Australasian Journal of Paramedicine,114,7865,7942,0.014494596312778132,,,,,,majority,False
+S2765020127,Gwanggohak yeon-gu/Gwang'gohag yeon'gu,194,1900,1970,0.10210526315789474,,,,,,majority,False
+S2765024027,Journal of Mass Communication and Journalism,223,469,470,0.47547974413646055,,,,,,majority,False
+S2765033224,Explorations in Media Ecology,454,774,792,0.58656330749354,1539-7785,1539-7785;2048-0717,Intellect,GB,False,majority,True
+S2765046590,Asian Social Science,112,5316,5462,0.021068472535741158,,,,,,majority,False
+S2765073093,Revista Mediterránea de Comunicación,256,669,687,0.38266068759342303,,,,,,majority,False
+S2765078954,KnE Social Sciences,138,8305,8315,0.016616496086694764,,,,,,majority,False
+S27931387,Journal of Health Communication,510,2532,2600,0.2014218009478673,,,,,,majority,False
+S28604305,Communication Research,396,1160,1198,0.3413793103448276,,,,,,majority,False
+S2898160451,Revista Mexicana de Ciencias Políticas y Sociales,102,2292,2630,0.04450261780104712,,,,,,majority,False
+S2911660974,Newspaper Research Journal,802,1022,1069,0.7847358121330724,0739-5329,0739-5329;2376-4791,SAGE Publishing,US,False,strong,True
+S2913258372,Journal of Digital Convergence,120,7970,7971,0.015056461731493099,,,,,,majority,False
+S2915058201,The Journal of the Korea Contents Association,437,14974,14974,0.029183918792573794,,,,,,majority,False
+S30403921,Reciis,107,1447,1491,0.07394609536973047,,,,,,majority,False
+S30594836,Journal of Computer-Mediated Communication,252,1064,1182,0.23684210526315788,,,,,,majority,True
+S30803906,Science Communication,173,943,1010,0.18345705196182396,,,,,,majority,False
+S30879505,Journal of the Association for Information Systems,328,30146,30445,0.010880382140250779,,,,,,majority,False
+S32024226,Communication & langages,185,1126,1243,0.16429840142095914,,,,,,majority,False
+S32791959,Atlantic Journal of Communication,269,610,622,0.44098360655737706,,,,,,majority,False
+S33064127,Popular Communication,171,636,666,0.2688679245283019,,,,,,majority,False
+S35909690,Television & New Media,481,1255,1267,0.38326693227091635,,,,,,majority,False
+S36000085,Nursing Standard,732,52608,55586,0.013914233576642336,,,,,,majority,False
+S3650429,International Journal of Cross Cultural Management,112,615,627,0.1821138211382114,,,,,,majority,False
+S38495778,Journal of Technical Writing and Communication,132,592,701,0.22297297297297297,,,,,,majority,False
+S3880285,Science,298,104709,111030,0.002845982675796732,,,,,,majority,False
+S39920973,International Communication Gazette,469,808,819,0.5804455445544554,1748-0485,1748-0485;1748-0493,SAGE Publishing,GB,False,majority,True
+S414566,Pattern Recognition,121,13732,14088,0.008811535100495194,,,,,,majority,False
+S4210168134,Réseaux,347,1596,1623,0.2174185463659148,,,,,,majority,False
+S4210168214,Comunicação pública,149,344,369,0.4331395348837209,,,,,,majority,False
+S4210168443,Herald of journalism,182,360,362,0.5055555555555555,1563-0242,1563-0242;2617-7978,Al-Farabi Kazakh National University,KZ,True,majority,True
+S4210168464,Social Sciences,160,5194,5205,0.030804774740084712,,,,,,majority,False
+S4210168585,Communication and the Public,133,312,317,0.42628205128205127,,,,,,majority,False
+S4210168592,مجلة دراسات الطفولة,144,1456,1490,0.0989010989010989,,,,,,majority,False
+S4210168631,Norsk medietidsskrift,490,905,929,0.5414364640883977,0804-8452,0804-8452;0805-9535,Universitetsforlaget,NO,True,majority,True
+S4210169207,Bulletin of Lviv Polytechnic National University journalism,137,243,260,0.5637860082304527,2663-9793,2663-9793;2663-9807,,UA,False,majority,True
+S4210169434,Власть,126,5419,5422,0.023251522421110907,,,,,,majority,False
+S4210169509,Journalism and Communications,378,1104,1104,0.3423913043478261,,,,,,majority,False
+S4210170340,Jurnal Komunikasi,145,322,352,0.4503105590062112,,,,,,majority,False
+S4210170756,Jurnal Kajian Jurnalisme,126,155,174,0.8129032258064516,,,,,,strong,False
+S4210171429,Środkowoeuropejskie Studia Polityczne,114,925,925,0.12324324324324325,,,,,,majority,False
+S4210171457,Comunicação & Educação,359,1077,1080,0.3333333333333333,,,,,,majority,False
+S4210171508,Sur le journalisme About journalism Sobre jornalismo,276,375,378,0.736,2295-0710,2295-0710;2295-0729,Université libre de Bruxelles,BE,True,majority,True
+S4210171562,Comunicación y Sociedad,277,644,672,0.4301242236024845,,,,,,majority,False
+S4210172364,Journal of Comparative & International Higher Education,166,660,701,0.2515151515151515,,,,,,majority,False
+S4210172555,Journal of International Crisis and Risk Communication Research,864,21470,26398,0.04024219841639497,,,,,,majority,False
+S4210172594,MEDIACIONES,121,358,395,0.33798882681564246,,,,,,majority,False
+S4210173120,E-Compós,212,685,771,0.3094890510948905,,,,,,majority,False
+S4210173661,Communicology,256,782,785,0.3273657289002558,,,,,,majority,False
+S4210173827,Comunicação & Informação,217,576,578,0.3767361111111111,,,,,,majority,False
+S4210174338,Journalism History,191,642,809,0.29750778816199375,,,,,,majority,True
+S4210174344,Argumentation and Advocacy,251,604,616,0.4155629139072848,,,,,,majority,False
+S4210174950,Media & Jornalismo,130,290,315,0.4482758620689655,,,,,,majority,False
+S4210174964,Palabra Clave,281,639,692,0.4397496087636933,,,,,,majority,False
+S4210175494,Intercom Revista Brasileira de Ciências da Comunicação,324,778,782,0.41645244215938304,,,,,,majority,False
+S4210175901,Pendas Jurnal Ilmiah Pendidikan Dasar,171,33011,33047,0.0051800914846566294,,,,,,majority,False
+S4210175953,Anagrama,153,634,645,0.24132492113564669,,,,,,majority,False
+S4210176094,Temática,318,1236,1236,0.25728155339805825,,,,,,majority,False
+S4210177074,Qeios,178,53658,53736,0.0033173059003317306,,,,,,majority,False
+S4210177224,Litera,192,2539,2539,0.07562032296179598,,,,,,majority,False
+S4210177648,Questiones Publicitarias,129,291,302,0.44329896907216493,,,,,,majority,False
+S4210177946,Revista Extraprensa,141,656,658,0.2149390243902439,,,,,,majority,False
+S4210178450,Austral Comunicación,146,306,337,0.477124183006536,,,,,,majority,False
+S4210179100,Global Media Journal México,175,328,328,0.5335365853658537,2007-2031,2007-2031,Universidad Autónoma de Nuevo León,MX,False,majority,True
+S4210179695,Etudes de communication/Études de communication,127,677,678,0.18759231905465287,,,,,,majority,False
+S4210179702,Le Temps des médias,181,915,992,0.19781420765027322,,,,,,majority,False
+S4210179775,InMediaciones de la Comunicación,139,352,392,0.39488636363636365,,,,,,majority,False
+S4210179985,Brazilian Journalism Research,608,777,795,0.7824967824967825,1808-4079,1808-4079;1981-9854,Associação Brasileira de Pesquisadores em Jornalismo,BR,False,strong,True
+S4210180550,Revista Internacional de Folkcomunicação,112,368,391,0.30434782608695654,,,,,,majority,False
+S4210181074,Westminster Papers in Communication and Culture,136,311,311,0.43729903536977494,,,,,,majority,False
+S4210181109,Studies in Communication and Media,153,308,402,0.4967532467532468,,,,,,majority,False
+S4210181835,The Communication Review,236,591,599,0.3993231810490694,,,,,,majority,False
+S4210182421,مجلة البحوث والدراسات الإعلامية,215,466,498,0.4613733905579399,,,,,,majority,False
+S4210182947,Cuadernos del Centro de Estudios de Diseño y Comunicación,223,4864,5069,0.04584703947368421,,,,,,majority,False
+S4210183123,Media & viestintä,489,961,1006,0.5088449531737773,2342-477X,2342-477X,Informaatiotutkimuksen yhdistys ITY,FI,True,majority,True
+S4210183852,Anuario electrónico de estudios en Comunicación Social Disertaciones,152,323,344,0.47058823529411764,,,,,,majority,False
+S4210183893,Proceedings of the ACM on Human-Computer Interaction,169,4017,4026,0.042071197411003236,,,,,,majority,False
+S4210184238,Theoretical and Practical Issues of Journalism,315,526,527,0.5988593155893536,2308-6203,2308-6203;2308-6211,Ball State University,RU,False,majority,True
+S4210184645,Journal of Public Affairs,155,1969,2149,0.0787201625190452,,,,,,majority,False
+S4210185250,Jurnal Studi Komunikasi (Indonesian Journal of Communications Studies),128,440,465,0.2909090909090909,,,,,,majority,False
+S4210186093,E3S Web of Conferences,115,62580,62779,0.0018376478108021732,,,,,,majority,False
+S4210186118,Da watuna Journal of Communication and Islamic Broadcasting,132,593,620,0.22259696458684655,,,,,,majority,False
+S4210186726,Scientific Research and Development Modern Communication Studies,152,1042,1125,0.14587332053742802,,,,,,majority,False
+S4210186935,Теория и практика общественного развития,128,8336,8404,0.015355086372360844,,,,,,majority,False
+S4210186982,Comunicación y Hombre,160,452,454,0.35398230088495575,,,,,,majority,False
+S4210187611,Jurnal ASPIKOM,126,351,351,0.358974358974359,,,,,,majority,False
+S4210187948,Pauta Geral - Estudos em Jornalismo,167,228,246,0.7324561403508771,2318-857X,2318-857X,Ponta Grossa State University,BR,True,majority,True
+S4210188170,WACANA Jurnal Ilmiah Ilmu Komunikasi,221,669,669,0.3303437967115097,,,,,,majority,False
+S4210188363,Ámbitos Revista Internacional de Comunicación,356,766,784,0.46475195822454307,,,,,,majority,False
+S4210188366,MediaAlmanah,192,393,395,0.48854961832061067,,,,,,majority,False
+S4210189032,CM Communication and Media,130,260,262,0.5,,,,,,majority,False
+S4210189080,Al-Maǧallah Al-Miṣriyyaẗ Li-Buḥūṯ Al-Iʿlām,364,915,1008,0.3978142076502732,,,,,,majority,False
+S4210189121,Matrizes,296,747,772,0.3962516733601071,,,,,,majority,False
+S4210189264,Cuadernos info,424,771,780,0.5499351491569391,0716-162X,0716-162X;0717-8697;0719-3661;0719-367X,,CL,True,majority,True
+S4210189436,Communication Research and Practice,178,393,410,0.4529262086513995,,,,,,majority,False
+S4210189570,VDI nachrichten,103,8715,10723,0.011818703384968446,,,,,,majority,False
+S4210189653,Revista de la Asociación Española de Investigación de la Comunicación,195,394,416,0.4949238578680203,,,,,,majority,False
+S4210190059,Revista FAMECOS,467,1444,1521,0.3234072022160665,,,,,,majority,False
+S4210190227,Communication Studies,298,1024,1073,0.291015625,,,,,,majority,False
+S4210190514,Revista Latina de Comunicación Social,527,1104,1107,0.4773550724637681,,,,,,majority,False
+S4210191084,Rumores,171,657,658,0.2602739726027397,,,,,,majority,False
+S4210191279,Doxa Comunicación Revista interdisciplinar de estudios de comunicación y ciencias sociales,254,605,632,0.41983471074380163,,,,,,majority,False
+S4210193055,COMeIN,253,1286,1354,0.19673405909797823,,,,,,majority,False
+S4210193673,ÂNCORA - Revista Latino-americana de Jornalismo,162,222,229,0.7297297297297297,2359-375X,2359-375X,Federal University of Paraíba,BR,False,majority,True
+S4210193892,مجلة البحوث الإعلامیة,686,1431,1431,0.47938504542278126,,,,,,majority,False
+S4210193993,Estudos em Jornalismo e Mídia,522,732,740,0.7131147540983607,1806-6496,1806-6496;1984-6924,Universidade Federal de Santa Maria,BR,False,majority,True
+S4210194365,NUSANTARA Jurnal Ilmu Pengetahuan Sosial,125,3288,3298,0.03801703163017032,,,,,,majority,False
+S4210194809,Cadernos de Comunicação,127,395,403,0.32151898734177214,,,,,,majority,False
+S4210195260,Koneksi,217,679,679,0.31958762886597936,,,,,,majority,False
+S4210195371,Les Enjeux de l information et de la communication,158,513,517,0.3079922027290448,,,,,,majority,False
+S4210195538,Fronteiras - estudos midiáticos,206,597,621,0.34505862646566166,,,,,,majority,False
+S4210195760,Communications,415,869,1085,0.47756041426927504,,,,,,majority,False
+S4210195825,Online Journal of Communication and Media Technologies,216,735,736,0.2938775510204082,,,,,,majority,False
+S4210196114,Kultura,114,1002,1002,0.11377245508982035,,,,,,majority,False
+S4210196313,المجلة العلمية لبحوث العلاقات العامة و الإعلان,167,498,541,0.3353413654618474,,,,,,majority,False
+S4210196765,Comunicação & Inovação,160,465,497,0.34408602150537637,,,,,,majority,False
+S4210196909,Revista de Comunicación,378,752,769,0.5026595744680851,1684-0933,1684-0933;2227-1465,University of Piura,PE,True,majority,True
+S4210196947,Recherches en Communication,176,590,628,0.2983050847457627,,,,,,majority,False
+S4210196953,Media Spectrum,237,672,702,0.35267857142857145,,,,,,majority,False
+S4210197338,Erciyes İletişim Dergisi,160,598,598,0.26755852842809363,,,,,,majority,False
+S4210197426,Obraz,125,301,305,0.4152823920265781,,,,,,majority,False
+S4210197759,Revista Punto Cero,143,415,422,0.344578313253012,,,,,,majority,False
+S4210198097,Scientific notes of V I Vernadsky Taurida National University Series Philology Journalism,326,3082,3128,0.10577547047371837,,,,,,majority,False
+S4210198100,Scientific Journal of Media Researches and Communication Technology,115,242,244,0.47520661157024796,,,,,,majority,False
+S4210198203,Observatorio (OBS*),373,891,911,0.4186307519640853,,,,,,majority,False
+S4210198367,Journal of International Students,807,1307,1362,0.6174445294567712,2162-3104,2162-3104;2166-3750,Editors of the journals,US,False,majority,True
+S4210198394,International Journal of Research and Innovation in Social Science,269,24107,24111,0.011158584643464553,,,,,,majority,False
+S4210198758,المجلة العلمية لبحوث الصحافة,448,661,721,0.6777609682299546,2356-9158,2356-9158;2682-4620,,EG,True,majority,True
+S4210200092,Asia Pacific Media Educator,143,231,240,0.6190476190476191,1326-365X,1326-365X;2321-5410,SAGE Publishing,IN,False,majority,True
+S4210200944,MedienWirtschaft,365,760,1073,0.48026315789473684,,,,,,majority,False
+S4210201457,Medien & Kommunikationswissenschaft,890,1519,1992,0.5859117840684661,1615-634X,1615-634X,Nomos,DE,True,majority,True
+S4210201940,Rhetorik,132,304,388,0.4342105263157895,,,,,,majority,False
+S4210202318,Espejo de Monografías de Comunicación Social,246,531,533,0.4632768361581921,,,,,,majority,False
+S4210202366,Sign problematic field in mediaeducation,126,342,360,0.3684210526315789,,,,,,majority,False
+S4210202395,Esferas,118,615,652,0.191869918699187,,,,,,majority,False
+S4210202797,SHS Web of Conferences,277,15123,15179,0.018316471599550355,,,,,,majority,False
+S4210203582,Bulletin of L N Gumilyov Eurasian National University JOURNALISM Series,215,423,444,0.508274231678487,2616-7174,2616-7174;2663-2500,L. N. Gumilyov Eurasian National University,KZ,False,majority,True
+S4210203977,Chasqui Revista Latinoamericana de Comunicación,286,692,740,0.41329479768786126,,,,,,majority,False
+S4210204451,Sciences Humaines,119,6930,7251,0.01717171717171717,,,,,,majority,False
+S4210204587,Hermès,310,2163,2313,0.14331946370781323,,,,,,majority,False
+S4210204757,Jurnal Ilmu Komunikasi UHO Jurnal Penelitian Kajian Ilmu Komunikasi dan Informasi,106,318,326,0.3333333333333333,,,,,,majority,False
+S4210205345,Revista de Estudos da Comunicação,134,256,282,0.5234375,1518-9775,1518-9775;1982-8675,,BR,False,majority,True
+S4210205565,المجلة العربية لبحوث الاعلام والاتصال,324,657,658,0.4931506849315068,,,,,,majority,False
+S4210206067,Organicom,349,912,917,0.3826754385964912,,,,,,majority,False
+S4210206302,Humanities and Social Sciences Communications,227,9612,9613,0.02361631294215564,,,,,,majority,False
+S4210206454,Rhetorica Scandinavica,195,398,495,0.4899497487437186,,,,,,majority,False
+S4210206634,Psychology of Popular Media,159,619,632,0.2568659127625202,,,,,,majority,False
+S4210206760,Comunicación,115,483,485,0.23809523809523808,,,,,,majority,False
+S4210206885,Miguel Hernández Communication Journal,127,356,370,0.35674157303370785,,,,,,majority,False
+S4210207214,International Journal For Multidisciplinary Research,205,35493,35506,0.005775786774857014,,,,,,majority,False
+S4210207312,Zeszyty Prasoznawcze,217,445,449,0.48764044943820223,,,,,,majority,False
+S4210207974,Jurnal Komunikasi Ikatan Sarjana Komunikasi Indonesia,118,319,319,0.36990595611285265,,,,,,majority,False
+S4210208444,مجلة کلية الاداب جامعة المنصورة,104,1800,1800,0.057777777777777775,,,,,,majority,False
+S4210208998,Studia Medioznawcze,521,1041,1097,0.5004803073967339,1641-0920,1641-0920;2451-1617,University of Warsaw,PL,False,majority,True
+S4210209431,Revista Alterjor,109,225,225,0.48444444444444446,,,,,,majority,False
+S4210209736,International Journal of Academic Research in Business and Social Sciences,227,16146,16155,0.014059209711383625,,,,,,majority,False
+S4210210147,Acta Universitatis Lodziensis Folia Litteraria Polonica,137,1211,1248,0.11312964492155243,,,,,,majority,False
+S4210211030,Advances in Journalism and Communication,103,219,219,0.4703196347031963,,,,,,majority,False
+S4210211839,Bulletin of Chelyabinsk State University,220,6722,6782,0.03272835465635228,,,,,,majority,False
+S4210212462,MediaTor (Jurnal Komunikasi),116,372,399,0.3118279569892473,,,,,,majority,False
+S4210212669,Journal of Science Communication,212,1480,1482,0.14324324324324325,,,,,,majority,False
+S4210212896,Javnost - The Public,376,849,854,0.44287396937573614,,,,,,majority,False
+S4210213322,Työväentutkimus Vuosikirja,773,59756,59938,0.012935939487248142,,,,,,majority,False
+S4210213391,The Turkish Online Journal of Design Art and Communication,134,1330,1378,0.10075187969924812,,,,,,majority,False
+S4210213420,JIIP - Jurnal Ilmiah Ilmu Pendidikan,128,6892,6947,0.01857225769007545,,,,,,majority,False
+S4210213567,AoIR Selected Papers of Internet Research,341,1645,1645,0.2072948328267477,,,,,,majority,False
+S4210214832,Journal of Global Mobility The Home of Expatriate Management Research,255,341,349,0.7478005865102639,2049-8799,2049-8799;2049-8802,Emerald Publishing Limited,GB,False,majority,True
+S4210215199,Akdeniz Üniversitesi İletişim Fakültesi Dergisi,125,465,465,0.26881720430107525,,,,,,majority,False
+S4210215278,Al-Mağallah Al-ʿilm iyyaẗ Li-Buḥūṯ Al-Id̲̲āʿẗ wa Al-Tilifizyūn,172,385,425,0.44675324675324674,,,,,,majority,False
+S4210215472,Communicatio,225,594,600,0.3787878787878788,,,,,,majority,False
+S4210215543,Annaba Jurnal Ilmu Jurnalistik,135,169,183,0.7988165680473372,,,,,,strong,False
+S4210215791,Maǧallaẗ Kulliyyaẗ Al-Adāb - Ǧamiʿāẗ Sūhāğ /Maǧallaẗ Kulliyyaẗ Al-Adāb - Ǧamiʿāẗ Sūhāğ,124,1903,1906,0.0651602732527588,,,,,,majority,False
+S4210216827,Visnyk of the Lviv University Journalism Series,208,511,547,0.4070450097847358,,,,,,majority,False
+S4210216884,Humanities science current issues,112,10918,10960,0.010258289063931123,,,,,,majority,False
+S4210217702,Emerald expert briefings,123,49511,49512,0.002484296418977601,,,,,,majority,False
+S4210217824,Logos,125,670,694,0.1865671641791045,,,,,,majority,False
+S4210218940,Global Media and China,115,394,404,0.2918781725888325,,,,,,majority,False
+S4210219382,The Proceedings of the Annual Convention of the Japanese Psychological Association,188,26544,26586,0.007082579867389994,,,,,,majority,False
+S4210219389,ALBAHITH ALALAMI,267,456,520,0.5855263157894737,1995-8005,1995-8005;2617-9318,University of Baghdad,IQ,True,majority,True
+S4210219978,Nonprofit Communications Report,772,2451,2822,0.3149734802121583,,,,,,majority,False
+S4210220458,Dixit,111,432,495,0.2569444444444444,,,,,,majority,False
+S4210220540,Moscow University Journalism Bulletin,152,338,338,0.44970414201183434,,,,,,majority,False
+S4210220614,Communication et organisation,277,1106,1110,0.2504520795660036,,,,,,majority,False
+S4210220879,The European Proceedings of Social & Behavioural Sciences,335,13617,13747,0.02460160094000147,,,,,,majority,False
+S4210222700,Lectures,109,7576,7604,0.01438753959873284,,,,,,majority,False
+S4210222701,Poroi,103,245,268,0.4204081632653061,,,,,,majority,False
+S4210222703,State and Regions Series Social Communications,195,439,459,0.44419134396355353,,,,,,majority,False
+S4210222739,Jurnal ILMU KOMUNIKASI,109,309,311,0.35275080906148865,,,,,,majority,False
+S4210222870,Comhumanitas,104,270,278,0.3851851851851852,,,,,,majority,False
+S4210223205,RadioDoc Review,123,148,151,0.831081081081081,,,,,,strong,False
+S4210223487,Academy of Management Proceedings,806,66777,66842,0.012070024110097789,,,,,,majority,False
+S4210224277,Gümüşhane Üniversitesi İletişim Fakültesi Elektronik Dergisi,199,675,676,0.2948148148148148,,,,,,majority,False
+S4210224480,C-Legenda - Revista do Programa de Pós-graduação em Cinema e Audiovisual,117,377,430,0.3103448275862069,,,,,,majority,False
+S4210224481,Vivat Academia,175,1141,1286,0.15337423312883436,,,,,,majority,False
+S4210225014,Journal of Media Ethics,240,373,377,0.6434316353887399,2373-6992,2373-6992;2373-700X,Taylor & Francis,US,False,majority,True
+S4210225664,Jurnal The Messenger,111,283,326,0.392226148409894,,,,,,majority,False
+S4210226583,Contratexto,141,431,475,0.3271461716937355,,,,,,majority,False
+S4210226826,Correspondencias & Análisis,135,274,277,0.4927007299270073,,,,,,majority,False
+S4210228128,Academic Journal of Humanities & Social Sciences,138,2197,2198,0.06281292671825216,,,,,,majority,False
+S4210228212,The International Journal on Media Management,237,488,567,0.48565573770491804,,,,,,majority,False
+S4210228620,Zer - Revista de Estudios de Comunicación,306,728,744,0.42032967032967034,,,,,,majority,False
+S4210228870,لارك,136,2879,2879,0.04723862452240361,,,,,,majority,False
+S4210229140,Philology Theory & Practice,211,15301,15308,0.013789948369387621,,,,,,majority,False
+S4210230643,Journal of Political Communication,313,550,551,0.5690909090909091,1738-5407,1738-5407;2092-0415,,KR,False,majority,True
+S4210230804,مجلة بحوث کلية الآداب جامعة المنوفية,267,3347,3349,0.07977293098296982,,,,,,majority,False
+S4210230904,Media Asia,445,969,998,0.45923632610939114,,,,,,majority,False
+S4210231371,Dirasat Human and Social Sciences,176,4302,4326,0.04091120409112041,,,,,,majority,False
+S4210231383,SOCIOLOGIA DELLA COMUNICAZIONE,154,355,374,0.43380281690140843,,,,,,majority,False
+S4210231976,Estudos em Comunicação,115,233,245,0.49356223175965663,,,,,,majority,False
+S4210232010,Journalism and Media,411,746,748,0.5509383378016086,2673-5172,2673-5172,Multidisciplinary Digital Publishing Institute,CH,True,majority,True
+S4210232216,MedienJournal,491,930,1168,0.5279569892473118,1025-9473,1025-9473;2521-3865,,AT,False,majority,True
+S4210232708,Lumina,119,419,420,0.2840095465393795,,,,,,majority,False
+S4210233624,The journal of magazine media,136,271,273,0.5018450184501845,2576-7887,2576-7887;2576-7895,,US,False,majority,True
+S4210234023,Russian Journal of Communication,115,474,490,0.24261603375527427,,,,,,majority,False
+S4210234163,Revista Contracampo,181,667,761,0.27136431784107945,,,,,,majority,False
+S4210234730,Prologia,112,664,664,0.1686746987951807,,,,,,majority,False
+S4210234743,Integrated communications,106,363,383,0.29201101928374656,,,,,,majority,False
+S4210234955,Panorama,105,283,312,0.3710247349823322,,,,,,majority,False
+S4210235340,Communication,545,1457,1546,0.37405628002745367,,,,,,majority,False
+S4210235606,ENLIGHTEN (Jurnal Bimbingan dan Konseling Islam),134,16860,17014,0.007947805456702255,,,,,,majority,False
+S4210236912,VISUAL REVIEW International Visual Culture Review / Revista Internacional de Cultura Visual,171,899,901,0.19021134593993325,,,,,,majority,False
+S4210237701,European Public & Social Innovation Review,111,1772,1792,0.0626410835214447,,,,,,majority,False
+S4210237760,Anuario de Investigación de la Comunicación CONEICC,107,302,302,0.3543046357615894,,,,,,majority,False
+S4210239069,REVISTA ESPAÑOLA DE COMUNICACIÓN EN SALUD,109,417,430,0.26139088729016785,,,,,,majority,False
+S4210239223,Questions de communication,624,3406,3419,0.183206106870229,,,,,,majority,False
+S4210239230,Res Rhetorica,173,434,435,0.3986175115207373,,,,,,majority,False
+S4210239362,Al-Maǧallah Al-Miṣriyyaẗ Li-Buḥūṯ Al-Rāʼī Al-ʿām,318,727,773,0.437414030261348,,,,,,majority,False
+S4210239766,Communications Media Design,155,451,477,0.3436807095343681,,,,,,majority,False
+S4210241017,Question,543,2874,2876,0.18893528183716074,,,,,,majority,False
+S42147744,Transformative Works and Cultures,269,992,1043,0.2711693548387097,,,,,,majority,False
+S4220650861,INTED proceedings,267,21267,21285,0.012554662152630836,,,,,,majority,False
+S4220651900,ICERI proceedings,245,20541,20552,0.011927364782629863,,,,,,majority,False
+S42986021,Communication and Critical/Cultural Studies,163,717,729,0.22733612273361228,,,,,,majority,True
+S4306493639,アウラ,217,526,527,0.41254752851711024,,,,,,majority,False
+S4306493640,アエラ,117,6123,6138,0.01910828025477707,,,,,,majority,False
+S4306493682,월간말,222,5019,5030,0.04423191870890616,,,,,,majority,False
+S4306493743,언론과 사회,134,419,419,0.3198090692124105,,,,,,majority,False
+S4306493850,ぎゃらく,417,813,819,0.5129151291512916,,,,,False,majority,True
+S4306493961,관훈저널,821,1632,1640,0.5030637254901961,,,,,False,majority,True
+S4306494062,방송기자,285,376,383,0.7579787234042553,,,,,False,strong,True
+S4306494420,エルネオス,130,1162,1162,0.11187607573149742,,,,,,majority,False
+S4306494627,인물과사상,184,2737,2746,0.06722689075630252,,,,,,majority,False
+S4306494705,홍보학연구,113,236,237,0.4788135593220339,,,,,,majority,False
+S4306494814,エコノミスト,144,20526,20535,0.0070154925460391695,,,,,,majority,False
+S4306494987,방송문화연구,153,315,315,0.4857142857142857,,,,,,majority,False
+S4306494988,방송통신연구,211,640,640,0.3296875,,,,,,majority,False
+S4306495052,언론과학연구,598,1293,1293,0.46249033255993816,,,,,,majority,False
+S4306495230,한국방송학보,351,831,831,0.4223826714801444,,,,,,majority,False
+S4306495240,한국언론학보,611,1384,1384,0.44147398843930635,,,,,,majority,False
+S4306495321,한국방송학회 세미나 및 보고서,210,547,547,0.38391224862888484,,,,,,majority,False
+S4306495340,한국언론학회 심포지움 및 세미나,319,510,510,0.6254901960784314,,,,,False,majority,True
+S4306495351,한국방송학회 학술대회 논문집,465,1136,1136,0.40933098591549294,,,,,,majority,False
+S4306495364,한국언론학회 학술대회 발표논문집,640,1241,1241,0.515713134568896,,,,,False,majority,True
+S4306495488,ジャーナリズム,242,340,340,0.711764705882353,,,,,False,majority,True
+S4306495793,커뮤니케이션학 연구,245,847,847,0.2892561983471074,,,,,,majority,False
+S4306495958,ニューズウィーク,122,5348,5350,0.02281226626776365,,,,,,majority,False
+S4306496097,한국광고홍보학보,163,811,811,0.20098643649815043,,,,,,majority,False
+S4306496122,한국언론정보학보,519,1243,1244,0.417538213998391,,,,,,majority,False
+S4306496203,한국언론정보학회 학술대회,117,191,191,0.612565445026178,,,,,,majority,False
+S4306501334,Alcance,131,401,401,0.3266832917705736,,,,,,majority,False
+S4306501712,Anais de Artigos do Seminário Internacional de Pesquisas em Midiatização e Processos Sociais,108,212,212,0.5094339622641509,2675-4290,2675-4290,,BR,False,majority,True
+S4306501715,Anais de Resumos Expandidos do Seminário Internacional de Pesquisas em Midiatização e Processos Sociais,483,935,935,0.5165775401069519,2675-4169,2675-4169,,BR,False,majority,True
+S4306502555,Anuncios: Semanario de publicidad y marketing,1692,4469,4479,0.3786081897516223,,,,,,majority,False
+S4306505578,Cambiassu: Estudos em Comunicação,205,471,474,0.43524416135881105,,,,,,majority,False
+S4306505579,Cambio 16,156,13733,13836,0.011359499016966432,,,,,,majority,False
+S4306505656,Capçalera: revista del Col·legi de Periodistes de Catalunya,352,440,443,0.8,,,,,False,strong,True
+S4306505801,CECS - Publicações / eBooks,137,553,567,0.24773960216998192,,,,,,majority,False
+S4306506765,Comunicación: estudios venezolanos de comunicación,340,867,867,0.39215686274509803,,,,,,majority,False
+S4306506775,Comunicazione politica,155,302,303,0.5132450331125827,,,,,False,majority,True
+S4306507037,Control: La publicidad desde 1962,332,553,553,0.6003616636528029,,,,,False,majority,True
+S4306507215,Ctrl: control & strategias,299,1276,1314,0.23432601880877743,,,,,,majority,False
+S4306507329,Cuadernos de periodistas: revista de la Asociación de la Prensa de Madrid,360,524,524,0.6870229007633588,,,,,False,majority,True
+S4306507710,Department of Communication Science,102,268,268,0.3805970149253731,,,,,,majority,False
+S4306507920,Diálogos de la comunicación,155,289,289,0.5363321799307958,,,,,False,majority,True
+S4306508229,Docs.school Publications,593,41827,42066,0.014177445190905396,,,,,,majority,False
+S4306509625,eProceedings of Management,210,4120,4120,0.050970873786407765,,,,,,majority,False
+S4306509979,ETC.: A Review of General Semantics,152,1570,1844,0.09681528662420383,,,,,,majority,False
+S4306510858,FOXBusiness,161,10334,10336,0.015579640023224308,,,,,,majority,False
+S4306511056,Gaceta UNAM (2000-2009),200,15831,16942,0.012633440717579433,,,,,,majority,False
+S4306511068,ぎゃらく = Galac,121,316,334,0.3829113924050633,,,,,,majority,False
+S4306512672,"I+C Investigar a comunicación [Recurso electrónico]: Invetigar la comunicación = Invetigar la comunicació = Komunikazio-Ikerketa : Actas y memoria final : Congreso Internacional Fundacional AE-IC, Santiago de Compostela, 30, 31 de enero y 1 de febrero de 2008, 2008, ISBN 978-84-612-3816-3",127,254,254,0.5,,,,,,majority,False
+S4306512848,IEICE Technical Report; IEICE Tech. Rep.,103,78654,78750,0.001309532890889211,,,,,,majority,False
+S4306513591,Interactiva: Revista de la comunicación y el marketing digital,259,810,816,0.3197530864197531,,,,,,majority,False
+S4306513593,Interaksi Online,266,934,934,0.284796573875803,,,,,,majority,False
+S4306514359,Ipmark: Información de publicidad y marketing,720,2945,2957,0.24448217317487267,,,,,,majority,False
+S4306516086,"Journal of Speech, Media and Communication Research",198,647,648,0.30602782071097373,,,,,,majority,False
+S4306516649,Jurnal e-Komunikasi Universitas Kristen Petra,102,259,259,0.3938223938223938,,,,,,majority,False
+S4306516958,Jurnal Online Mahasiswa Fakultas Ilmu Sosial dan Ilmu Politik Universitas Riau,118,2611,2611,0.045193412485637685,,,,,,majority,False
+S4306517688,Korean Journal of Journalism & Communication Studies,594,1287,1288,0.46153846153846156,,,,,,majority,False
+S4306517738,Korean Journal of Rhetoric,150,539,539,0.2782931354359926,,,,,,majority,False
+S4306518499,Les cahiers du journalisme,200,263,263,0.7604562737642585,1280-0082,1280-0082;2118-7169,University of Ottawa Press,,False,strong,True
+S4306519847,Metro Magazine: Media & Education Magazine,124,1550,1554,0.08,,,,,,majority,False
+S4306520795,New media,316,1401,1403,0.22555317630264096,,,,,,majority,False
+S4306521002,Nosai,137,1393,1407,0.09834888729361091,,,,,,majority,False
+S4306521973,PANTAREI,186,481,481,0.3866943866943867,,,,,,majority,False
+S4306522298,Periodistas: revista de la Federación de Asociaciones de Periodistas de España,224,302,304,0.7417218543046358,,,,,False,majority,True
+S4306523217,Problemi dell'informazione,404,592,596,0.6824324324324325,,,Il Mulino,,False,majority,True
+S4306524586,Prosiding Hubungan Masyarakat,220,681,681,0.32305433186490456,,,,,,majority,False
+S4306524591,Prosiding Jurnalistik,126,216,216,0.5833333333333334,,,,,False,majority,True
+S4306524602,Prosiding Manajemen Komunikasi,101,588,588,0.1717687074829932,,,,,,majority,False
+S4306524984,Publications Docs-en-stock.com,171,23617,24018,0.007240547063555913,,,,,,majority,False
+S4306524986,Publications Études & Analyses,132,6255,6267,0.021103117505995205,,,,,,majority,False
+S4306525005,Publications Pimido,147,16874,16951,0.008711627355695152,,,,,,majority,False
+S4306525018,"Publicista de la publicidad, la comunicación y el marketing",121,215,217,0.5627906976744186,,,,,False,majority,True
+S4306527638,Revista Latinoamericana de Ciencias de la Comunicación,457,949,987,0.4815595363540569,,,,,,majority,False
+S4306528891,RUDN Journal of Studies in Literature and Journalism,165,726,763,0.22727272727272727,,,,,,majority,False
+S4306529062,Salão do Conhecimento,136,14833,14847,0.009168745365064384,,,,,,majority,False
+S4306530722,Sphera publica: revista de ciencias sociales y de la comunicación,179,398,404,0.44974874371859297,,,,,,majority,False
+S4306531301,Sumários Revista da ESPM,108,1184,1185,0.09121621621621621,,,,,,majority,False
+S4306531782,Temas de Comunicación,115,309,379,0.37216828478964403,,,,,,majority,False
+S4306532803,Thinking for Innovation,103,1683,1715,0.061200237670825906,,,,,,majority,False
+S4306534666,WATmag,165,538,541,0.3066914498141264,,,,,,majority,False
+S4306534678,Web & publishing編集会議,282,746,757,0.3780160857908847,,,,,,majority,False
+S4306534815,Will,108,1308,1308,0.08256880733944955,,,,,,majority,False
+S4306534816,Will : マンスリーウイル,162,2133,2135,0.0759493670886076,,,,,,majority,False
+S4306536423,المجلة الجزائرية لبحوث الإعلام والرأي العام,116,215,217,0.5395348837209303,,,,,False,majority,True
+S4306536438,المجلة الدولية للاتصال الاجتماعي,285,702,702,0.405982905982906,,,,,,majority,False
+S4306538539,Вестник Московского университета. Серия 10. Журналистика,300,511,511,0.5870841487279843,,,,,False,majority,True
+S4306539140,Журналистский ежегодник,102,180,180,0.5666666666666667,,,,,,majority,False
+S4306539208,Знак: проблемное поле медиаобразования,160,303,303,0.528052805280528,,,,,False,majority,True
+S4306539606,"Мир науки, культуры, образования",102,8425,8427,0.012106824925816023,,,,,,majority,False
+S4306539631,Молодой ученый,416,58451,58453,0.007117072419633539,,,,,,majority,False
+S4306540253,Современные проблемы науки и образования,103,20811,20938,0.0049493056556628705,,,,,,majority,False
+S4306540913,世界,209,7210,7213,0.0289875173370319,,,,,,majority,False
+S4306540950,世界广播电视,160,616,619,0.2597402597402597,,,,,,majority,False
+S4306541020,世界週報,157,6526,6528,0.024057615691081828,,,,,,majority,False
+S4306541060,东南传播,1281,2034,2035,0.6297935103244838,,,,,False,majority,True
+S4306541502,中国出版,205,1881,1885,0.1089845826687932,,,,,,majority,False
+S4306541650,中国地市报人,2779,2909,2909,0.9553111034719834,,,,,False,strong,True
+S4306541751,中国广告,334,2173,2173,0.15370455591348367,,,,,,majority,False
+S4306541752,中国广播,1593,1825,1826,0.8728767123287671,,,,,False,strong,True
+S4306541753,中国广播电视学刊,1522,1926,1929,0.7902388369678089,,,,,False,strong,True
+S4306541805,中国报业,1412,1749,1749,0.8073184676958262,,,,,False,strong,True
+S4306542039,中国电视,603,1850,1850,0.32594594594594595,,,,,,majority,False
+S4306542447,中央公論,162,6016,6018,0.0269281914893617,,,,,,majority,False
+S4306542919,互联网周刊,122,1550,1552,0.07870967741935483,,,,,,majority,False
+S4306543234,今传媒,1619,2464,2465,0.6570616883116883,,,,,False,majority,True
+S4306543386,传媒,1208,1501,1502,0.8047968021319121,,,,,False,strong,True
+S4306543387,传媒观察,833,990,990,0.8414141414141414,,,,,False,strong,True
+S4306543388,传媒评论,438,479,479,0.9144050104384134,,,,,False,strong,True
+S4306543391,传播与版权,302,624,624,0.483974358974359,,,,,,majority,False
+S4306543847,公关世界：上半月,317,1040,1044,0.30480769230769234,,,,,,majority,False
+S4306544054,军事记者,1652,1964,1967,0.8411405295315683,,,,,False,strong,True
+S4306544201,出版ニュース,116,4295,4299,0.027008149010477298,,,,,,majority,False
+S4306544212,出版广角,111,2087,2087,0.05318639195016771,,,,,,majority,False
+S4306544337,前衛,224,2695,2696,0.08311688311688312,,,,,,majority,False
+S4306544349,創,692,2920,2927,0.236986301369863,,,,,,majority,False
+S4306545091,南方人物周刊,116,1653,1656,0.07017543859649122,,,,,,majority,False
+S4306545104,南方电视学刊,835,1147,1148,0.7279860505666957,,,,,False,majority,True
+S4306545644,商,113,2922,2922,0.03867214236824093,,,,,,majority,False
+S4306545685,商情,110,3614,3614,0.030437188710570006,,,,,,majority,False
+S4306546006,国际人才交流,192,1069,1077,0.1796071094480823,,,,,,majority,False
+S4306546029,国际广播,105,130,130,0.8076923076923077,,,,,,strong,False
+S4306546033,国际新闻界,576,1006,1008,0.5725646123260437,1002-5685,1002-5685,,,False,majority,True
+S4306546426,城市党报研究,256,282,282,0.9078014184397163,,,,,False,strong,True
+S4306546530,声屏世界,1549,2120,2121,0.7306603773584905,,,,,False,majority,True
+S4306546531,声屏世界：广告人,648,2707,2710,0.2393793867750277,,,,,,majority,False
+S4306546613,大众文艺：学术版,171,6688,6688,0.02556818181818182,,,,,,majority,False
+S4306547168,The Journal of The Institute of Image Information and Television Engineers,149,6775,8344,0.02199261992619926,,,,,,majority,False
+S4306547692,对外传播,506,942,944,0.5371549893842887,,,,,False,majority,True
+S4306547693,对外大传播,114,257,258,0.44357976653696496,,,,,,majority,False
+S4306548126,岭南新闻探索,290,310,310,0.9354838709677419,,,,,False,strong,True
+S4306548260,市场观察．媒介,111,159,159,0.6981132075471698,,,,,,majority,False
+S4306548267,マスコミ市民,365,1647,1647,0.22161505768063144,,,,,,majority,False
+S4306548443,广告主：市场观察,126,975,975,0.12923076923076923,,,,,,majority,False
+S4306548445,广告大观：媒介版,472,819,819,0.5763125763125763,,,,,False,majority,True
+S4306548446,广告导报,304,1287,1287,0.23620823620823622,,,,,,majority,False
+S4306548462,广播电视信息,117,487,487,0.2402464065708419,,,,,,majority,False
+S4306548527,広告批評,139,647,649,0.21483771251931993,,,,,,majority,False
+S4306548530,広報会議,317,441,441,0.7188208616780045,,,,,False,majority,True
+S4306548569,应用写作,103,968,968,0.10640495867768596,,,,,,majority,False
+S4306548750,当代传播,512,696,696,0.735632183908046,,,,,False,majority,True
+S4306548761,当代劳模,782,1382,1389,0.5658465991316932,,,,,False,majority,True
+S4306548807,当代电视,1869,4166,4167,0.4486317810849736,,,,,,majority,False
+S4306549290,才智,138,5562,5563,0.02481121898597627,,,,,,majority,False
+S4306549374,报刊之友,136,171,171,0.7953216374269005,,,,,,strong,False
+S4306549461,放送技術,191,2211,2211,0.08638625056535504,,,,,,majority,False
+S4306549463,放送文化,286,498,498,0.5742971887550201,,,,,False,majority,True
+S4306549464,放送界,187,251,251,0.7450199203187251,,,,,False,majority,True
+S4306549466,放送研究と調査,495,1138,1138,0.4349736379613357,,,,,,majority,False
+S4306550055,新媒体研究,107,145,146,0.7379310344827587,,,,,,majority,False
+S4306550129,新疆新闻出版,451,1200,1201,0.37583333333333335,,,,,,majority,False
+S4306550164,新聞學研究,113,239,240,0.47280334728033474,,,,,,majority,False
+S4306550165,新聞技術,217,643,659,0.33748055987558323,,,,,,majority,False
+S4306550166,新聞研究,1902,2410,2411,0.7892116182572614,,,,,False,strong,True
+S4306550182,新・調査情報passingtime,237,545,545,0.43486238532110094,,,,,,majority,False
+S4306550238,新闻与传播研究,204,425,425,0.48,,,,,,majority,False
+S4306550239,新闻与写作,1539,1791,1793,0.8592964824120602,,,,,False,strong,True
+S4306550241,新闻世界,2463,3605,3605,0.6832177531206658,,,,,False,majority,True
+S4306550242,新闻传播,721,837,837,0.8614097968936678,,,,,False,strong,True
+S4306550245,新闻前哨,1618,1824,1825,0.8870614035087719,,,,,False,strong,True
+S4306550246,新闻大学,351,580,580,0.6051724137931035,,,,,False,majority,True
+S4306550247,新闻天地,208,746,746,0.27882037533512066,,,,,,majority,False
+S4306550248,新闻天地：下半月刊,308,493,494,0.6247464503042597,,,,,False,majority,True
+S4306550249,新闻实践,1678,1789,1790,0.9379541643376188,,,,,False,strong,True
+S4306550251,新闻战线,2440,2641,2641,0.9238924649753881,,,,,False,strong,True
+S4306550253,新闻爱好者：上半月,1321,1736,1736,0.7609447004608295,,,,,False,strong,True
+S4306550254,新闻爱好者：下半月,489,869,869,0.5627157652474108,,,,,False,majority,True
+S4306550255,新闻界,919,1335,1335,0.6883895131086142,,,,,False,majority,True
+S4306550256,新闻知识,1460,1823,1823,0.8008776741634668,,,,,False,strong,True
+S4306550257,新闻研究导刊,1596,2167,2167,0.7365020766035995,,,,,False,majority,True
+S4306550258,新闻窗,958,1084,1084,0.8837638376383764,,,,,False,strong,True
+S4306550259,新闻记者,1586,1867,1867,0.8494911622924478,,,,,False,strong,True
+S4306550260,新闻论坛,219,249,249,0.8795180722891566,,,,,False,strong,True
+S4306550261,新闻通讯,269,277,277,0.9711191335740073,,,,,False,strong,True
+S4306550262,新闻采编,442,491,491,0.90020366598778,,,,,False,strong,True
+S4306551726,日経ビジネスassocie,101,2826,2839,0.03573956121726822,,,,,,majority,False
+S4306552108,月刊放送ジャーナル,258,681,681,0.3788546255506608,,,,,,majority,False
+S4306552122,月刊民放,719,1194,1194,0.602177554438861,,,,,False,majority,True
+S4306552226,朝日総研リポート,119,592,592,0.20101351351351351,,,,,,majority,False
+S4306552929,正論,279,5636,5664,0.04950319375443577,,,,,,majority,False
+S4306553337,江苏教育宣传,149,279,279,0.5340501792114696,,,,,False,majority,True
+S4306553347,江苏教育通讯,114,316,318,0.36075949367088606,,,,,,majority,False
+S4306553523,河北广播,333,382,382,0.8717277486910995,,,,,False,strong,True
+S4306553773,活力,280,2430,2430,0.11522633744855967,,,,,,majority,False
+S4306553830,浙江传媒学院学报,125,476,476,0.26260504201680673,,,,,,majority,False
+S4306553932,海外华文教育动态,129,643,645,0.2006220839813375,,,,,,majority,False
+S4306553935,海外の教育,111,363,363,0.30578512396694213,,,,,,majority,False
+S4306553940,海外英语,232,8997,9002,0.025786373235522953,,,,,,majority,False
+S4306554210,湖南大众传媒职业技术学院学报,403,1052,1052,0.3830798479087453,,,,,,majority,False
+S4306554346,潮,113,6016,6059,0.018783244680851064,,,,,,majority,False
+S4306554675,现代传播：中国传媒大学学报,899,2157,2158,0.41678256838201205,,,,,,majority,False
+S4306554788,现代视听,410,617,617,0.6645056726094003,,,,,False,majority,True
+S4306555310,电影评介,119,5662,5662,0.02101730837160014,,,,,,majority,False
+S4306555342,电脑爱好者,115,3451,3461,0.03332367429730513,,,,,,majority,False
+S4306555356,电视研究,1323,1904,1904,0.6948529411764706,,,,,False,majority,True
+S4306555374,留学,237,617,619,0.3841166936790924,,,,,,majority,False
+S4306555375,留学交流,291,568,568,0.5123239436619719,,,,,False,majority,True
+S4306555376,留学生,130,448,449,0.29017857142857145,,,,,,majority,False
+S4306555742,マス・コミュニケーション研究,412,816,817,0.5049019607843137,,,,,False,majority,True
+S4306556306,科技信息,111,13539,13552,0.008198537558165301,,,,,,majority,False
+S4306556658,グロ-バル経営,140,674,674,0.20771513353115728,,,,,,majority,False
+S4306556728,経済広報,190,361,361,0.5263157894736842,,,,,False,majority,True
+S4306556813,総合ジャ-ナリズム研究,141,228,228,0.618421052631579,,,,,False,majority,True
+S4306556987,编辑之友,216,929,929,0.232508073196986,,,,,,majority,False
+S4306556993,网友世界,152,1975,1979,0.0769620253164557,,,,,,majority,False
+S4306556999,网络传播,406,655,655,0.6198473282442748,,,,,False,majority,True
+S4306557213,育てる,143,606,606,0.23597359735973597,,,,,,majority,False
+S4306557392,自治体国際化フォ-ラム,161,1242,1286,0.12962962962962962,,,,,,majority,False
+S4306557971,西南民族大学学报：人文社会科学版,122,3015,3015,0.04046434494195688,,,,,,majority,False
+S4306558050,西部广播电视,977,2577,2579,0.3791230112533954,,,,,,majority,False
+S4306558085,视听,421,721,721,0.5839112343966713,,,,,False,majority,True
+S4306558088,视听界,837,1054,1055,0.7941176470588235,,,,,False,strong,True
+S4306558089,视听纵横,843,1056,1056,0.7982954545454546,,,,,False,strong,True
+S4306558259,調査情報. 第3期,253,887,889,0.2852311161217587,,,,,,majority,False
+S4306558273,論座,155,3509,3510,0.04417212881162724,,,,,,majority,False
+S4306558336,计算机应用文摘,123,3035,3039,0.040527182866556835,,,,,,majority,False
+S4306558359,记者摇篮,1246,1333,1333,0.9347336834208552,,,,,False,strong,True
+S4306558934,週刊ポスト,164,5151,5177,0.031838477965443604,,,,,,majority,False
+S4306558935,週刊ダイヤモンド,170,12152,12155,0.013989466754443713,,,,,,majority,False
+S4306558943,週刊文春,125,4577,4578,0.02731046537032991,,,,,,majority,False
+S4306558946,週刊朝日,275,5647,5658,0.048698423941916064,,,,,,majority,False
+S4306558947,週刊東洋経済,242,12995,13035,0.018622547133512888,,,,,,majority,False
+S4306558949,週刊現代,179,4413,4433,0.040561975980058916,,,,,,majority,False
+S4306559106,采写编,163,202,202,0.806930693069307,,,,,False,strong,True
+S4306559107,采．写．编,588,681,681,0.8634361233480177,,,,,False,strong,True
+S4306559209,金曜日,422,11427,11438,0.03693007788570928,,,,,,majority,False
+S4306559965,青年文学家,146,7289,7289,0.02003018246673069,,,,,,majority,False
+S4306559970,青年记者,3530,4480,4486,0.7879464285714286,,,,CN,False,strong,True
+S4306560232,首播,133,213,213,0.6244131455399061,,,,,False,majority,True
+S4306560439,魅力中国,184,3870,3870,0.047545219638242896,,,,,,majority,False
+S4318504,Critical Studies in Media Communication,284,1059,1078,0.26817752596789424,,,,,,majority,True
+S43587112,Communication Quarterly,185,787,843,0.23506988564167725,,,,,,majority,False
+S4363606034,New Media and Mass Communication,113,303,303,0.37293729372937295,,,,,,majority,False
+S4387278470,مجلة آداب الفراهيدي,152,2322,2341,0.06546080964685616,,,,,,majority,False
+S4387278667,MUKASI Jurnal Ilmu Komunikasi,128,381,401,0.3359580052493438,,,,,,majority,False
+S4387278943,Bandung Conference Series Public Relations,213,640,649,0.3328125,,,,,,majority,False
+S4387278946,Bandung Conference Series Communication Management,133,685,696,0.19416058394160585,,,,,,majority,False
+S4387279541,RadioMorphoses,119,207,207,0.5748792270531401,2649-9630,2649-9630,OpenEdition Journals,FR,False,majority,True
+S4387280178,Media and Communication Research,102,341,342,0.2991202346041056,,,,,,majority,False
+S4387280451,Lecture Notes in Education Psychology and Public Media,199,5592,5621,0.03558655221745351,,,,,,majority,False
+S4387280458,Communications in Humanities Research,292,4070,4070,0.07174447174447174,,,,,,majority,False
+S4387280903,Communicare Journal for Communication Studies in Africa,262,627,731,0.4178628389154705,,,,,,majority,False
+S4387281692,Textual & Visual Media,158,257,257,0.6147859922178989,1889-2515,1889-2515;2341-0981,,ES,False,majority,True
+S4387281780,JKOMDIS Jurnal Ilmu Komunikasi Dan Media Sosial,119,451,466,0.2638580931263858,,,,,,majority,False
+S4387281903,Journal of Intercultural Communication,229,620,623,0.36935483870967745,,,,,,majority,False
+S4387282293,Вісник науки та освіти,115,6941,6981,0.01656821783604668,,,,,,majority,False
+S4387284482,Proceedings of the International AAAI Conference on Web and Social Media,296,2212,2232,0.13381555153707053,,,,,,majority,False
+S4387288023,مجلة المعيار,220,5080,5145,0.04330708661417323,,,,,,majority,False
+S4387289317,üha,200,6732,7180,0.029708853238265002,,,,,,majority,False
+S4387289714,MédiaMorphoses,197,398,399,0.4949748743718593,,,,,,majority,False
+S4389157641,Korean Journal of Broadcasting and Telecommunication Studies,259,671,671,0.3859910581222057,,,,,,majority,False
+S4393911389,BMJ,121,41663,43656,0.002904255574490555,,,,,,majority,False
+S4393917726,BMJ,178,63151,64410,0.0028186410349796518,,,,,,majority,False
+S4393919366,"Advances in Social Science, Education and Humanities Research/Advances in social science, education and humanities research",768,34416,34828,0.022315202231520222,,,,,,majority,False
+S4394735616,Advances in the History of Rhetoric,180,287,296,0.627177700348432,1536-2426,1536-2426;1936-0835,,,False,majority,True
+S4394736938,Media International Australia,1185,3032,3178,0.3908311345646438,,,,,,majority,False
+S4404661675,Me.dok.,120,743,792,0.16150740242261102,,,,,,majority,False
+S4404662061,Peitho.,179,516,547,0.34689922480620156,,,,,,majority,False
+S4404662474,The Commercium.,173,743,747,0.23283983849259757,,,,,,majority,False
+S4404662559,Arab Media and Society.,167,452,494,0.3694690265486726,,,,,,majority,False
+S4404673492,Jurnal Ilmu Komunikasi dan Sosial Politik,106,453,464,0.23399558498896247,,,,,,majority,False
+S44753038,European Journal of Cultural Studies,107,1571,1603,0.06810948440483769,,,,,,majority,False
+S46483713,Environmental Communication,283,1199,1223,0.23603002502085071,,,,,,majority,False
+S46576051,Convergence The International Journal of Research into New Media Technologies,476,1895,1967,0.2511873350923483,,,,,,majority,False
+S4789869,Contemporary Sociology A Journal of Reviews,147,9917,10325,0.014823031158616518,,,,,,majority,False
+S48783313,Media War & Conflict,304,715,734,0.4251748251748252,,,,,,majority,False
+S49080740,European Journal of Communication,1074,2181,2392,0.4924346629986245,,,,,,majority,False
+S50258942,Journal of Studies in International Education,257,796,861,0.3228643216080402,,,,,,majority,False
+S51642650,Journal of Intercultural Communication Research,162,535,545,0.30280373831775703,,,,,,majority,False
+S53799065,IEEJ Transactions on Power and Energy,123,4773,6085,0.025769956002514142,,,,,,majority,False
+S5406931023,merz | medien + erziehung,353,3085,3092,0.11442463533225283,,,,,,majority,False
+S5406939715,The Journal of Communication and Religion,136,494,502,0.27530364372469635,,,,,,majority,False
+S5406981725,Rádio-Leituras,132,171,182,0.7719298245614035,,,,,,strong,False
+S5406988597,Journalism,371,585,589,0.6341880341880342,2306-4463,2306-4463;3080-1052,National University of Mongolia,MN,False,majority,True
+S5407001498,Actas de Periodismo y Comunicación,265,890,890,0.29775280898876405,,,,,,majority,False
+S5407019870,Radiofonias – Revista de Estudos em Mídia Sonora,120,159,159,0.7547169811320755,,,,,,strong,False
+S5407022650,مجلة بحوث الاتصال,129,279,279,0.46236559139784944,,,,,,majority,False
+S5407030088,Journal of Innovative and Creativity (Joecy),183,10619,10619,0.01723326113570016,,,,,,majority,False
+S5407041891,Lektur Jurnal Ilmu Komunikasi,108,328,328,0.32926829268292684,,,,,,majority,False
+S5407050995,Reflections A Journal of Community-Engaged Writing and Rhetoric,115,550,626,0.20909090909090908,,,,,,majority,False
+S5407051956,Philosophie Magazine,104,7110,7236,0.014627285513361463,,,,,,majority,False
+S67154361,Journal of International and Intercultural Communication,104,412,421,0.2524271844660194,,,,,,majority,True
+S68257882,Communication Education,189,996,1015,0.1897590361445783,,,,,,majority,True
+S68728805,Ecquid Novi African Journalism Studies,319,413,446,0.7723970944309927,0256-0054,0256-0054;1942-0773,Taylor & Francis,GB,False,strong,True
+S70010600,Information Communication & Society,920,3066,3173,0.30006523157208087,,,,,,majority,False
+S73217116,Communicatio Socialis,683,1476,1933,0.4627371273712737,,,,,,majority,False
+S7407058988,Journal of Communication and Media Research,292,652,652,0.44785276073619634,,,,,,majority,False
+S7407062161,Global Media Journal: German Edition,107,222,222,0.481981981981982,,,,,,majority,False
+S7407063149,Tạp chí điện tử tiếng việt,162,757,757,0.21400264200792601,,,,,,majority,False
+S7407065827,Maliki Interdisciplinary Journal,118,6057,6057,0.019481591546970448,,,,,,majority,False
+S7407065885,Triwikrama: Jurnal Ilmu Sosial,122,1342,1342,0.09090909090909091,,,,,,majority,False
+S7407066178,Solidaritas: Jurnal Ilmu-Ilmu Sosial,155,647,647,0.23956723338485317,,,,,,majority,False
+S7407075218,Reflexión Académica,271,4017,4024,0.06746328105551407,,,,,,majority,False
+S7407075287,Simposium Mahasiswa Nasional Komunikasi (SIMAKOM),278,975,975,0.28512820512820514,,,,,,majority,False
+S7407075499,Journal of Media Studies and Researches (MSAR),157,290,290,0.5413793103448276,2308-0728,2308-0728;2957-966X,,IQ,False,majority,True
+S75775641,Journal of Public Relations Research,409,552,578,0.7409420289855072,1062-726X,1062-726X;1532-754X,Taylor & Francis,US,False,majority,True
+S76295336,Journal of Media Economics,102,380,456,0.26842105263157895,,,,,,majority,False
+S77954144,Tijdschrift voor Communicatiewetenschappen,228,528,624,0.4318181818181818,,,,,,majority,False
+S782382,Journal of Business Communication,104,289,338,0.35986159169550175,,,,,,majority,False
+S79731123,Esprit,118,6531,6649,0.01806767723166437,,,,,,majority,False
+S87403961,Chinese Journal of Communication,274,668,700,0.4101796407185629,,,,,,majority,False
+S88603889,New Media & Society,1347,3835,3866,0.35123859191655804,,,,,,majority,False
+S89474686,College Composition and Communication,220,1015,1380,0.21674876847290642,,,,,,majority,False
+S90277605,IEEE Transactions on Professional Communication,138,1045,1581,0.1320574162679426,,,,,,majority,False
+S91956071,Communication Research Reports,185,1011,1038,0.18298714144411474,,,,,,majority,False
+S93133213,Western Journal of Communication,289,855,921,0.33801169590643276,,,,,,majority,False
+S931548824,Online Information Review,181,2269,2287,0.07977082415160863,,,,,,majority,False
+S94339582,Women s Studies in Communication,132,823,832,0.16038882138517618,,,,,,majority,False
+S9692511,Frontiers in Psychology,378,55169,55169,0.006851673947325491,,,,,,majority,False
+S97866008,Media Psychology,277,760,799,0.36447368421052634,,,,,,majority,False
+S98708256,Comunicar,334,1475,1477,0.2264406779661017,,,,,,majority,False
+S989758024,Estudios sobre el Mensaje Periodístico,839,1577,1586,0.5320228281547241,1134-1629,1134-1629;1698-0972;1988-2696,Complutense University of Madrid,ES,True,majority,True
+S993458940,Business Communication Quarterly,232,810,905,0.28641975308641976,,,,,,majority,False
+S99809581,Review of Communication,435,879,904,0.4948805460750853,,,,,,majority,True

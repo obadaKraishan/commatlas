@@ -1,0 +1,148 @@
+source_id,name,communication_works,works_with_topic,works,share,issn_l,issns,publisher,country_code,is_in_doaj,tier
+S4306559970,青年记者,3530,4480,4486,0.7879464285714286,,,,CN,False,strong
+S4306541650,中国地市报人,2779,2909,2909,0.9553111034719834,,,,,False,strong
+S4306550241,新闻世界,2463,3605,3605,0.6832177531206658,,,,,False,majority
+S4306550251,新闻战线,2440,2641,2641,0.9238924649753881,,,,,False,strong
+S103714085,British Journalism Review,2173,2401,2411,0.905039566847147,0956-4748,0956-4748;1741-2668,SAGE Publishing,GB,False,strong
+S111964278,Journalism,2142,2641,2688,0.811056418023476,1464-8849,1464-8849;1741-3001,SAGE Publishing,GB,False,strong
+S4306550166,新聞研究,1902,2410,2411,0.7892116182572614,,,,,False,strong
+S119437531,Journalism Studies,1819,2184,2290,0.8328754578754579,1461-670X,1461-670X;1469-9699,Routledge,GB,False,strong
+S193575162,Public Relations Review,1816,2335,2561,0.7777301927194861,0363-8111,0363-8111;1873-4537,Elsevier BV,US,False,strong
+S4306550249,新闻实践,1678,1789,1790,0.9379541643376188,,,,,False,strong
+S4306544054,军事记者,1652,1964,1967,0.8411405295315683,,,,,False,strong
+S4306543234,今传媒,1619,2464,2465,0.6570616883116883,,,,,False,majority
+S4306550245,新闻前哨,1618,1824,1825,0.8870614035087719,,,,,False,strong
+S4306550257,新闻研究导刊,1596,2167,2167,0.7365020766035995,,,,,False,majority
+S4306541752,中国广播,1593,1825,1826,0.8728767123287671,,,,,False,strong
+S4306550259,新闻记者,1586,1867,1867,0.8494911622924478,,,,,False,strong
+S194402510,Journalism Practice,1579,1841,1878,0.857686040195546,1751-2786,1751-2786;1751-2794,Taylor & Francis,GB,False,strong
+S4306546530,声屏世界,1549,2120,2121,0.7306603773584905,,,,,False,majority
+S4306550239,新闻与写作,1539,1791,1793,0.8592964824120602,,,,,False,strong
+S4306541753,中国广播电视学刊,1522,1926,1929,0.7902388369678089,,,,,False,strong
+S4306550256,新闻知识,1460,1823,1823,0.8008776741634668,,,,,False,strong
+S4306541805,中国报业,1412,1749,1749,0.8073184676958262,,,,,False,strong
+S4306555356,电视研究,1323,1904,1904,0.6948529411764706,,,,,False,majority
+S4306550253,新闻爱好者：上半月,1321,1736,1736,0.7609447004608295,,,,,False,strong
+S179039853,Publizistik,1306,2157,2428,0.6054705609643023,0033-4006,0033-4006;1862-2569,Springer VS,DE,False,majority
+S4306541060,东南传播,1281,2034,2035,0.6297935103244838,,,,,False,majority
+S4306558359,记者摇篮,1246,1333,1333,0.9347336834208552,,,,,False,strong
+S4306543386,传媒,1208,1501,1502,0.8047968021319121,,,,,False,strong
+S2764993082,Journal of International Communication,989,1722,1783,0.5743321718931476,1321-6597,1321-6597;2158-3471;2162-7177,Taylor & Francis,GB,False,majority
+S4306550258,新闻窗,958,1084,1084,0.8837638376383764,,,,,False,strong
+S2764497610,Digital Journalism,954,1194,1200,0.7989949748743719,2167-0811,2167-0811;2167-082X,Taylor & Francis,GB,False,strong
+S2764771562,Rhetoric and Public Affairs,940,1478,1506,0.6359945872801083,1094-8392,1094-8392;1534-5238,Michigan State University,US,False,majority
+S4306550255,新闻界,919,1335,1335,0.6883895131086142,,,,,False,majority
+S4210201457,Medien & Kommunikationswissenschaft,890,1519,1992,0.5859117840684661,1615-634X,1615-634X,Nomos,DE,True,majority
+S4306558089,视听纵横,843,1056,1056,0.7982954545454546,,,,,False,strong
+S989758024,Estudios sobre el Mensaje Periodístico,839,1577,1586,0.5320228281547241,1134-1629,1134-1629;1698-0972;1988-2696,Complutense University of Madrid,ES,True,majority
+S4306558088,视听界,837,1054,1055,0.7941176470588235,,,,,False,strong
+S4306545104,南方电视学刊,835,1147,1148,0.7279860505666957,,,,,False,majority
+S4306543387,传媒观察,833,990,990,0.8414141414141414,,,,,False,strong
+S4306493961,관훈저널,821,1632,1640,0.5030637254901961,,,,,False,majority
+S4210198367,Journal of International Students,807,1307,1362,0.6174445294567712,2162-3104,2162-3104;2166-3750,Editors of the journals,US,False,majority
+S4306548761,当代劳模,782,1382,1389,0.5658465991316932,,,,,False,majority
+S149994590,Rhetoric Society Quarterly,765,996,1060,0.7680722891566265,0277-3945,0277-3945;1930-322X,Taylor & Francis,US,False,strong
+S4306550242,新闻传播,721,837,837,0.8614097968936678,,,,,False,strong
+S4306552122,月刊民放,719,1194,1194,0.602177554438861,,,,,False,majority
+S27211427,Political Communication,689,1271,1318,0.5420928402832416,1058-4609,1058-4609;1091-7675,Taylor & Francis,US,False,majority
+S184215881,Rhetoric Review,643,876,901,0.7340182648401826,0735-0198,0735-0198;1532-7981,Routledge,GB,False,majority
+S4306495364,한국언론학회 학술대회 발표논문집,640,1241,1241,0.515713134568896,,,,,False,majority
+S4210179985,Brazilian Journalism Research,608,777,795,0.7824967824967825,1808-4079,1808-4079;1981-9854,Associação Brasileira de Pesquisadores em Jornalismo,BR,False,strong
+S4306559107,采．写．编,588,681,681,0.8634361233480177,,,,,False,strong
+S4306546033,国际新闻界,576,1006,1008,0.5725646123260437,1002-5685,1002-5685,,,False,majority
+S164037493,Pacific Journalism Review – Te Koakoa,543,955,956,0.5685863874345549,1023-9499,1023-9499;2324-2035,Tuwhera Open Access Publisher,NZ,True,majority
+S4210193993,Estudos em Jornalismo e Mídia,522,732,740,0.7131147540983607,1806-6496,1806-6496;1984-6924,Universidade Federal de Santa Maria,BR,False,majority
+S4210208998,Studia Medioznawcze,521,1041,1097,0.5004803073967339,1641-0920,1641-0920;2451-1617,University of Warsaw,PL,False,majority
+S2738919870,Comunicação & Sociedade,515,978,1009,0.5265848670756647,0101-2657,0101-2657;2175-7755,Methodist University of São Paulo,BR,False,majority
+S4306548750,当代传播,512,696,696,0.735632183908046,,,,,False,majority
+S4306547692,对外传播,506,942,944,0.5371549893842887,,,,,False,majority
+S161861253,The International Journal of Press/Politics,500,831,857,0.601684717208183,1040-1620,1040-1620;1940-1612;1940-1620,SAGE Publishing,US,False,majority
+S4210232216,MedienJournal,491,930,1168,0.5279569892473118,1025-9473,1025-9473;2521-3865,,AT,False,majority
+S4210168631,Norsk medietidsskrift,490,905,929,0.5414364640883977,0804-8452,0804-8452;0805-9535,Universitetsforlaget,NO,True,majority
+S4210183123,Media & viestintä,489,961,1006,0.5088449531737773,2342-477X,2342-477X,Informaatiotutkimuksen yhdistys ITY,FI,True,majority
+S4306550254,新闻爱好者：下半月,489,869,869,0.5627157652474108,,,,,False,majority
+S4306501715,Anais de Resumos Expandidos do Seminário Internacional de Pesquisas em Midiatização e Processos Sociais,483,935,935,0.5165775401069519,2675-4169,2675-4169,,BR,False,majority
+S4306548445,广告大观：媒介版,472,819,819,0.5763125763125763,,,,,False,majority
+S10496491,Journal of Communication Management,470,806,825,0.5831265508684863,1363-254X,1363-254X;1478-0852,Emerald Publishing Limited,GB,False,majority
+S39920973,International Communication Gazette,469,808,819,0.5804455445544554,1748-0485,1748-0485;1748-0493,SAGE Publishing,GB,False,majority
+S2765033224,Explorations in Media Ecology,454,774,792,0.58656330749354,1539-7785,1539-7785;2048-0717,Intellect,GB,False,majority
+S2764537278,Frontiers The Interdisciplinary Journal of Study Abroad,453,619,675,0.7318255250403877,1085-4568,1085-4568;2380-8144,,US,True,majority
+S4210198758,المجلة العلمية لبحوث الصحافة,448,661,721,0.6777609682299546,2356-9158,2356-9158;2682-4620,,EG,True,majority
+S4306550262,新闻采编,442,491,491,0.90020366598778,,,,,False,strong
+S4306543388,传媒评论,438,479,479,0.9144050104384134,,,,,False,strong
+S4210189264,Cuadernos info,424,771,780,0.5499351491569391,0716-162X,0716-162X;0717-8697;0719-3661;0719-367X,,CL,True,majority
+S4306558085,视听,421,721,721,0.5839112343966713,,,,,False,majority
+S202325945,Journal of Mass Media Ethics,418,510,544,0.8196078431372549,0890-0523,0890-0523;1532-7728,Taylor & Francis,US,False,strong
+S4306493850,ぎゃらく,417,813,819,0.5129151291512916,,,,,False,majority
+S104369171,Journal of Information Technology & Politics,415,736,748,0.563858695652174,1933-1681,1933-1681;1933-169X,Routledge,US,False,majority
+S4306555742,マス・コミュニケーション研究,412,816,817,0.5049019607843137,,,,,False,majority
+S4210232010,Journalism and Media,411,746,748,0.5509383378016086,2673-5172,2673-5172,Multidisciplinary Digital Publishing Institute,CH,True,majority
+S4306554788,现代视听,410,617,617,0.6645056726094003,,,,,False,majority
+S2737607493,Nordicom review/NORDICOM review,406,714,741,0.5686274509803921,1403-1108,1403-1108;2001-5119,De Gruyter Open,SE,True,majority
+S4306556999,网络传播,406,655,655,0.6198473282442748,,,,,False,majority
+S4306523217,Problemi dell'informazione,404,592,596,0.6824324324324325,,,Il Mulino,,False,majority
+S2764505027,The Australian Journalism Review,395,510,515,0.7745098039215687,0810-2686,0810-2686;2517-620X,,,False,strong
+S4210196909,Revista de Comunicación,378,752,769,0.5026595744680851,1684-0933,1684-0933;2227-1465,University of Piura,PE,True,majority
+S5406988597,Journalism,371,585,589,0.6341880341880342,2306-4463,2306-4463;3080-1052,National University of Mongolia,MN,False,majority
+S4306507329,Cuadernos de periodistas: revista de la Asociación de la Prensa de Madrid,360,524,524,0.6870229007633588,,,,,False,majority
+S4306505656,Capçalera: revista del Col·legi de Periodistes de Catalunya,352,440,443,0.8,,,,,False,strong
+S4306550246,新闻大学,351,580,580,0.6051724137931035,,,,,False,majority
+S4306553523,河北广播,333,382,382,0.8717277486910995,,,,,False,strong
+S4306507037,Control: La publicidad desde 1962,332,553,553,0.6003616636528029,,,,,False,majority
+S2764492944,Journal of Applied Journalism & Media Studies,330,420,424,0.7857142857142857,2001-0818,2001-0818;2049-9531,Intellect,GB,False,strong
+S68728805,Ecquid Novi African Journalism Studies,319,413,446,0.7723970944309927,0256-0054,0256-0054;1942-0773,Taylor & Francis,GB,False,strong
+S4306495340,한국언론학회 심포지움 및 세미나,319,510,510,0.6254901960784314,,,,,False,majority
+S2764671737,Rhodes Journalism Review,317,502,502,0.6314741035856574,,,,,False,majority
+S4306548530,広報会議,317,441,441,0.7188208616780045,,,,,False,majority
+S4210184238,Theoretical and Practical Issues of Journalism,315,526,527,0.5988593155893536,2308-6203,2308-6203;2308-6211,Ball State University,RU,False,majority
+S4210230643,Journal of Political Communication,313,550,551,0.5690909090909091,1738-5407,1738-5407;2092-0415,,KR,False,majority
+S4306550248,新闻天地：下半月刊,308,493,494,0.6247464503042597,,,,,False,majority
+S4306538539,Вестник Московского университета. Серия 10. Журналистика,300,511,511,0.5870841487279843,,,,,False,majority
+S136172864,International Journal of Strategic Communication,299,540,554,0.5537037037037037,1553-118X,1553-118X;1553-1198,Taylor & Francis,US,False,majority
+S2764886611,African Journalism Studies,295,402,402,0.7338308457711443,2374-3670,2374-3670;2374-3689,Taylor & Francis,GB,False,majority
+S4306555375,留学交流,291,568,568,0.5123239436619719,,,,,False,majority
+S4306548126,岭南新闻探索,290,310,310,0.9354838709677419,,,,,False,strong
+S4306549463,放送文化,286,498,498,0.5742971887550201,,,,,False,majority
+S4306494062,방송기자,285,376,383,0.7579787234042553,,,,,False,strong
+S2764689596,Journal for the History of Rhetoric,284,456,464,0.6228070175438597,2687-8003,2687-8003;2687-8011,Taylor & Francis,US,False,majority
+S4210171508,Sur le journalisme About journalism Sobre jornalismo,276,375,378,0.736,2295-0710,2295-0710;2295-0729,Université libre de Bruxelles,BE,True,majority
+S4306550261,新闻通讯,269,277,277,0.9711191335740073,,,,,False,strong
+S4210219389,ALBAHITH ALALAMI,267,456,520,0.5855263157894737,1995-8005,1995-8005;2617-9318,University of Baghdad,IQ,True,majority
+S2737286852,Revista Internacional de Relaciones Públicas,257,414,460,0.6207729468599034,2174-3681,2174-3681,IIPR,ES,False,majority
+S4306546426,城市党报研究,256,282,282,0.9078014184397163,,,,,False,strong
+S4210214832,Journal of Global Mobility The Home of Expatriate Management Research,255,341,349,0.7478005865102639,2049-8799,2049-8799;2049-8802,Emerald Publishing Limited,GB,False,majority
+S2764705343,Central European Journal of Communication,250,430,431,0.5813953488372093,1899-5101,1899-5101;3071-6837,Polish Communication Association,PL,False,majority
+S2010360,Public Relations Inquiry,250,325,333,0.7692307692307693,2046-147X,2046-147X;2046-1488,SAGE Publishing,GB,False,strong
+S4306495488,ジャーナリズム,242,340,340,0.711764705882353,,,,,False,majority
+S4306522298,Periodistas: revista de la Federación de Asociaciones de Periodistas de España,224,302,304,0.7417218543046358,,,,,False,majority
+S121139077,Radio Journal International Studies in Broadcast & Audio Media,219,358,387,0.611731843575419,1476-4504,1476-4504;2040-1388,Intellect,GB,False,majority
+S4306550260,新闻论坛,219,249,249,0.8795180722891566,,,,,False,strong
+S4210203582,Bulletin of L N Gumilyov Eurasian National University JOURNALISM Series,215,423,444,0.508274231678487,2616-7174,2616-7174;2663-2500,L. N. Gumilyov Eurasian National University,KZ,False,majority
+S4306518499,Les cahiers du journalisme,200,263,263,0.7604562737642585,1280-0082,1280-0082;2118-7169,University of Ottawa Press,,False,strong
+S4306556728,経済広報,190,361,361,0.5263157894736842,,,,,False,majority
+S4306549464,放送界,187,251,251,0.7450199203187251,,,,,False,majority
+S4210168443,Herald of journalism,182,360,362,0.5055555555555555,1563-0242,1563-0242;2617-7978,Al-Farabi Kazakh National University,KZ,True,majority
+S4394735616,Advances in the History of Rhetoric,180,287,296,0.627177700348432,1536-2426,1536-2426;1936-0835,,,False,majority
+S4210179100,Global Media Journal México,175,328,328,0.5335365853658537,2007-2031,2007-2031,Universidad Autónoma de Nuevo León,MX,False,majority
+S147336826,Harvard International Journal of Press/Politics,172,254,319,0.6771653543307087,1081-180X,1081-180X;1531-328X,SAGE Publishing,US,False,majority
+S4210187948,Pauta Geral - Estudos em Jornalismo,167,228,246,0.7324561403508771,2318-857X,2318-857X,Ponta Grossa State University,BR,True,majority
+S108418534,International Journal of Digital Television,163,294,314,0.5544217687074829,2040-4182,2040-4182;2040-4190,Intellect,GB,False,majority
+S4306559106,采写编,163,202,202,0.806930693069307,,,,,False,strong
+S4210193673,ÂNCORA - Revista Latino-americana de Jornalismo,162,222,229,0.7297297297297297,2359-375X,2359-375X,Federal University of Paraíba,BR,False,majority
+S4306539208,Знак: проблемное поле медиаобразования,160,303,303,0.528052805280528,,,,,False,majority
+S4387281692,Textual & Visual Media,158,257,257,0.6147859922178989,1889-2515,1889-2515;2341-0981,,ES,False,majority
+S7407075499,Journal of Media Studies and Researches (MSAR),157,290,290,0.5413793103448276,2308-0728,2308-0728;2957-966X,,IQ,False,majority
+S4306506775,Comunicazione politica,155,302,303,0.5132450331125827,,,,,False,majority
+S4306507920,Diálogos de la comunicación,155,289,289,0.5363321799307958,,,,,False,majority
+S4306553337,江苏教育宣传,149,279,279,0.5340501792114696,,,,,False,majority
+S2764999873,Columbia journalism review,146,210,210,0.6952380952380952,0010-194X,0010-194X,Columbia University Graduate School of Journalism,US,False,majority
+S4210200092,Asia Pacific Media Educator,143,231,240,0.6190476190476191,1326-365X,1326-365X;2321-5410,SAGE Publishing,IN,False,majority
+S4306556813,総合ジャ-ナリズム研究,141,228,228,0.618421052631579,,,,,False,majority
+S4210169207,Bulletin of Lviv Polytechnic National University journalism,137,243,260,0.5637860082304527,2663-9793,2663-9793;2663-9807,,UA,False,majority
+S4210205345,Revista de Estudos da Comunicação,134,256,282,0.5234375,1518-9775,1518-9775;1982-8675,,BR,False,majority
+S4306560232,首播,133,213,213,0.6244131455399061,,,,,False,majority
+S4306524591,Prosiding Jurnalistik,126,216,216,0.5833333333333334,,,,,False,majority
+S4306525018,"Publicista de la publicidad, la comunicación y el marketing",121,215,217,0.5627906976744186,,,,,False,majority
+S4387279541,RadioMorphoses,119,207,207,0.5748792270531401,2649-9630,2649-9630,OpenEdition Journals,FR,False,majority
+S4306536423,المجلة الجزائرية لبحوث الإعلام والرأي العام,116,215,217,0.5395348837209303,,,,,False,majority
+S4306501712,Anais de Artigos do Seminário Internacional de Pesquisas em Midiatização e Processos Sociais,108,212,212,0.5094339622641509,2675-4290,2675-4290,,BR,False,majority
