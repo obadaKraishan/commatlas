@@ -12,6 +12,12 @@ All notable changes to this project are recorded here. The format follows
   join the eight S1 columns. `journals validate` checks them (an origin from the list, Q1 to
   Q4, a positive rank, an edition year, no included topic_share row) and prints counts by
   origin and include.
+- `docs/roadmap.md`: the v1 scope follows decisions D2, D4 and D5, and the update plan follows
+  D8. That plan is a monthly re-pull of the last 24 months by publication date with a diff,
+  plus a yearly full re-pull through the API, and no snapshot download.
+- `docs/data-card-draft.md`: the fields of the normalized table, the period and types (D5:
+  from 2000-01-01, every type harvested, articles and reviews tagged), and the abstract policy
+  (D4).
 - The harvester writes gzip JSONL, `<run_id>.jsonl.gz` (level 6, flushed after every page, so
   a stopped run still reads up to its last page). The manifest adds the gzip and uncompressed
   sizes, the date filters and the kind of stop (budget, plan, max_pages, error or
@@ -50,6 +56,9 @@ All notable changes to this project are recorded here. The format follows
   stratifies by the four commonest declared languages (the rest pooled) and decade, records
   each stratum's size and weight, and leaves `manual_language` empty. It never overwrites an
   existing sample without `--force`, and it calls no model.
+- `docs/licenses.md`: the license of each part; the abstract policy (D4: text only under CC BY,
+  CC BY-SA, CC0 or public domain, a rebuild script for the rest); the tagging-model decision
+  (D6), pending until S4; and the SJR columns, whose terms must be checked before release.
 - **Dependency:** pyarrow (>=17) writes and reads the Parquet table, the format of the planned
   Hugging Face release. uv locks pyarrow 25.0.1 on Python 3.10 (26 dropped 3.10) and 26.0.1
   on 3.11 and later.

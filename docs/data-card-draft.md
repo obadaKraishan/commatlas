@@ -1,7 +1,7 @@
 # CommAtlas data card (draft)
 
-**DRAFT, 2026-11-11 (S1).** Nothing has been released. This card becomes the Hugging Face
-dataset card at the S5 release. Open decisions are marked **Decision**.
+**DRAFT, 2026-11-11 (S1; updated in S2).** Nothing has been released. This card becomes the
+Hugging Face dataset card at the S5 release. Open decisions are marked **Decision**.
 
 ## Summary
 CommAtlas is the bibliographic record of works published in a reviewed list of
@@ -11,38 +11,58 @@ method tags that are checked against human coding. It is meant for meta-science 
 what communication research studies, how it studies it, and how both change over time.
 
 - **Unit:** one work (an OpenAlex work: an article, review, editorial and so on).
-- **Scope (proposed):** works whose primary location is an `include=yes` journal, published
-  from 2000-01-01. The seed list alone is about 19,500 works ([backfill-estimate.md](backfill-estimate.md)).
-- **Update:** monthly. OpenAlex's change-tracking filters (`from_updated_date` and similar) need
-  a paid plan, so the update re-pulls a recent publication-date window and diffs it against the
-  previous release. The free quarterly snapshot can serve as a full refresh.
+- **Journals:** the `include=yes` rows of `data/journals.csv`:
+  - the 22 journals of ICA, NCA and AEJMC
+  - the AEJMC division journals that are in OpenAlex
+  - two former titles of seed journals
+  - every journal in the SCImago (SJR) "Communication" subject category, all quartiles, latest
+    edition (decision D2)
+- **Period and types (decision D5):**
+  - Works published from **2000-01-01** onward.
+  - **Every work type is harvested** and kept in the records: articles, reviews, book
+    reviews, editorials, errata, paratext and so on.
+  - The topic and method **tags cover articles and reviews only**.
+- **Update (decision D8):** monthly. OpenAlex's change-tracking filters need a paid plan, so
+  each month re-pulls the last 24 months by publication date and diffs them against the
+  previous release. A full re-pull through the API runs once a year. No snapshot is
+  downloaded ([roadmap](roadmap.md)).
 
-## What each record will hold
+## What each record holds
 
 ### From OpenAlex (CC0)
+These are the columns of the S2 normalized table (`data/interim/works.parquet`, local only).
+
 | Field | Notes |
 |---|---|
-| `openalex_id` | `W…`, the record's key |
-| `doi` | When OpenAlex has one |
+| `id` | OpenAlex work id, `W…`, the record's key. Works are de-duplicated on it |
+| `doi` | Without the `https://doi.org/` prefix, when OpenAlex has one |
 | `title` | As OpenAlex gives it |
-| `publication_year`, `publication_date` | `publication_date` may be the issue date |
+| `publication_date`, `publication_year` | `publication_date` may be the issue date |
 | `type` | article, review, book-review, editorial, paratext, erratum, letter, retraction, other |
-| `language` | As OpenAlex declares it. It is sometimes wrong: a JASIST 2025 study found 14.7% of hand-checked works were not in the declared language, so CommAtlas checks a sample (roadmap) |
-| `source` | OpenAlex source id, ISSN-L, journal name, and the association from `journals.csv` |
-| `biblio` | Volume, issue, first and last page |
-| `authorships` | For each author: position, OpenAlex author id, display name as printed, ORCID when present, and the listed institutions (OpenAlex ids, names, country codes). **Nothing more about authors**; see the rule below |
-| `primary_topic`, `topics` | OpenAlex's topic, subfield, field and domain, with scores |
-| `open_access` | `is_oa`, `oa_status`, and the license of the primary location |
-| `cited_by_count` | With the date of the snapshot it was read in |
-| `referenced_works_count` | The number of references (the list itself is optional) |
-| `is_retracted` | From OpenAlex |
-| `abstract` | **Depends on the abstract decision below** |
-| `openalex_updated_date` | The date OpenAlex last changed the record |
+| `language` | As OpenAlex declares it. It is sometimes wrong: a JASIST 2025 study found 14.7% of hand-checked works were not in the declared language, so CommAtlas checks a seeded, stratified sample of 50 by hand (`data/interim/language_check.csv`) |
+| `source_id`, `source_name`, `source_issn_l` | The OpenAlex source of the work's primary location |
+| `journal_issn_l`, `journal_origin`, `journal_sjr_quartile` | The `journals.csv` row the work was harvested under: its ISSN-L, why the journal is listed (seed, aejmc_division, former_title or sjr) and its quartile in the SJR Communication category |
+| `author_count`, `author_ids`, `author_names` | For each author, in order: the OpenAlex author id and the display name, **as OpenAlex gives them**. Nothing more about authors; see the rule below |
+| `institution_countries` | The countries OpenAlex lists for the authors' institutions (`authorships[].countries`), each once, in order. These are places of work, not nationalities |
+| `primary_topic_id`, `primary_topic`, `primary_subfield_id`, `primary_subfield` | OpenAlex's primary topic and its subfield |
+| `cited_by_count` | As of the harvest date |
+| `is_oa`, `oa_status` | From OpenAlex's `open_access` |
+| `best_oa_license`, `primary_license` | The licenses OpenAlex gives for the best open-access location and for the primary location |
+| `license_group` | `open` when `best_oa_license` is CC BY, CC BY-SA, CC0 or public domain, else `not_open` (decision D4) |
+| `has_abstract`, `abstract`, `abstract_sha256` | The abstract rebuilt from OpenAlex's inverted index, and its SHA-256. Released only under the policy below |
+| `updated_date`, `harvest_run_id` | When OpenAlex last changed the record, and the harvest run it came from |
+
+The raw harvest keeps every field of every OpenAlex record, as gzip JSONL on the data drive,
+so later releases can add fields without a new download:
+- `biblio` (volume, issue and pages)
+- ORCIDs and institution ids
+- `topics` and `referenced_works`
+- `is_retracted`
 
 ### Added by CommAtlas (CC BY 4.0)
 | Field | Notes |
 |---|---|
-| `topic_tags` | Labels from the CommAtlas codebook (S3). Each tag records `provenance` (`human_written`, `llm_drafted_human_edited` or `llm_drafted_human_validated`), the model name and license when a model was involved, and the prompt and codebook versions |
+| `topic_tags` | Labels from the CommAtlas codebook (S3), for articles and reviews. Each tag records `provenance` (`human_written`, `llm_drafted_human_edited` or `llm_drafted_human_validated`), the model name and license when a model was involved, and the prompt and codebook versions |
 | `method_tags` | Same structure: for example survey, experiment, content analysis, interviews, computational |
 | `in_gold_set` | Whether the work is in the human-coded gold set (S3) |
 | `harvest` | Harvest run id, harvest date, and the CommAtlas version |
@@ -53,46 +73,47 @@ set and the PPI-corrected prevalence (via reliacode). A tag below alpha 0.70 is 
 ## Licenses
 | Part | License |
 |---|---|
-| OpenAlex metadata (every field in the first table) | **CC0 1.0** (OpenAlex releases all of its data under CC0) |
+| OpenAlex metadata (every field in the first table except the abstract) | **CC0 1.0** (OpenAlex releases all of its data under CC0) |
 | CommAtlas tags, the reliability table, the codebook, this card | **CC BY 4.0** |
 | CommAtlas software | Apache-2.0 |
-| Abstract text, if it is shipped | **Not CC0 and not ours.** Abstracts are usually the copyright of the publisher or the authors, which is why OpenAlex "does not ship plaintext abstracts for legal reasons" and gives only an inverted index |
+| Abstract text | **Not CC0 and not ours.** Abstracts are usually the copyright of the publisher or the authors, which is why OpenAlex "does not ship plaintext abstracts for legal reasons" and gives only an inverted index |
 
-**Decision (model license).** The hub rule is that published outputs use Apache-2.0 or MIT
-models unless `docs/licenses.md` says otherwise, but the roadmap plans the tagging pass with
-Claude Haiku via the Batch API. Before S4, either:
-- `docs/licenses.md` records that exception (Anthropic's terms let the customer use the
-  outputs), or
-- the release tags come from an Apache-2.0 model on Kaggle, with Haiku as a second opinion.
+See [licenses.md](licenses.md) for the details, including the SJR columns of the journal list.
 
-## The abstract question
+**Decision (model license, D6), pending until S4.** The released tags are planned to come
+from an Apache-2.0 model on Kaggle, with Claude Haiku as a second coder for agreement. S4
+decides from gold-set reliability, and records the choice in [licenses.md](licenses.md).
+
+## Abstracts (decision D4: options A and C combined)
 Abstracts are the richest input for tagging and the most useful field for readers, but they
-are the one part of the record that is not openly licensed. In the smoke run, 51 of 52 JoC
-works from 2024 had an inverted-index abstract. OpenAlex reports about 60% coverage for 2022
-works and about 45% for pre-2000 works overall. There are three options, plus a hybrid.
+are the one part of the record that is not openly licensed. The release therefore splits
+works into two groups:
+
+| Works | What the release ships |
+|---|---|
+| License CC BY, CC BY-SA, CC0 or public domain (`license_group = open`) | The abstract text (A) |
+| Every other work, including NC and ND licenses and works without a license | IDs, metadata, tags and `abstract_sha256`, but no abstract text. A rebuild script (C, S5) fetches each record from OpenAlex, rebuilds the abstract from the inverted index, and compares it with the released hash, so a user can see which abstracts changed after tagging |
+
+- **Kept locally either way.** Abstracts are kept locally for tagging, in the normalized
+  table, which is never committed.
+- **Which license.** The license is the best open-access location's. The table also keeps
+  the primary location's license, so the stricter reading can be applied if a publisher
+  objects.
+
+The S1 comparison that led to this choice is below.
 
 | | A. Store abstracts | B. IDs and derived tags only | C. Ship a rebuild script |
 |---|---|---|---|
-| What is published | Reconstructed plain-text abstracts in the dataset | OpenAlex ids, the CC0 metadata and our tags; no abstract text | Same as B, plus `commatlas rebuild`, which fetches each record from OpenAlex and rebuilds the abstract locally from the inverted index |
-| Ease for users | Best: one download | Users who need the text must fetch it themselves | One extra command. It needs a free OpenAlex key; about 200 list calls (about $0.02) for the seed list, or free single-record lookups |
-| Legal risk | Highest: redistributing copyrighted text; Hugging Face takedown requests are possible | Lowest: ids, CC0 facts and our own tags | Low: CommAtlas redistributes no text, and each user gets it from OpenAlex |
-| Reproducibility of tags | Best: the exact text that was tagged ships with the tags | Weaker: OpenAlex can change or drop an abstract | Good if the release also ships a SHA-256 of each tagged abstract, so a rebuild can show which ones changed |
-| Effort | Low | Lowest | Medium: one more tested command |
-
-**Hybrid A+C.** Ship the abstract only where the primary location's license is open (for
-example CC BY, from `primary_location.license`), and use the rebuild script for the rest.
-
-**Recommendation for the decision: C, or the A+C hybrid.** It keeps the release clean, keeps
-tagging verifiable through the per-abstract hashes, and costs users one command.
-
-**Decision (abstract policy):** A, B, C, or A+C.
+| Ease for users | Best: one download | Users who need the text must fetch it themselves | One extra command, which needs a free OpenAlex key |
+| Legal risk | Highest: redistributing copyrighted text | Lowest | Low: CommAtlas redistributes no text |
+| Reproducibility of tags | Best | Weaker: OpenAlex can change or drop an abstract | Good with a SHA-256 of each tagged abstract |
 
 ## Authors: what CommAtlas never does
 - **Authors' race, ethnicity, gender, sex, religion, nationality or any other personal
   attribute is never inferred**: not from names, photos, affiliations or text, not by a
   model, and not by a lookup service.
-- Records carry only what OpenAlex publishes about authorships (names as printed, OpenAlex
-  author ids, ORCIDs and listed institutions), with no derived person-level fields.
+- Records carry only what OpenAlex publishes about authorships: author ids, display names,
+  and the countries of the listed institutions. There are no derived person-level fields.
 - A study that needs author demographics has to use self-reported data, collected with
   consent. That is outside this dataset.
 - Author disambiguation is OpenAlex's. Corrections go to OpenAlex, and the monthly update
@@ -104,9 +125,14 @@ tagging verifiable through the per-abstract hashes, and costs users one command.
 - **Topic classification:** OpenAlex assigns one primary topic per work, and much
   communication research lands outside its "Communication" subfield. For example, the Journal
   of Communication's share since 2000 is 48%.
+- **The journal list follows SJR's category**, which itself follows Scopus coverage. A
+  journal outside Scopus, or one that Scopus files under another category, is listed only if
+  it is a seed, a division journal or a former title.
 - **Publisher names** in OpenAlex are sometimes out of date; `journals.csv` keeps the current
   publisher.
 - **Declared language** is sometimes wrong (see above).
+- **Abstract coverage** varies by year and publisher, and the open-license share decides how
+  many abstracts the release can ship.
 - **Counts drift:** OpenAlex changes daily, so each release records its harvest dates.
 
 ## Ethics
