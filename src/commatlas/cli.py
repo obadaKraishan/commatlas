@@ -1,4 +1,5 @@
-"""Command line: ``commatlas usage | count | harvest | check | estimate | journals ...``.
+"""Command line: ``commatlas usage | count | harvest | check | estimate | normalize |
+sample-language | journals ...``.
 
 Exit codes: 0 success, 1 an error, 2 bad input or a list that fails validation, 3 a budget stop.
 """
@@ -297,6 +298,60 @@ def cmd_check(args: argparse.Namespace, paths: Paths) -> int:
     return 0 if failed == 0 else EXIT_ERROR
 
 
+def cmd_normalize(args: argparse.Namespace, paths: Paths) -> int:
+    from commatlas.normalize import NormalizeError, normalize, write_summary  # pyarrow
+
+    out = Path(args.out) if args.out else paths.interim / "works.parquet"
+    summary_path = Path(args.summary) if args.summary else out.with_name(f"{out.stem}_summary.json")
+    dates = _dates(args)
+    try:
+        summary = normalize(
+            load_journals(paths.journals),
+            paths.raw,
+            out,
+            dates=dates,
+            allow_missing=args.allow_missing,
+        )
+    except NormalizeError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    write_summary(
+        summary,
+        summary_path,
+        table=str(out),
+        dates=dates,
+        written_utc=f"{utc_now():%Y-%m-%dT%H:%M:%SZ}",
+    )
+    d = summary.to_dict()
+    with_abstract = sum(y["with_abstract"] for y in d["abstract_coverage_by_year"].values())
+    print(
+        f"{out}: {summary.rows} works from {summary.journals_read} journals "
+        f"({summary.duplicates} repeated ids dropped; "
+        f"{len(summary.journals_missing)} journals missing)"
+    )
+    print(f"  types: {d['by_type']}")
+    print(f"  origins: {d['by_origin']}")
+    print(f"  abstracts: {with_abstract} of {summary.rows}")
+    print(f"  license group (D4, best OA location): {d['license_group']}")
+    print(f"  summary -> {summary_path}")
+    return 0
+
+
+def cmd_sample_language(args: argparse.Namespace, paths: Paths) -> int:
+    from commatlas.sample import language_sample, write_sample  # pyarrow
+
+    table = Path(args.table) if args.table else paths.interim / "works.parquet"
+    out = Path(args.out) if args.out else paths.interim / "language_check.csv"
+    rows, strata = language_sample(table, n=args.n, seed=args.seed)
+    write_sample(rows, out, overwrite=args.force)
+    print(f"{out}: {len(rows)} works (seed {args.seed}) from {len(strata)} strata")
+    for name, c in strata.items():
+        print(f"  {name:<14}{c['works']:>9} works  {c['sampled']:>3} sampled")
+    if args.strata:
+        Path(args.strata).write_text(json.dumps(strata, indent=2) + "\n", encoding="utf-8")
+    return 0
+
+
 def cmd_estimate(args: argparse.Namespace, paths: Paths) -> int:
     journals = [j for j in load_journals(paths.journals) if j.include == "yes"]
     log = UsageLog(paths.usage_log)
@@ -481,6 +536,24 @@ def build_parser() -> argparse.ArgumentParser:
     _add_dates(p, year=False)
     p.set_defaults(func=cmd_estimate)
 
+    p = sub.add_parser("normalize", help="write one Parquet row per work to data/interim/")
+    p.add_argument("--out", help="the Parquet file (default data/interim/works.parquet)")
+    p.add_argument("--summary", help="the summary JSON (default: next to the table)")
+    p.add_argument(
+        "--allow-missing", action="store_true", help="skip journals without a complete harvest"
+    )
+    _add_dates(p, year=True)
+    p.set_defaults(func=cmd_normalize)
+
+    p = sub.add_parser("sample-language", help="a seeded sample for checking declared languages")
+    p.add_argument("--table", help="the works table (default data/interim/works.parquet)")
+    p.add_argument("--out", help="the CSV (default data/interim/language_check.csv)")
+    p.add_argument("--n", type=int, default=50, help="sample size (default 50)")
+    p.add_argument("--seed", type=int, default=20261111, help="random seed (default 20261111)")
+    p.add_argument("--strata", help="write the strata (sizes and sample counts) as JSON here")
+    p.add_argument("--force", action="store_true", help="replace an existing sample file")
+    p.set_defaults(func=cmd_sample_language)
+
     journals = sub.add_parser("journals", help="validate, verify or extend data/journals.csv")
     jsub = journals.add_subparsers(dest="journals_command", required=True)
     p = jsub.add_parser("validate", help="check the list (no network)")
@@ -517,6 +590,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         JournalListError,
         RawDirUnavailable,
         FileNotFoundError,
+        FileExistsError,
         ValueError,
     ) as exc:
         print(f"error: {exc}", file=sys.stderr)

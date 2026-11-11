@@ -25,8 +25,13 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: Information Analysis",
 ]
-# pyalex builds the OpenAlex queries; requests carries them (see src/commatlas/client.py).
-dependencies = ["pyalex>=0.21,<0.22", "requests>=2.31"]
+# pyalex builds the OpenAlex queries; requests carries them (see src/commatlas/client.py);
+# pyarrow writes the normalized works as Parquet (src/commatlas/normalize.py).
+dependencies = [
+    "pyalex>=0.21,<0.22",
+    "pyarrow>=17",
+    "requests>=2.31",
+]
 
 [project.urls]
 Repository = "https://github.com/obadaKraishan/commatlas"

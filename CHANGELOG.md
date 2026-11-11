@@ -31,6 +31,28 @@ All notable changes to this project are recorded here. The format follows
   plan stop says that waiting will not help, and an HTTP error prints the resume command too.
 - `commatlas check` checks the latest harvest of every include=yes journal for the given dates
   (`--deep` reads every run file) and writes a CSV report with `--report`.
+- `commatlas normalize` writes `data/interim/works.parquet`, one row per work from the latest
+  complete run of every include=yes journal, de-duplicated by OpenAlex id (the first journal
+  in list order wins). Its columns:
+  - id, DOI, title, publication date and year, type, declared language
+  - the source's id, name and ISSN-L; the journal row's ISSN-L, origin and SJR quartile
+  - the author count, and author ids and names as OpenAlex gives them; institution countries
+    (nothing about a person is inferred)
+  - primary topic and subfield, cited_by_count, OA status, the licenses of the best OA and
+    primary locations, and the D4 license group (open = CC BY, CC BY-SA, CC0, public domain)
+  - has_abstract, the abstract rebuilt from the inverted index, and its SHA-256
+  - OpenAlex's updated date and the harvest run id
+
+  A summary JSON beside it counts works by type, year, origin, quartile and language, abstract
+  coverage by year, and the license split, overall and for articles and reviews.
+- `commatlas sample-language` draws a seeded sample (50 works by default) for checking the
+  declared language by hand, `data/interim/language_check.csv`. It takes articles and reviews,
+  stratifies by the four commonest declared languages (the rest pooled) and decade, records
+  each stratum's size and weight, and leaves `manual_language` empty. It never overwrites an
+  existing sample without `--force`, and it calls no model.
+- **Dependency:** pyarrow (>=17) writes and reads the Parquet table, the format of the planned
+  Hugging Face release. uv locks pyarrow 25.0.1 on Python 3.10 (26 dropped 3.10) and 26.0.1
+  on 3.11 and later.
 - Project scaffold: uv and hatchling with a src layout, Python 3.10 or later, Apache-2.0, ruff
   and pytest. Runtime dependencies are pyalex (it builds the OpenAlex queries) and requests
   (it carries them).
