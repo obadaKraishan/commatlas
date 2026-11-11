@@ -12,8 +12,16 @@ All notable changes to this project are recorded here. The format follows
   join the eight S1 columns. `journals validate` checks them (an origin from the list, Q1 to
   Q4, a positive rank, an edition year, no included topic_share row) and prints counts by
   origin and include.
+- The harvester writes gzip JSONL, `<run_id>.jsonl.gz` (level 6, flushed after every page, so
+  a stopped run still reads up to its last page). The manifest adds the gzip and uncompressed
+  sizes, the date filters and the kind of stop (budget, plan, max_pages, error or
+  interrupted). The daily budget is checked before a journal starts, so a spent budget writes
+  no empty files.
 
 ### Added
+- `commatlas.harvest`: `latest_manifest` (a journal's newest run for one query),
+  `is_complete`, `iter_works` (gzip runs and S1's plain JSONL) and `check_manifest` (complete,
+  works = `meta.count`, unique ids = works, file size and SHA-256, and optionally every line).
 - Project scaffold: uv and hatchling with a src layout, Python 3.10 or later, Apache-2.0, ruff
   and pytest. Runtime dependencies are pyalex (it builds the OpenAlex queries) and requests
   (it carries them).

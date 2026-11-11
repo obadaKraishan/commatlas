@@ -1,3 +1,4 @@
+import gzip
 import json
 import re
 from urllib.parse import parse_qs, urlsplit
@@ -106,8 +107,8 @@ def test_harvest_one_journal(data, mocked, capsys):
         "3 works (3 unique; meta.count 3) in 2 pages, 2 credits = $0.0002" in out
         and "complete" in out
     )
-    files = list((data / "raw" / "works" / "0021-9916").glob("*.jsonl"))
-    assert len(files) == 1 and len(files[0].read_text().splitlines()) == 3
+    files = list((data / "raw" / "works" / "0021-9916").glob("*.jsonl.gz"))
+    assert len(files) == 1 and len(gzip.decompress(files[0].read_bytes()).splitlines()) == 3
     assert FAKE_KEY not in (data / "usage_log.csv").read_text()
 
 
