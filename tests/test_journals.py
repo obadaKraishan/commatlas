@@ -148,6 +148,7 @@ def test_the_header_has_the_origin_and_sjr_columns():
         "include",
         "tag_scope",
         "tag_scope_reason",
+        "harvest_by",
         "reason",
     ]
 
@@ -268,3 +269,30 @@ def test_a_journal_out_of_the_tagging_scope_is_valid_and_round_trips(tmp_path):
     path = tmp_path / "journals.csv"
     write_journals(path, [row])
     assert load_journals(path)[0] == row
+
+
+def test_a_journal_harvested_by_source_id_needs_no_issn_l():
+    row = journal(
+        issn_l="", issns=("1972-5094",), openalex_source_id="S4306506775", harvest_by="source_id"
+    )
+    assert check_journals([row]) == [] and row.by_source and row.key == "S4306506775"
+    assert journal().key == "0021-9916" and not journal().by_source
+    text = "\n".join(
+        check_journals(
+            [
+                journal(issn_l="", issns=(), openalex_source_id="", harvest_by="source_id"),
+                journal(
+                    name="B",
+                    issn_l="1050-3293",
+                    issns=("1050-3293",),
+                    openalex_source_id="S2",
+                    harvest_by="ftp",
+                ),
+            ]
+        )
+    )
+    assert (
+        "line 2 (Journal of Communication): a harvest_by=source_id journal needs a source id"
+        in text
+    )
+    assert "line 3 (B): harvest_by is 'ftp'" in text

@@ -44,9 +44,10 @@ from commatlas.harvest import (
     add_params,
     check_manifest,
     ensure_raw_dir,
-    harvest_issns,
+    harvest_journal,
     is_complete,
     journal_dir,
+    journal_query,
     latest_manifest,
     stop_kind,
     works_query,
@@ -128,8 +129,10 @@ def resume_command(args: argparse.Namespace) -> str:
     if args.all:
         parts.append("--all")
     else:
-        for issn in args.issn:
+        for issn in args.issn or []:
             parts += ["--issn", issn]
+        for sid in args.source_id or []:
+            parts += ["--source-id", sid]
     if args.allow_pending:
         parts.append("--allow-pending")
     if args.year is not None:
@@ -179,10 +182,12 @@ def cmd_harvest(args: argparse.Namespace, paths: Paths) -> int:
         targets = [j for j in journals if j.include == "yes"]
     else:
         targets = []
-        for issn in args.issn:
-            journal = find_journal(journals, issn)
+        wanted = [("ISSN", i, find_journal(journals, i)) for i in args.issn or []]
+        by_source = {j.openalex_source_id: j for j in journals if j.openalex_source_id}
+        wanted += [("source", i, by_source.get(i)) for i in args.source_id or []]
+        for kind, value, journal in wanted:
             if journal is None:
-                print(f"error: {issn} is not in {paths.journals}", file=sys.stderr)
+                print(f"error: {kind} {value} is not in {paths.journals}", file=sys.stderr)
                 return EXIT_INPUT
             if journal.include != "yes" and not args.allow_pending:
                 print(
@@ -196,21 +201,19 @@ def cmd_harvest(args: argparse.Namespace, paths: Paths) -> int:
     client = _client(args, paths, "harvest")
     before = harvested = works = pages = credits = 0
     for index, journal in enumerate(targets, 1):
-        tag = f"[{index}/{len(targets)}] {journal.name} [{journal.issn_l}]"
-        out_dir = journal_dir(paths.raw, journal.issn_l)
+        tag = f"[{index}/{len(targets)}] {journal.name} [{journal.key}]"
+        out_dir = journal_dir(paths.raw, journal.key)
         previous = None
         if not args.redo:
-            previous = latest_manifest(out_dir, works_query(journal.harvest_issns, **dates).url)
+            previous = latest_manifest(out_dir, journal_query(journal, **dates).url)
         if previous is not None and is_complete(previous, out_dir):
             before += 1
             print(f"{tag}: complete in {previous['run_id']} ({previous['works']} works), skipped")
             continue
         try:
-            result = harvest_issns(
+            result = harvest_journal(
                 client,
-                issn_l=journal.issn_l,
-                name=journal.name,
-                issns=journal.harvest_issns,
+                journal,
                 raw_dir=paths.raw,
                 run_id=client.run_id,
                 per_page=args.per_page,
@@ -269,8 +272,8 @@ def cmd_check(args: argparse.Namespace, paths: Paths) -> int:
     rows, failed = [], 0
     totals = {"works": 0, "bytes_gz": 0, "bytes_uncompressed": 0, "credits": 0}
     for journal in journals:
-        out_dir = journal_dir(paths.raw, journal.issn_l)
-        manifest = latest_manifest(out_dir, works_query(journal.harvest_issns, **dates).url)
+        out_dir = journal_dir(paths.raw, journal.key)
+        manifest = latest_manifest(out_dir, journal_query(journal, **dates).url)
         problems = check_manifest(manifest, out_dir, deep=args.deep)
         failed += bool(problems)
         m = manifest or {}
@@ -403,7 +406,7 @@ def cmd_quality(args: argparse.Namespace, paths: Paths) -> int:
     else:
         print("note: no SJR export found, so the coverage checks are left blank")
     shares = communication_shares(rows, excluded)
-    journal_of = {r["id"]: r["journal_issn_l"] for r in rows}
+    journal_of = {r["id"]: r["journal_key"] for r in rows}
     drawn: dict[str, Counter[str]] = {}
     for design in sorted((paths.data / "gold").glob("samples_*.csv")):
         version = design.stem.removeprefix("samples_")
@@ -493,7 +496,7 @@ def cmd_sample_gold(args: argparse.Namespace, paths: Paths) -> int:
     design, alloc = sample_gold(
         cells, n=args.n, pilot=args.pilot, minimum=args.min_per_cell, seed=args.seed
     )
-    names = {j.issn_l: j.name for j in load_journals(paths.journals)}
+    names = {j.key: j.name for j in load_journals(paths.journals)}
     variables = coding_columns(codebook)
     columns = ["id", "journal", "year", "title", "abstract", *variables]
     columns += ["coder", "provenance", "codebook", "notes"]
@@ -877,6 +880,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("harvest", help="harvest works to data/raw/ as JSONL")
     who = p.add_mutually_exclusive_group(required=True)
     who.add_argument("--issn", action="append", help="a journal's ISSN (repeatable)")
+    who.add_argument(
+        "--source-id",
+        action="append",
+        help="a listed journal's OpenAlex source id (repeatable); for harvest_by=source_id rows",
+    )
     who.add_argument("--all", action="store_true", help="every include=yes journal")
     p.add_argument("--allow-pending", action="store_true", help="also allow include=pending rows")
     p.add_argument(

@@ -32,6 +32,16 @@ All notable changes to this project are recorded here. The format follows
   and match no JMLE-like pattern. *Communication Sciences and Disorders* has its own pre-DOI
   articles on KCI, and JTAS has its own items on eScholarship, with no duplicates. So no rule
   was added.
+- **Harvesting by OpenAlex source id.** A journal with no ISSN in OpenAlex can be harvested
+  by its source id.
+  - **`data/journals.csv`** gains a 15th column, `harvest_by`: blank (by ISSN, the default)
+    or `source_id`. `validate` needs only a source id for a `source_id` row.
+  - **`commatlas harvest --source-id S…`** harvests such a journal, filtering on
+    `primary_location.source.id`. `--all` includes those rows. Its raw files go to
+    `data/raw/works/<source id>/`.
+  - **The rest follows the journal's key** (the ISSN-L, or the source id): `check`, `estimate`,
+    `normalize` (a new `journal_key` column; `journal_issn_l` is empty for a source row),
+    `quality` and the coding sheets.
 - `commatlas journals apply-review [--review FILE] [--write]` applies a review file's
   decisions. It is a dry run by default.
   - **The decisions:**

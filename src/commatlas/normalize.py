@@ -30,7 +30,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from commatlas.exclusions import Exclusion, ExclusionIndex
-from commatlas.harvest import is_complete, iter_works, journal_dir, latest_manifest, works_query
+from commatlas.harvest import is_complete, iter_works, journal_dir, journal_query, latest_manifest
 from commatlas.journals import Journal
 
 #: Licenses under which an abstract may be shipped in the public release (D4).
@@ -50,6 +50,7 @@ SCHEMA = pa.schema(
         ("source_name", pa.string()),
         ("source_issn_l", pa.string()),
         ("journal_issn_l", pa.string()),
+        ("journal_key", pa.string()),
         ("journal_origin", pa.string()),
         ("journal_sjr_quartile", pa.string()),
         ("journal_tag_scope", pa.string()),
@@ -166,7 +167,8 @@ def work_row(work: Mapping[str, Any], journal: Journal, run_id: str) -> dict[str
         "source_id": short_id(source.get("id")),
         "source_name": source.get("display_name"),
         "source_issn_l": source.get("issn_l"),
-        "journal_issn_l": journal.issn_l,
+        "journal_issn_l": journal.issn_l or None,
+        "journal_key": journal.key,
         "journal_origin": journal.origin,
         "journal_sjr_quartile": journal.sjr_quartile or None,
         "journal_tag_scope": journal.tag_scope or None,
@@ -294,8 +296,8 @@ def runs_for(
     """The latest complete run file of each journal for the query, and the journals without one."""
     found, missing = [], []
     for journal in journals:
-        out_dir = journal_dir(raw, journal.issn_l)
-        manifest = latest_manifest(out_dir, works_query(journal.harvest_issns, **dates).url)
+        out_dir = journal_dir(raw, journal.key)
+        manifest = latest_manifest(out_dir, journal_query(journal, **dates).url)
         if manifest is not None and is_complete(manifest, out_dir):
             found.append((journal, out_dir / manifest["jsonl"], str(manifest["run_id"])))
         else:

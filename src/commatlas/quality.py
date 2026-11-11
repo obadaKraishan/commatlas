@@ -60,6 +60,7 @@ REPOSITORY_HOST = re.compile(
 COLUMNS_READ = [
     "id",
     "journal_issn_l",
+    "journal_key",
     "source_id",
     "publication_year",
     "type",
@@ -178,7 +179,7 @@ def _excluded(
 ) -> set[str]:
     out = set()
     for r in rows:
-        journal = journals.get(r["journal_issn_l"])
+        journal = journals.get(r["journal_key"])
         sid = journal.openalex_source_id if journal else None
         if index.rules_for(r["id"], r["source_id"], sid):
             out.add(r["id"])
@@ -199,8 +200,8 @@ def in_gold_population(r: Mapping[str, Any]) -> bool:
 def communication_shares(
     rows: Iterable[Mapping[str, Any]], excluded: set[str]
 ) -> dict[str, dict[str, Any]]:
-    """Per journal (ISSN-L): works, years, subfield and field counts, and the gold-population
-    size, over works not excluded."""
+    """Per journal (its key: the ISSN-L, or the source id): works, years, subfield and field
+    counts, and the gold-population size, over works not excluded."""
     per: dict[str, dict[str, Any]] = defaultdict(
         lambda: {
             "works": 0,
@@ -215,7 +216,7 @@ def communication_shares(
     for r in rows:
         if r["id"] in excluded:
             continue
-        s = per[r["journal_issn_l"]]
+        s = per[r["journal_key"]]
         s["works"] += 1
         s["articles_reviews"] += r["type"] in ("article", "review")
         s["gold_population"] += in_gold_population(r)
@@ -253,22 +254,22 @@ def low_share_rows(
     field of the journal's top subfield, and by size within a field. ``sjr`` maps an SJR rank
     to its SJR entry (categories, areas); ``drawn`` maps a sample name to works per journal."""
     in_scope = [j for j in journals if j.include == "yes" and j.tag_scope == "yes"]
-    scored = [j for j in in_scope if shares.get(j.issn_l, {}).get("share") is not None]
+    scored = [j for j in in_scope if shares.get(j.key, {}).get("share") is not None]
     no_works = [j for j in in_scope if j not in scored]
-    scored.sort(key=lambda j: (shares[j.issn_l]["share"], -shares[j.issn_l]["works"], j.name))
+    scored.sort(key=lambda j: (shares[j.key]["share"], -shares[j.key]["works"], j.name))
     if below is not None:
-        chosen = [j for j in scored if shares[j.issn_l]["share"] < below]
+        chosen = [j for j in scored if shares[j.key]["share"] < below]
     else:
         chosen = scored[: top if top is not None else len(scored)]
-    chosen.sort(key=lambda j: (shares[j.issn_l]["top_field"] or "~", -shares[j.issn_l]["works"]))
+    chosen.sort(key=lambda j: (shares[j.key]["top_field"] or "~", -shares[j.key]["works"]))
     sjr = sjr or {}
     drawn = drawn or {}
     out = []
     for j in chosen:
-        s = shares[j.issn_l]
+        s = shares[j.key]
         entry = sjr.get(j.sjr_rank) if j.sjr_rank else None
         row: dict[str, Any] = {
-            "issn_l": j.issn_l,
+            "issn_l": j.key,
             "name": j.name,
             "origin": j.origin,
             "sjr_quartile": j.sjr_quartile,
@@ -290,7 +291,7 @@ def low_share_rows(
             row[f"share_{i + 1}"] = f"{share:.3f}" if share is not None else ""
         row["gold_population"] = s["gold_population"]
         for sample, counts in drawn.items():
-            row[f"in_{sample}"] = counts.get(j.issn_l, 0)
+            row[f"in_{sample}"] = counts.get(j.key, 0)
         out.append(row)
     return out, no_works
 
@@ -307,15 +308,15 @@ def share_bands(
         members = [
             j
             for j in in_scope
-            if shares.get(j.issn_l, {}).get("share") is not None
-            and low <= shares[j.issn_l]["share"] < high
+            if shares.get(j.key, {}).get("share") is not None
+            and low <= shares[j.key]["share"] < high
         ]
         out.append(
             {
                 "band": label,
                 "journals": len(members),
-                "works": sum(shares[j.issn_l]["works"] for j in members),
-                "gold_population": sum(shares[j.issn_l]["gold_population"] for j in members),
+                "works": sum(shares[j.key]["works"] for j in members),
+                "gold_population": sum(shares[j.key]["gold_population"] for j in members),
             }
         )
     return out
@@ -332,10 +333,10 @@ def journal_diagnostics(
     coverage text. Flags are prompts to look, not exclusions."""
     by_journal: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
     for r in rows:
-        by_journal[r["journal_issn_l"]].append(r)
+        by_journal[r["journal_key"]].append(r)
     out = []
     for j in (j for j in journals if j.include == "yes"):
-        all_works = by_journal.get(j.issn_l, [])
+        all_works = by_journal.get(j.key, [])
         works = [w for w in all_works if w["id"] not in excluded]
         prefixes = Counter(p for w in works if (p := doi_prefix(w["doi"])))
         with_doi = sum(prefixes.values())
@@ -367,7 +368,7 @@ def journal_diagnostics(
             flags.append("repository_copies")
         out.append(
             {
-                "issn_l": j.issn_l,
+                "issn_l": j.key,
                 "name": j.name,
                 "origin": j.origin,
                 "tag_scope": j.tag_scope,
@@ -424,7 +425,7 @@ def excluded_ids(
     rows: Sequence[Mapping[str, Any]], exclusions: Iterable[Exclusion], journals: Sequence[Journal]
 ) -> set[str]:
     """The work ids that a set of exclusions flags."""
-    return _excluded(rows, ExclusionIndex(exclusions), {j.issn_l: j for j in journals})
+    return _excluded(rows, ExclusionIndex(exclusions), {j.key: j for j in journals})
 
 
 # -- applying the maintainer's review decisions (P18 task 1) --------------------------------
@@ -460,7 +461,7 @@ def apply_review(
     """
     problems: list[str] = []
     counts: Counter[str] = Counter()
-    by_issn = {j.issn_l: j for j in journals}
+    by_issn = {j.key: j for j in journals}
     wanted: dict[str, str] = {}
     for line, d in enumerate(decisions, start=2):
         decision = (d.get("decision") or "").strip().lower()
@@ -484,7 +485,7 @@ def apply_review(
     rows: list[Exclusion] = []
     out: list[Journal] = []
     for j in journals:
-        decision = wanted.get(j.issn_l)
+        decision = wanted.get(j.key)
         by_review = j.tag_scope == "no" and j.tag_scope_reason.startswith(REVIEW_REASON)
         new = j
         if decision == "out_of_scope" and j.include == "yes" and j.tag_scope != "no":

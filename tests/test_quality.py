@@ -96,6 +96,7 @@ def work(
     return {
         "id": wid,
         "journal_issn_l": journal.issn_l,
+        "journal_key": journal.key,
         "source_id": journal.openalex_source_id,
         "publication_year": year,
         "type": kind,

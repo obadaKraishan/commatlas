@@ -97,6 +97,22 @@ def works_query(issns: Sequence[str], **dates: Any) -> Works:
     )
 
 
+def works_query_source(source_id: str, **dates: Any) -> Works:
+    """A pyalex Works query for works whose primary location is one OpenAlex source (P18): for
+    a journal whose source lists no ISSN."""
+    if not source_id:
+        raise ValueError("a source id is needed")
+    return Works().filter(primary_location={"source": {"id": source_id}}, **date_filter(**dates))
+
+
+def journal_query(journal: Any, **dates: Any) -> Works:
+    """The query that harvests a journal row: by its source id when ``harvest_by=source_id``,
+    otherwise by its ISSNs."""
+    if getattr(journal, "by_source", False):
+        return works_query_source(journal.openalex_source_id, **dates)
+    return works_query(journal.harvest_issns, **dates)
+
+
 def add_params(url: str, **params: Any) -> str:
     """Append query parameters to a URL that may already have some. ``cursor='*'`` stays as is."""
     sep = "&" if "?" in url else "?"
@@ -169,13 +185,57 @@ def harvest_issns(
     issns: Sequence[str],
     raw_dir: Path,
     run_id: str,
+    **kwargs: Any,
+) -> HarvestResult:
+    """Harvest one journal by its ISSNs into ``<raw>/works/<issn_l>/`` (see ``harvest_query``)."""
+    dates = {k: kwargs.pop(k) for k in ("year", "from_date", "to_date") if k in kwargs}
+    url = works_query(issns, **dates).url
+    return harvest_query(
+        client,
+        key=issn_l,
+        name=name,
+        query_url=url,
+        raw_dir=raw_dir,
+        run_id=run_id,
+        dates=dates,
+        **kwargs,
+    )
+
+
+def harvest_journal(
+    client: OpenAlexClient, journal: Any, *, raw_dir: Path, run_id: str, **kwargs: Any
+) -> HarvestResult:
+    """Harvest a journal row by ISSN or, for ``harvest_by=source_id``, by its source id."""
+    dates = {k: kwargs.pop(k) for k in ("year", "from_date", "to_date") if k in kwargs}
+    return harvest_query(
+        client,
+        key=journal.key,
+        name=journal.name,
+        query_url=journal_query(journal, **dates).url,
+        raw_dir=raw_dir,
+        run_id=run_id,
+        dates=dates,
+        **kwargs,
+    )
+
+
+def harvest_query(
+    client: OpenAlexClient,
+    *,
+    key: str,
+    name: str,
+    query_url: str,
+    raw_dir: Path,
+    run_id: str,
+    dates: dict[str, Any],
     per_page: int = DEFAULT_PER_PAGE,
     max_pages: int | None = None,
     clock: Callable[[], datetime] = utc_now,
     monotonic: Callable[[], float] | None = None,
-    **dates: Any,
 ) -> HarvestResult:
-    """Harvest one journal into ``<raw>/works/<issn_l>/<run_id>.jsonl.gz`` and a manifest.
+    """Harvest one query into ``<raw>/works/<key>/<run_id>.jsonl.gz`` and a manifest. The key is
+    the journal's ISSN-L, or its source id when it is harvested by source; the manifest's
+    ``issn_l`` field holds the key.
 
     The daily budget is checked first: if the cap is already reached, BudgetStop is raised and
     nothing is written. A budget stop during paging ends the harvest cleanly with
@@ -184,7 +244,7 @@ def harvest_issns(
     if not 1 <= per_page <= MAX_PER_PAGE:
         raise ValueError(f"per_page must be between 1 and {MAX_PER_PAGE}")
     tick = monotonic or time.monotonic
-    query_url = works_query(issns, **dates).url
+    issn_l = key
     client.check_budget()  # before any file exists, so a spent budget leaves nothing behind
     out_dir = journal_dir(ensure_raw_dir(raw_dir), issn_l)
     out_dir.mkdir(parents=True, exist_ok=True)

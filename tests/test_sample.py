@@ -149,6 +149,7 @@ def gold_table(tmp_path):
                 "journal_sjr_quartile": "Q1" if i < 8 else None,
                 "publication_year": 2005 if i % 2 else 2015,
                 "journal_issn_l": "0021-9916",
+                "journal_key": "0021-9916",
                 "title": f"Invented title {i}",
                 "abstract": f"Invented abstract {i}",
             }

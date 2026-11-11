@@ -13,7 +13,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from commatlas.client import OpenAlexClient
-from commatlas.harvest import DEFAULT_PER_PAGE, add_params, works_query
+from commatlas.harvest import DEFAULT_PER_PAGE, add_params, works_query, works_query_source
 from commatlas.journals import Journal, short_source_id
 from commatlas.usage import credits_to_usd
 
@@ -175,9 +175,18 @@ def estimate_backfill(
     counts: dict[str, int] = {}
     unmatched: dict[str, dict[str, Any]] = {}
     shared: list[str] = []
-    for batch in journal_batches(journals):
-        issns = [i for j in batch for i in j.harvest_issns]
-        url = works_query(issns, from_date=from_date, to_date=to_date).url
+    batches = [
+        works_query(
+            [i for j in batch for i in j.harvest_issns], from_date=from_date, to_date=to_date
+        )
+        for batch in journal_batches([j for j in journals if not getattr(j, "by_source", False)])
+    ]
+    by_source_rows = [j for j in journals if getattr(j, "by_source", False)]
+    for start in range(0, len(by_source_rows), 100):
+        ids = "|".join(j.openalex_source_id for j in by_source_rows[start : start + 100])
+        batches.append(works_query_source(ids, from_date=from_date, to_date=to_date))
+    for query in batches:
+        url = query.url
         for group in group_counts(
             client, url, "primary_location.source.id", purpose="estimate backfill"
         ):
@@ -206,7 +215,7 @@ def estimate_backfill(
         est.journals.append(
             JournalEstimate(
                 journal.name,
-                journal.issn_l,
+                getattr(journal, "key", journal.issn_l),
                 journal.openalex_source_id,
                 works,
                 pages,

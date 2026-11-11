@@ -456,3 +456,31 @@ def test_check_passes_lists_failures_and_writes_a_report(two, mocked, tmp_path, 
     rows = list(csv.DictReader(report.open()))
     assert [r["problems"] for r in rows] == ["", "no harvest for this query"]
     assert rows[0]["works"] == "1" and rows[0]["origin"] == "seed"
+
+
+def test_harvest_by_source_id(data, mocked, capsys):
+    rows = load_journals(data / "journals.csv")
+    rows.append(
+        Journal(
+            "Source Journal",
+            "",
+            ("1972-5094",),
+            "S4306506775",
+            "",
+            "",
+            "yes",
+            "found by title",
+            origin="sjr",
+            sjr_edition="2025",
+            sjr_rank="401",
+            tag_scope="yes",
+            harvest_by="source_id",
+        )
+    )
+    write_journals(data / "journals.csv", rows)
+    mocked.add(responses.GET, WORKS, json=page([{"id": "W1"}], None, 1), headers=HEADERS_OK)
+    assert cli(data, "harvest", "--source-id", "S4306506775", *RANGE) == 0
+    assert "primary_location.source.id:S4306506775" in mocked.calls[0].request.url
+    assert (data / "raw" / "works" / "S4306506775").is_dir()
+    assert cli(data, "harvest", "--source-id", "S9999", *RANGE) == 2
+    assert "source S9999 is not in" in capsys.readouterr().err

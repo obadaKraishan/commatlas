@@ -303,9 +303,7 @@ def coding_sheet(
     import pyarrow.compute as pc
 
     ids = [r["id"] for r in design if r["sample"] == sample]
-    t = pq.read_table(
-        table, columns=["id", "journal_issn_l", "publication_year", "title", "abstract"]
-    )
+    t = pq.read_table(table, columns=["id", "journal_key", "publication_year", "title", "abstract"])
     found = {r["id"]: r for r in t.filter(pc.is_in(t["id"], pa_strings(ids))).to_pylist()}
     missing = sorted(set(ids) - set(found))
     if missing:
@@ -318,7 +316,7 @@ def coding_sheet(
         sheet.append(
             {
                 "id": wid,
-                "journal": journal_names.get(r["journal_issn_l"], r["journal_issn_l"]),
+                "journal": journal_names.get(r["journal_key"], r["journal_key"]),
                 "year": r["publication_year"],
                 "title": r["title"] or "",
                 "abstract": r["abstract"] or "",

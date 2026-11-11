@@ -176,6 +176,7 @@ def test_one_row_per_work_with_the_fields(harvested, tmp_path):
     )
     assert w2["license_group"] == "not_open" and not w2["has_abstract"] and w2["abstract"] is None
     assert w2["journal_issn_l"] == "0021-9916"  # the first journal in list order wins
+    assert w2["journal_key"] == "0021-9916"
     assert (w3["journal_origin"], w3["journal_sjr_quartile"], w3["language"]) == ("sjr", "Q2", "de")
     assert w1["journal_sjr_quartile"] is None and w1["harvest_run_id"] == "run1"
     assert (w1["journal_tag_scope"], w1["landing_page_url"]) == (
@@ -321,3 +322,52 @@ def test_the_license_group_follows_the_primary_location(mocked, make_client, tmp
     assert (rows["W9"]["license_group"], rows["W8"]["license_group"]) == ("not_open", "open")
     assert d["license_group"] == {"not_open": 1, "open": 1}
     assert d["license_group_by_best_oa_location"] == {"open": 1, "not_open": 1}
+
+
+def test_a_journal_harvested_by_source_id_end_to_end(mocked, make_client, tmp_path, monkeypatch):
+    from commatlas.estimate import estimate_backfill
+    from commatlas.harvest import (
+        check_manifest,
+        harvest_journal,
+        journal_dir,
+        journal_query,
+        latest_manifest,
+    )
+
+    src = Journal(
+        "Source Journal",
+        "",
+        ("1972-5094",),
+        "S4306506775",
+        "Il Mulino",
+        "",
+        "yes",
+        "found",
+        origin="sjr",
+        sjr_edition="2025",
+        sjr_rank="401",
+        tag_scope="yes",
+        harvest_by="source_id",
+    )
+    raw = tmp_path / "raw"
+    mocked.add(responses.GET, BASE, json=page([work("W7")], None, 1), headers=HEADERS_OK)
+    result = harvest_journal(make_client(), src, raw_dir=raw, run_id="run1", **DATES)
+    assert "primary_location.source.id:S4306506775" in mocked.calls[0].request.url
+    out_dir = journal_dir(raw, "S4306506775")
+    manifest = latest_manifest(out_dir, journal_query(src, **DATES).url)
+    assert result.complete and check_manifest(manifest, out_dir, deep=True) == []
+    out = tmp_path / "w.parquet"
+    normalize([src], raw, out, dates=DATES)
+    (row,) = pq.read_table(out).to_pylist()
+    assert (row["journal_key"], row["journal_issn_l"]) == ("S4306506775", None)
+    groups = {
+        "meta": {"count": 5, "next_cursor": None},
+        "group_by": [
+            {"key": "https://openalex.org/S4306506775", "key_display_name": "x", "count": 5}
+        ],
+    }
+    mocked.add(responses.GET, BASE, json=groups, headers=HEADERS_OK)
+    est = estimate_backfill(
+        make_client(), [src], from_date="2000-01-01", to_date="2026-11-11", seconds_per_page=1.0
+    )
+    assert est.journals[0].works == 5 and est.journals[0].issn_l == "S4306506775"

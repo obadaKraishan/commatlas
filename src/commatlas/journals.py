@@ -1,6 +1,6 @@
 """The journal list, ``data/journals.csv``: which OpenAlex sources CommAtlas harvests.
 
-One row per journal, with fourteen columns:
+One row per journal, with fifteen columns:
 
 - ``name``
 - ``issn_l``: the linking ISSN
@@ -16,6 +16,8 @@ One row per journal, with fourteen columns:
 - ``tag_scope``: ``yes`` or ``no`` for an included journal (blank otherwise): whether its works
   are tagged; a ``no`` journal is still harvested (decision D1 of prompt P15)
 - ``tag_scope_reason``: why a journal is out of the tagging scope
+- ``harvest_by``: blank (by ISSN, the default) or ``source_id``, for a journal whose OpenAlex
+  source lists no ISSN; its works are harvested by ``primary_location.source.id`` (P18)
 - ``reason``
 
 Only ``include=yes`` rows are harvested. ``pending`` rows wait for the maintainer's decision.
@@ -43,6 +45,7 @@ COLUMNS = [
     "include",
     "tag_scope",
     "tag_scope_reason",
+    "harvest_by",
     "reason",
 ]
 INCLUDE_VALUES = ("yes", "no", "pending")
@@ -55,6 +58,7 @@ INCLUDE_VALUES = ("yes", "no", "pending")
 ORIGINS = ("seed", "aejmc_division", "former_title", "sjr", "topic_share")
 QUARTILES = ("Q1", "Q2", "Q3", "Q4")
 TAG_SCOPE_VALUES = ("yes", "no")
+HARVEST_BY_VALUES = ("", "issn", "source_id")
 _ISSN = re.compile(r"^\d{4}-\d{3}[\dX]$")
 _SOURCE_ID = re.compile(r"^S\d+$")
 _EDITION = re.compile(r"^(19|20)\d\d$")
@@ -105,6 +109,17 @@ class Journal:
     sjr_rank: str = ""
     tag_scope: str = ""
     tag_scope_reason: str = ""
+    harvest_by: str = ""
+
+    @property
+    def by_source(self) -> bool:
+        """Harvested by its OpenAlex source id rather than by ISSN."""
+        return self.harvest_by == "source_id"
+
+    @property
+    def key(self) -> str:
+        """The journal's key for its raw folder and its rows: the ISSN-L, or the source id."""
+        return self.openalex_source_id if self.by_source else self.issn_l
 
     @property
     def harvest_issns(self) -> tuple[str, ...]:
@@ -126,6 +141,7 @@ class Journal:
             "sjr_rank": self.sjr_rank,
             "tag_scope": self.tag_scope,
             "tag_scope_reason": self.tag_scope_reason,
+            "harvest_by": self.harvest_by,
             "include": self.include,
             "reason": self.reason,
         }
@@ -151,6 +167,7 @@ def _journal_from_row(row: dict[str, str]) -> Journal:
         sjr_rank=(row.get("sjr_rank") or "").strip(),
         tag_scope=(row.get("tag_scope") or "").strip().lower(),
         tag_scope_reason=(row.get("tag_scope_reason") or "").strip(),
+        harvest_by=(row.get("harvest_by") or "").strip().lower(),
     )
 
 
@@ -194,7 +211,13 @@ def check_journals(journals: Sequence[Journal], *, first_line: int = 2) -> list[
                     f"{seen_source[j.openalex_source_id]}"
                 )
             seen_source.setdefault(j.openalex_source_id, line)
-        if j.include == "yes" and not (j.issn_l and j.openalex_source_id):
+        if j.harvest_by not in HARVEST_BY_VALUES:
+            problems.append(
+                f"{where}: harvest_by is {j.harvest_by!r}; leave it blank or use source_id"
+            )
+        if j.include == "yes" and j.by_source and not j.openalex_source_id:
+            problems.append(f"{where}: a harvest_by=source_id journal needs a source id")
+        elif j.include == "yes" and not j.by_source and not (j.issn_l and j.openalex_source_id):
             problems.append(f"{where}: an include=yes journal needs an ISSN-L and a source id")
         if j.include in ("no", "pending") and not j.reason:
             problems.append(f"{where}: a {j.include} journal needs a reason")
