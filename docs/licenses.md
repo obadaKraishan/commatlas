@@ -27,6 +27,12 @@ The public release uses a hybrid of options A and C from the
   release ships, so a user can see which abstracts changed after tagging.
 - **Kept locally either way.** Abstracts are kept locally for tagging, in
   `data/interim/works.parquet`, which is never committed.
+- **What D4 means after the S2 harvest** (351,907 works):
+  - **59,471 works (16.9%) are open** by the best open-access location: `cc-by` 55,428,
+    `cc-by-sa` 3,019 and `public-domain` 1,024. By the primary location, 56,499 (16.1%) are.
+  - **50,468 articles and reviews** have an abstract under an open license, so the release
+    could ship that many abstracts.
+  - OpenAlex uses no `cc0` string; CC0 appears as `public-domain`.
 
 ## The model behind the released tags: D6, **pending** (decided at S4)
 The rule is that published outputs come from Apache-2.0 or MIT models unless this file says

@@ -68,6 +68,54 @@ The median journal has 553 works since 2000, and 11 have fewer than 50. Two have
 their ISSNs: *Paralleles* and *Global Media Journal, Canadian Edition*. Each still costs one
 call.
 
+## S2: the backfill as run (2026-11-11)
+`uv run commatlas harvest --all --from-date 2000-01-01 --to-date 2026-11-11`, then
+`uv run commatlas check --from-date 2000-01-01 --to-date 2026-11-11 --deep`.
+
+| | Estimate | Harvest (latest run per journal) |
+|---|---|---|
+| Journals | 488 | **488, all complete** |
+| Works | 351,885 | **351,907** (OpenAlex added 22 in the hour between) |
+| Pages and credits | 3,765 | 3,777 in the first run, plus 171 for the re-runs below = **3,948 credits, $0.3948** |
+| Time | 42 to 126 min | **44 min 26 s** (12:32 to 13:16 UTC), median 0.63 s per page |
+| Raw size | 6.20 GB, 1.09 GB gzip | **4.98 GB uncompressed, 0.74 GB gzip** (14,145 bytes per work, gzip ratio 6.75); 0.94 GB on disk with the superseded runs |
+| Errors | | 3 HTTP 504s on one journal, each retried with backoff (0 credits) |
+
+**The manifest check.** For each journal's latest run, the check confirms four things:
+- the run is complete
+- works equal `meta.count`
+- unique ids equal works
+- the file's size and SHA-256 match, and every line reads back
+
+The first run passed for 477 journals. **11 came back one work short of `meta.count`**,
+although the count did not change between their pages:
+
+| Journal | Works | `meta.count` |
+|---|---|---|
+| Social Semiotics | 1,184 | 1,185 |
+| Cultural Trends | 1,151 | 1,152 |
+| Journal of Empirical Research on Human Research Ethics | 1,173 | 1,174 |
+| Journal of Intercultural Communication Research | 544 | 545 |
+| International Journal of Performance Arts and Digital Media | 579 | 580 |
+| ION GNSS+ | 6,106 | 6,107 |
+| Cuadernos.info | 779 | 780 |
+| Interface | 3,045 | 3,046 |
+| Doxa Comunicación | 631 | 632 |
+| Journal of Autoethnography | 358 | 359 |
+| Perspectivas em Ciência da Informação | 1,025 | 1,026 |
+
+**Finding and fixing the gap.**
+- **The diagnosis.** Offset paging (`page=`, `select=id`, 4 credits) of the Journal of
+  Autoethnography returned all 359 works, including W7125947956, a 2026 article that the
+  cursor had skipped. It is an ordinary record: a single lookup returns it.
+- **The fix.** One `--redo` of each of the 11 journals (171 credits) returned every work. After
+  that, **all 488 journals pass**. The cursor skips were transient.
+- **The old runs stay.** The 11 superseded runs stay on the drive, because runs are never
+  overwritten.
+
+**Lesson for the monthly update (S6):** run `commatlas check` after every harvest, and redo
+any journal whose works fall short of `meta.count`.
+
 ## S1: the 22 seed journals (for the record)
 - **The estimate.** Made on 2026-11-11 for the seeds alone: 19,535 works, 208 pages, $0.0208.
 - **Work types.** 80% articles: 15,621 articles, 2,613 book reviews, 580 paratext, 476

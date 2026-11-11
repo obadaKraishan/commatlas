@@ -18,14 +18,24 @@ journal corpus from scratch. v1 will hold:
 The dataset will be published on Hugging Face and Zenodo with a DOI.
 
 ## Status
-Pre-release; the repository is private until v1. Session 1 (November 2026) set up the
+Pre-release; the repository is private until v1. Sessions 1 and 2 (November 2026) built the
 following:
 
-- **The journal list.** It holds journals published by ICA, NCA and AEJMC, plus proposed
-  additions that are awaiting review ([docs/journal-list.md](docs/journal-list.md)).
-- **An OpenAlex harvester.** It uses cursor paging, logs the cost of every request, and stops
-  hard before the day's spending passes a set cap.
-- **A draft data card** ([docs/data-card-draft.md](docs/data-card-draft.md)).
+- **The journal list** ([docs/journal-list.md](docs/journal-list.md)). It includes 488
+  journals:
+  - the 22 journals of ICA, NCA and AEJMC
+  - 13 AEJMC division journals
+  - two former titles
+  - the SCImago (SJR) 2025 "Communication" category, matched to OpenAlex by ISSN
+- **An OpenAlex harvester.** It uses cursor paging and writes gzip JSONL. It logs the cost of
+  every request, stops hard before the day's spending passes a set cap, and resumes the next
+  day. `commatlas check` verifies every harvest.
+- **A backfill** of 351,907 works published from 2000 to November 2026. It is kept locally
+  and is not released.
+- **Normalization** to one Parquet row per work, with abstracts rebuilt from OpenAlex's
+  inverted index, and a seeded sample for checking declared languages by hand.
+- **A draft data card** ([docs/data-card-draft.md](docs/data-card-draft.md)) and the license
+  plan ([docs/licenses.md](docs/licenses.md)).
 
 No tags exist yet. The plan is in [docs/roadmap.md](docs/roadmap.md).
 
@@ -34,13 +44,17 @@ No tags exist yet. The plan is in [docs/roadmap.md](docs/roadmap.md).
 uv sync
 uv run commatlas journals validate          # check data/journals.csv
 uv run commatlas usage                      # today's logged OpenAlex cost
-uv run commatlas harvest --issn 0021-9916 --year 2024
+uv run commatlas estimate                   # works, pages, cost and size of a backfill
+uv run commatlas harvest --all --from-date 2000-01-01 --to-date 2026-11-11   # resumes
+uv run commatlas check --from-date 2000-01-01 --to-date 2026-11-11          # verify it
+uv run commatlas normalize --from-date 2000-01-01 --to-date 2026-11-11      # Parquet
 ```
 The harvester needs a free OpenAlex API key in the `OPENALEX_API_KEY` environment variable.
 It sends the key in the `Authorization` header, never in a URL, and never prints or logs it.
 Each response's cost is appended to `data/usage_log.csv`. A run stops before the day's logged
-cost (UTC) would pass $0.80. Raw records are written as JSONL under `data/raw/`, which is never
-committed.
+cost (UTC) would pass $0.80, prints how to resume after midnight UTC, and skips the journals
+it already finished. Raw records are written as gzip JSONL under `data/raw/`, and the
+normalized table goes to `data/interim/`. Neither is ever committed.
 
 ## AI-use disclosure
 CommAtlas is developed with [Claude Code](https://claude.com/claude-code), an AI coding
@@ -48,9 +62,10 @@ assistant. The author directs the work, reviews the changes, and is responsible 
 its correctness. Commits made with Claude Code carry a `Co-Authored-By: Claude` trailer, so the
 history shows which changes were AI-assisted.
 
-Claude Code writes the software and the documentation; it does not tag records. The tags will
-come from a separate batch pipeline that records the model used for every tag, and they are
-checked against human coding before release.
+Claude Code writes the software and the documentation, and runs the harvest and
+normalization commands; it does not tag records. The tags will come from a separate batch
+pipeline that records the model used for every tag, and they are checked against human coding
+before release.
 
 The [prompts/](prompts/) and [reports/](reports/) folders hold the session-by-session record of
 the AI-assisted development.

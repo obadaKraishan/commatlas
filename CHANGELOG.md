@@ -16,8 +16,14 @@ All notable changes to this project are recorded here. The format follows
   D8. That plan is a monthly re-pull of the last 24 months by publication date with a diff,
   plus a yearly full re-pull through the API, and no snapshot download.
 - `docs/data-card-draft.md`: the fields of the normalized table, the period and types (D5:
-  from 2000-01-01, every type harvested, articles and reviews tagged), and the abstract policy
-  (D4).
+  from 2000-01-01, every type harvested, articles and reviews tagged), the abstract policy
+  (D4), and the S2 contents. The S2 contents are 351,907 works, 80.2% with an abstract and
+  16.9% under an open license.
+- `docs/backfill-estimate.md`: the S2 estimate by origin and quartile, and the backfill as
+  run. The run took 44 min and 3,948 credits, and 11 journals came back one work short and
+  were redone.
+- `README.md`: the S2 status and commands. The AI-use disclosure now says that Claude Code
+  also runs the harvest and normalization commands.
 - The harvester writes gzip JSONL, `<run_id>.jsonl.gz` (level 6, flushed after every page, so
   a stopped run still reads up to its last page). The manifest adds the gzip and uncompressed
   sizes, the date filters and the kind of stop (budget, plan, max_pages, error or

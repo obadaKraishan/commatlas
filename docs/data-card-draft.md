@@ -27,6 +27,55 @@ what communication research studies, how it studies it, and how both change over
   previous release. A full re-pull through the API runs once a year. No snapshot is
   downloaded ([roadmap](roadmap.md)).
 
+## Contents after the S2 harvest (2026-11-11)
+These are the local, unreleased numbers. They cover works published from 2000-01-01 to
+2026-11-11 in the 488 included journals, harvested on 2026-11-11.
+
+| | Works |
+|---|---|
+| **All works** (one row per OpenAlex id; no id came from two journals) | **351,907** |
+| From SJR journals / seeds / AEJMC division journals / former titles | 324,106 / 19,535 / 7,925 / 341 |
+| By SJR quartile: Q1 / Q2 / Q3 / Q4 / no quartile | 144,300 / 89,325 / 64,909 / 48,080 / 5,293 |
+| **Articles and reviews (the tagging scope, D5)** | **293,218** (291,695 articles, 1,523 reviews) |
+| Book reviews / paratext / editorials / conference papers / errata / other types | 33,262 / 10,154 / 9,251 / 3,199 / 1,139 / 1,684 |
+
+**Abstracts.** 282,169 works (80.2%) have an abstract in OpenAlex. Coverage rises from 59%
+(2000) to 89% (2025):
+
+| Years | 2000 | 2005 | 2010 | 2015 | 2020 | 2025 |
+|---|---|---|---|---|---|---|
+| Works with an abstract | 59% | 67% | 76% | 81% | 85% | 89% |
+
+253,670 articles and reviews (86.5%) have one.
+
+**Licenses (D4), by the best open-access location's license.**
+
+| Group | Licenses (OpenAlex's strings) | Works | Share |
+|---|---|---|---|
+| Open: abstract text may ship | `cc-by` 55,428, `cc-by-sa` 3,019, `public-domain` 1,024 | 59,471 | 16.9% |
+| Not open: IDs, metadata, tags and the rebuild script only | `cc-by-nc-nd` 31,550, `cc-by-nc` 20,033, `other-oa` 7,564, `cc-by-nc-sa` 5,746, `cc-by-nd` 1,771 | 66,664 | 18.9% |
+| Not open: no license | (none) | 225,772 | 64.2% |
+
+- **By the primary location's license**, the stricter reading, 56,499 works (16.1%) are open.
+- **In the tagging scope**, 50,468 articles and reviews have an abstract under an open
+  license. That is the number of abstracts the release could ship.
+- OpenAlex gives no `cc0` string; CC0 works appear as `public-domain`.
+
+**Declared languages.** There are 68 of them:
+
+| Language | Works | Share |
+|---|---|---|
+| English | 301,941 | 85.8% |
+| Spanish | 23,265 | 6.6% |
+| Portuguese | 9,353 | 2.7% |
+| French | 4,589 | |
+| German | 3,410 | |
+| None declared | 1,740 | |
+
+A seeded sample of 50 articles and reviews is in `data/interim/language_check.csv`, waiting to
+be checked by hand. It is stratified by declared language (English, Spanish, Portuguese,
+French, and the rest pooled) and by decade.
+
 ## What each record holds
 
 ### From OpenAlex (CC0)
