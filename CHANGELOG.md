@@ -20,6 +20,18 @@ All notable changes to this project are recorded here. The format follows
   - **Share bands.** It prints journals, works and gold-population works per share band.
 
 ### Added (S3b)
+- `docs/openalex-report.md` replaces the JMLE draft. It is a ticket for openalex.org/contact,
+  with a copy to support@openalex.org.
+  - **The problem:** 3,509 University of Rhode Island repository items on the journal source
+    S2764761010. They belong to the repository's source S4377196359.
+  - **The evidence:** example works, exact counts, and three API queries whose counts were
+    checked (587, 2,907, 4,613).
+  - **The attachment:** `results/openalex_report_jmle_works.csv`, with work ids and OAI ids
+    only.
+- **Repository copies.** The other two journals with DOI-less repository copies were checked
+  and match no JMLE-like pattern. *Communication Sciences and Disorders* has its own pre-DOI
+  articles on KCI, and JTAS has its own items on eScholarship, with no duplicates. So no rule
+  was added.
 - `commatlas journals apply-review [--review FILE] [--write]` applies a review file's
   decisions. It is a dry run by default.
   - **The decisions:**

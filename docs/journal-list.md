@@ -261,7 +261,7 @@ to agree, and **none did**, so all 17 stay excluded.
     neither JMLE's DOI prefix 10.23860 nor a page on the journal's own site. These are other
     items of the University of Rhode Island's DigitalCommons repository, in 186 collections
     (honors projects, dissertations…). The other 557 are kept.
-  - A report for OpenAlex is drafted in [openalex-report-jmle.md](openalex-report-jmle.md).
+  - A report for OpenAlex is drafted in [openalex-report.md](openalex-report.md).
 - **The review signals.** `results/quality_review.csv` gives four signals per journal, for
   review only:
   - works before the SJR coverage start that lack the journal's main DOI prefix (46 journals)
