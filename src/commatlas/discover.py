@@ -47,11 +47,13 @@ def title_similarity(a: str, b: str) -> float:
     return difflib.SequenceMatcher(None, _norm_title(a), _norm_title(b)).ratio()
 
 
-def source_by_issn(client: OpenAlexClient, issn: str) -> dict[str, Any] | None:
+def source_by_issn(
+    client: OpenAlexClient, issn: str, *, purpose: str = "verify source"
+) -> dict[str, Any] | None:
     """The source record for an ISSN (a free single-record lookup), or None on 404."""
     url = f"{API_BASE}/sources/issn:{normalize_issn(issn)}"
     try:
-        payload, _ = client.get_json(url, purpose="verify source", expected_credits=0)
+        payload, _ = client.get_json(url, purpose=purpose, expected_credits=0)
     except HTTPStatusError as exc:
         if exc.status == 404:
             return None

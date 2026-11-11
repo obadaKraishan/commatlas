@@ -43,6 +43,7 @@ from commatlas.harvest import (
 from commatlas.journals import (
     ORIGINS,
     JournalListError,
+    check_journals,
     find_journal,
     load_journals,
     normalize_issn,
@@ -467,6 +468,51 @@ def cmd_journals_propose(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def cmd_journals_sjr(args: argparse.Namespace, paths: Paths) -> int:
+    from collections import Counter
+
+    from commatlas.sjr import SjrFileError, match_sjr, merge_sjr, read_sjr_csv
+
+    try:
+        edition, sjr_journals, types = read_sjr_csv(args.csv)
+    except SjrFileError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    print(
+        f"{args.csv}: SJR {edition}, {len(sjr_journals)} journals "
+        f"(rows by type: {dict(types.most_common())})"
+    )
+    journals = load_journals(paths.journals)
+    matches = match_sjr(_client(args, paths, "sjr"), sjr_journals)
+    merged, stats = merge_sjr(
+        journals,
+        matches,
+        edition=edition,
+        size=len(sjr_journals),
+        checked_on=f"{utc_now():%Y-%m-%d}",
+    )
+    status = Counter(m.status for m in matches)
+    renamed = sum(1 for m in matches if m.status == "matched" and m.similarity < 0.85)
+    print(f"matching: {dict(status.most_common())}; {renamed} matched names differ (< 0.85)")
+    for what, n in sorted(stats.items()):
+        print(f"  {n:>5}  {what}")
+    if args.report:
+        rows = [m.report_row() for m in matches]
+        with Path(args.report).open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(rows[0]) if rows else ["sjr_rank"])
+            writer.writeheader()
+            writer.writerows(rows)
+    problems = check_journals(merged)
+    if problems:
+        print("\n".join(problems), file=sys.stderr)
+        return EXIT_INPUT
+    if args.write:
+        write_journals(paths.journals, merged)
+        counts = Counter(j.include for j in merged)
+        print(f"wrote {len(merged)} journals to {paths.journals} ({dict(counts.most_common())})")
+    return 0
+
+
 # -- parser ----------------------------------------------------------------------------------
 
 
@@ -574,6 +620,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--pool", help="write every checked source, with its share, here")
     _add_dates(p, year=False)
     p.set_defaults(func=cmd_journals_propose)
+    p = jsub.add_parser("sjr", help="add the SJR Communication category (free OpenAlex lookups)")
+    p.add_argument("--csv", type=Path, required=True, help="the SCImago export (semicolon CSV)")
+    p.add_argument("--write", action="store_true", help="write the merged list")
+    p.add_argument("--report", help="write one row per SJR journal, with its match, here")
+    p.set_defaults(func=cmd_journals_sjr)
     return parser
 
 
