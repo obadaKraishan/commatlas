@@ -1,0 +1,41 @@
+name,issn_l,issns,openalex_source_id,publisher,association,include,reason
+Journal of Communication,0021-9916,0021-9916;1460-2466,S107737141,Oxford University Press,ICA,yes,"ICA journal (ICA's journal list, via the Wikipedia ICA article; icahdq.org refuses scripted reads)"
+Human Communication Research,0360-3989,0360-3989;1468-2958,S195553305,Oxford University Press,ICA,yes,"ICA journal (ICA's journal list, via the Wikipedia ICA article; icahdq.org refuses scripted reads)"
+Communication Theory,1050-3293,1050-3293;1468-2885,S103253184,Oxford University Press,ICA,yes,"ICA journal (ICA's journal list, via the Wikipedia ICA article; icahdq.org refuses scripted reads)"
+"Communication, Culture & Critique",1753-9129,1753-9129;1753-9137,S151949019,Oxford University Press,ICA,yes,"ICA journal (ICA's journal list, via the Wikipedia ICA article; icahdq.org refuses scripted reads)"
+Journal of Computer-Mediated Communication,1083-6101,1083-6101,S30594836,Oxford University Press,ICA,yes,"ICA journal (ICA's journal list, via the Wikipedia ICA article; icahdq.org refuses scripted reads)"
+Annals of the International Communication Association,2380-8977,2380-8977;2380-8985,S2764627845,Oxford University Press,ICA,yes,"ICA journal (ICA's journal list, via the Wikipedia ICA article; icahdq.org refuses scripted reads)"
+Global Perspectives in Communication,2977-7496,2977-7496,S7407055778,Oxford University Press,ICA,yes,"ICA journal (ICA's journal list, via the Wikipedia ICA article; icahdq.org refuses scripted reads)"
+Communication and Critical/Cultural Studies,1479-1420,1479-1420;1479-4233,S42986021,Taylor & Francis,NCA,yes,NCA journal (natcom.org/nca-journals)
+Communication and Democracy,2767-1127,2767-1127;2767-1135,S4210216945,Taylor & Francis,NCA,yes,NCA journal (natcom.org/nca-journals)
+Communication and Race,2834-6947,2834-6947;2834-6955,S4387997578,Taylor & Francis,NCA,yes,NCA journal (natcom.org/nca-journals)
+Communication Education,0363-4523,0363-4523;1479-5795,S68257882,Taylor & Francis,NCA,yes,NCA journal (natcom.org/nca-journals)
+Communication Monographs,0363-7751,0363-7751;1479-5787,S173776643,Taylor & Francis,NCA,yes,NCA journal (natcom.org/nca-journals)
+Communication Teacher,1740-4622,1740-4622;1740-4630,S126319040,Taylor & Francis,NCA,yes,NCA journal (natcom.org/nca-journals)
+Critical Studies in Media Communication,1479-5809,1479-5809;1529-5036,S4318504,Taylor & Francis,NCA,yes,NCA journal (natcom.org/nca-journals)
+Journal of Applied Communication Research,0090-9882,0090-9882;1479-5752,S18318442,Taylor & Francis,NCA,yes,NCA journal (natcom.org/nca-journals)
+Journal of International and Intercultural Communication,1751-3057,1751-3057;1751-3065,S67154361,Taylor & Francis,NCA,yes,NCA journal (natcom.org/nca-journals)
+Quarterly Journal of Speech,0033-5630,0033-5630;1479-5779,S196029703,Taylor & Francis,NCA,yes,NCA journal (natcom.org/nca-journals)
+Review of Communication,1535-8593,1535-8593,S99809581,Taylor & Francis,NCA,yes,NCA journal (natcom.org/nca-journals)
+Text and Performance Quarterly,0734-0796,0734-0796;1046-2937;1479-5760;2331-4400,S59699082,Taylor & Francis,NCA,yes,NCA journal (natcom.org/nca-journals)
+Journalism & Mass Communication Quarterly,1077-6990,1077-6990;2161-430X,S20010350,SAGE,AEJMC,yes,AEJMC journal (aejmc.org/publications/aejmc-journals)
+Journalism & Mass Communication Educator,0022-5517,0022-5517;1077-6958;2161-4326,S2764742061,SAGE,AEJMC,yes,AEJMC journal (aejmc.org/publications/aejmc-journals)
+Journalism & Communication Monographs,1522-6379,1522-6379;2161-4342,S172728280,SAGE,AEJMC,yes,AEJMC journal (aejmc.org/publications/aejmc-journals)
+First Amendment Studies,0899-7225,0899-7225;2168-1430;2168-9725;2168-9733,S4210170864,Taylor & Francis,NCA (former title),pending,"former title (2012 to 2022) of Communication and Democracy, NCA; OpenAlex keeps its predecessor Free Speech Yearbook (to 2011) under the same source; include to keep the journal's run since 2000"
+Communication Yearbook,0147-4642,0147-4642;1556-7419,S120458802,Taylor & Francis,ICA (former title),pending,"ICA's yearbook (to 2016), succeeded by the Annals of the ICA; include to keep the run since 2000"
+Journal of Advertising Education,1098-0482,1098-0482;2516-1873,S79974643,SAGE,AEJMC division: Advertising,pending,"AEJMC division or interest-group journal, not published by AEJMC (aejmc.org/publications/aejmc-dig-journals); now titled Journal of Advertising Education and Research (OpenAlex keeps the former title)"
+Electronic News,1931-2431,1931-2431;1931-244X,S194559896,SAGE,AEJMC division: Broadcast and Mobile Journalism,pending,"AEJMC division or interest-group journal, not published by AEJMC (aejmc.org/publications/aejmc-dig-journals)"
+Journal of Communication Technology,2694-3883,2694-3883,S4210232511,Journal of Communication Technology,AEJMC division: Communication Technology,pending,"AEJMC division or interest-group journal, not published by AEJMC (aejmc.org/publications/aejmc-dig-journals)"
+Communication Methods and Measures,1931-2458,1931-2458;1931-2466,S193040567,Taylor & Francis,AEJMC division: Communication Theory and Methodology,pending,"AEJMC division or interest-group journal, not published by AEJMC (aejmc.org/publications/aejmc-dig-journals)"
+Journal of Communication Inquiry,0196-8599,0196-8599;1552-4612,S203075635,SAGE,AEJMC division: Cultural and Critical Studies,pending,"AEJMC division or interest-group journal, not published by AEJMC (aejmc.org/publications/aejmc-dig-journals)"
+Journalism History,0094-7679,0094-7679;2641-2071,S4210174338,Taylor & Francis,AEJMC division: History,pending,"AEJMC division or interest-group journal, not published by AEJMC (aejmc.org/publications/aejmc-dig-journals)"
+Communication Law and Policy,1081-1680,1081-1680;1532-6926,S89052442,Taylor & Francis,AEJMC division: Law and Policy,pending,"AEJMC division or interest-group journal, not published by AEJMC (aejmc.org/publications/aejmc-dig-journals)"
+Journal of Magazine Media,2576-7887,2576-7887;2576-7895,S4210233624,Project MUSE,AEJMC division: Magazine Media,pending,"AEJMC division or interest-group journal, not published by AEJMC (aejmc.org/publications/aejmc-dig-journals)"
+Mass Communication and Society,1520-5436,1520-5436;1532-7825,S153570774,Taylor & Francis,AEJMC division: Mass Communication and Society,pending,"AEJMC division or interest-group journal, not published by AEJMC (aejmc.org/publications/aejmc-dig-journals)"
+Journal of Media Ethics,2373-6992,2373-6992;2373-700X,S4210225014,Taylor & Francis,AEJMC division: Media Ethics,pending,"AEJMC division or interest-group journal, not published by AEJMC (aejmc.org/publications/aejmc-dig-journals)"
+Newspaper Research Journal,0739-5329,0739-5329;2376-4791,S2911660974,SAGE,AEJMC division: Newspaper and Online News,pending,"AEJMC division or interest-group journal, not published by AEJMC (aejmc.org/publications/aejmc-dig-journals)"
+Journal of Public Relations Research,1062-726X,1062-726X;1532-754X,S75775641,Taylor & Francis,AEJMC division: Public Relations,pending,"AEJMC division or interest-group journal, not published by AEJMC (aejmc.org/publications/aejmc-dig-journals)"
+Journal of Public Relations Education,,,,,AEJMC division: Public Relations,pending,"AEJMC division or interest-group journal, not published by AEJMC (aejmc.org/publications/aejmc-dig-journals); no ISSN found, and not in OpenAlex (source search 2026-11-11)"
+Visual Communication Quarterly,1555-1393,1555-1393;1555-1407,S10977462,Taylor & Francis,AEJMC division: Visual Communication,pending,"AEJMC division or interest-group journal, not published by AEJMC (aejmc.org/publications/aejmc-dig-journals)"
+Community Journalism Journal,,,,,AEJMC interest group: Community Journalism,pending,"AEJMC division or interest-group journal, not published by AEJMC (aejmc.org/publications/aejmc-dig-journals); no ISSN found, and not in OpenAlex (source search 2026-11-11)"
+Teaching Journalism and Mass Communication,,,,,AEJMC interest group: Small Programs,pending,"AEJMC division or interest-group journal, not published by AEJMC (aejmc.org/publications/aejmc-dig-journals); no ISSN found, and not in OpenAlex (source search 2026-11-11)"
