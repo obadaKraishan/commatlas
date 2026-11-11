@@ -1,6 +1,8 @@
+import csv
 import gzip
 import json
 import re
+from datetime import datetime, timezone
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -278,3 +280,145 @@ def test_propose_can_re_merge_from_saved_evidence_without_calls(data, mocked, tm
     rows = load_journals(data / "journals.csv")
     assert [r.openalex_source_id for r in rows][-1] == "S8"  # S1 is already listed
     assert rows[-1].issns == ("1940-1612",) and rows[-1].issn_l == ""
+
+
+# -- resume, the budget stop and the manifest check -----------------------------------------
+
+RANGE = ("--from-date", "2000-01-01", "--to-date", "2000-12-31")
+
+
+@pytest.fixture
+def two(data):
+    """Two include=yes journals."""
+    write_journals(
+        data / "journals.csv",
+        [
+            Journal("A", "0021-9916", ("0021-9916",), "S1", "", "ICA", "yes", "", origin="seed"),
+            Journal("B", "1050-3293", ("1050-3293",), "S2", "", "ICA", "yes", "", origin="seed"),
+        ],
+    )
+    return data
+
+
+def runs(data, issn, pattern="*.jsonl.gz"):
+    return sorted((data / "raw" / "works" / issn).glob(pattern))
+
+
+def test_a_second_run_skips_complete_journals(two, mocked, capsys):
+    mocked.add(responses.GET, WORKS, json=page([{"id": "W1"}], None, 1), headers=HEADERS_OK)
+    assert cli(two, "harvest", "--all", *RANGE) == 0
+    assert len(mocked.calls) == 2
+    capsys.readouterr()
+    assert cli(two, "harvest", "--all", *RANGE) == 0
+    assert len(mocked.calls) == 2  # no new requests
+    out = capsys.readouterr().out
+    assert out.count("skipped") == 2
+    assert "done: 2 of 2 journals complete (0 harvested now, 2 before)" in out
+
+
+def test_redo_harvests_again_into_a_new_file(two, mocked, monkeypatch, capsys):
+    mocked.add(responses.GET, WORKS, json=page([{"id": "W1"}], None, 1), headers=HEADERS_OK)
+    clock = iter(["20261111T100000Z", "20261111T110000Z"])
+    monkeypatch.setattr("commatlas.cli._run_id", lambda command: f"{next(clock)}-{command}")
+    assert cli(two, "harvest", "--issn", "0021-9916", *RANGE) == 0
+    assert cli(two, "harvest", "--issn", "0021-9916", "--redo", *RANGE) == 0
+    assert len(runs(two, "0021-9916")) == 2 and len(mocked.calls) == 2
+
+
+def test_a_complete_run_for_other_dates_does_not_count(two, mocked, monkeypatch, capsys):
+    stamps = iter(["20261111T100000Z", "20261111T110000Z"])
+    monkeypatch.setattr("commatlas.cli._run_id", lambda command: f"{next(stamps)}-{command}")
+    mocked.add(responses.GET, WORKS, json=page([{"id": "W1"}], None, 1), headers=HEADERS_OK)
+    assert cli(two, "harvest", "--issn", "0021-9916", "--year", "2024") == 0
+    assert cli(two, "harvest", "--issn", "0021-9916", *RANGE) == 0
+    assert len(mocked.calls) == 2
+
+
+def test_budget_stop_prints_how_to_resume_then_resume_finishes(two, mocked, monkeypatch, capsys):
+    stamps = iter(["20261111T210000Z", "20261112T000500Z"])
+    monkeypatch.setattr("commatlas.cli._run_id", lambda command: f"{next(stamps)}-{command}")
+    monkeypatch.setattr(
+        "commatlas.cli.utc_now", lambda: datetime(2026, 11, 11, 21, 30, tzinfo=timezone.utc)
+    )
+    spent = dict(HEADERS_OK, **{"X-RateLimit-Remaining": "2000"})  # 8,000 credits used today
+    mocked.add(responses.GET, WORKS, json=page([{"id": "W1"}], None, 1), headers=HEADERS_OK)
+    mocked.add(responses.GET, WORKS, json=page([{"id": "W2"}], "c2", 3), headers=spent)
+    assert cli(two, "harvest", "--all", *RANGE) == 3
+    out = capsys.readouterr().out
+    assert "STOPPED: stopping: today's OpenAlex spend" in out
+    assert "1 of 2 journals are complete; 1 are left." in out
+    assert "midnight UTC: 2026-11-12 00:00 UTC" in out and "in 2 h 30 min" in out
+    assert (
+        f"uv run commatlas --data-dir {two} harvest --all --from-date 2000-01-01 "
+        "--to-date 2000-12-31" in out
+    )
+    assert len(mocked.calls) == 2
+    stopped = runs(two, "1050-3293", "*.manifest.json")
+    assert len(stopped) == 1 and json.loads(stopped[0].read_text())["complete"] is False
+
+    # after midnight UTC: journal A is skipped, journal B is harvested again into a new file
+    mocked.replace(responses.GET, WORKS, json=page([{"id": "W2"}], None, 1), headers=HEADERS_OK)
+    monkeypatch.setattr(
+        "commatlas.cli.utc_now", lambda: datetime(2026, 11, 12, 0, 5, tzinfo=timezone.utc)
+    )
+    assert cli(two, "harvest", "--all", *RANGE) == 0
+    out = capsys.readouterr().out
+    assert "complete in 20261111T210000Z-harvest (1 works), skipped" in out
+    assert "done: 2 of 2 journals complete (1 harvested now, 1 before)" in out
+    assert len(runs(two, "1050-3293")) == 2  # the stopped file is kept, never overwritten
+    assert cli(two, "check", *RANGE) == 0
+
+
+def test_a_spent_budget_stops_before_any_file_is_written(two, mocked, capsys):
+    UsageLog(two / "usage_log.csv").append(
+        build_record(
+            url="u",
+            status=200,
+            headers={"X-RateLimit-Credits-Used": "8000"},
+            payload=None,
+            run_id="r",
+            purpose="p",
+            attempt=1,
+            elapsed_s=0,
+            now=utc_now(),
+        )
+    )
+    assert cli(two, "harvest", "--all", *RANGE) == 3
+    out = capsys.readouterr().out
+    assert "0 of 2 journals are complete; 2 are left." in out and "Resume after that" in out
+    assert len(mocked.calls) == 0 and not (two / "raw" / "works").exists()
+
+
+def test_a_plan_stop_says_waiting_will_not_help(data, mocked, capsys):
+    mocked.add(responses.GET, WORKS, status=429, json={"error": "Plan upgrade required"})
+    assert cli(data, "harvest", "--issn", "0021-9916", "--year", "2024") == 3
+    out = capsys.readouterr().out
+    assert "waiting will not help" in out and "Resume after that" not in out
+
+
+def test_an_http_error_mid_harvest_says_how_to_resume(data, mocked, capsys):
+    mocked.add(responses.GET, WORKS, status=400, json={"error": "Invalid query parameters"})
+    assert cli(data, "harvest", "--issn", "0021-9916", "--year", "2024") == 1
+    err = capsys.readouterr().err
+    assert "Invalid query parameters" in err and "resume with: uv run commatlas" in err
+
+
+def test_max_pages_goes_on_to_the_next_journal(two, mocked, capsys):
+    mocked.add(responses.GET, WORKS, json=page([{"id": "W1"}], "c2", 2), headers=HEADERS_OK)
+    assert cli(two, "harvest", "--all", "--max-pages", "1", *RANGE) == 0
+    assert len(mocked.calls) == 2
+    assert capsys.readouterr().out.count("STOPPED (stopped after max_pages=1)") == 2
+
+
+def test_check_passes_lists_failures_and_writes_a_report(two, mocked, tmp_path, capsys):
+    mocked.add(responses.GET, WORKS, json=page([{"id": "W1"}], None, 1), headers=HEADERS_OK)
+    assert cli(two, "harvest", "--issn", "0021-9916", *RANGE) == 0
+    capsys.readouterr()
+    report = tmp_path / "check.csv"
+    assert cli(two, "check", "--deep", "--report", str(report), *RANGE) == 1
+    out = capsys.readouterr().out
+    assert "FAIL B [1050-3293]: no harvest for this query" in out
+    assert "2 journals checked (deep): 1 passed, 1 failed. 1 works" in out
+    rows = list(csv.DictReader(report.open()))
+    assert [r["problems"] for r in rows] == ["", "no harvest for this query"]
+    assert rows[0]["works"] == "1" and rows[0]["origin"] == "seed"

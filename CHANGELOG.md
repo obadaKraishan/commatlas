@@ -22,6 +22,15 @@ All notable changes to this project are recorded here. The format follows
 - `commatlas.harvest`: `latest_manifest` (a journal's newest run for one query),
   `is_complete`, `iter_works` (gzip runs and S1's plain JSONL) and `check_manifest` (complete,
   works = `meta.count`, unique ids = works, file size and SHA-256, and optionally every line).
+- `harvest` resumes. A journal whose latest run for the same query is complete is skipped, and
+  an unfinished one is harvested again from the start into a new file; `--redo` forces a fresh
+  run. Each line starts with `[i/N]`. `--max-pages` now goes on to the next journal.
+- A budget stop prints the day's spend, how many journals are done and left, when the budget
+  resets (midnight UTC, in local time too, and the time left) and the exact command to resume,
+  with the dates pinned so the resumed run asks for the same works. It exits with code 3. A
+  plan stop says that waiting will not help, and an HTTP error prints the resume command too.
+- `commatlas check` checks the latest harvest of every include=yes journal for the given dates
+  (`--deep` reads every run file) and writes a CSV report with `--report`.
 - Project scaffold: uv and hatchling with a src layout, Python 3.10 or later, Apache-2.0, ruff
   and pytest. Runtime dependencies are pyalex (it builds the OpenAlex queries) and requests
   (it carries them).

@@ -1,4 +1,4 @@
-"""Command line: ``commatlas usage | count | harvest | estimate | journals ...``.
+"""Command line: ``commatlas usage | count | harvest | check | estimate | journals ...``.
 
 Exit codes: 0 success, 1 an error, 2 bad input or a list that fails validation, 3 a budget stop.
 """
@@ -8,9 +8,10 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import shlex
 import sys
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from commatlas import __version__
@@ -29,7 +30,13 @@ from commatlas.harvest import (
     MAX_PER_PAGE,
     RawDirUnavailable,
     add_params,
+    check_manifest,
+    ensure_raw_dir,
     harvest_issns,
+    is_complete,
+    journal_dir,
+    latest_manifest,
+    stop_kind,
     works_query,
 )
 from commatlas.journals import (
@@ -96,6 +103,63 @@ def cmd_count(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def resume_command(args: argparse.Namespace) -> str:
+    """The command that repeats this harvest, with the dates pinned (so a resume tomorrow asks
+    for the same works and skips the journals that are complete)."""
+    parts = ["uv", "run", "commatlas"]
+    if args.data_dir:
+        parts += ["--data-dir", str(args.data_dir)]
+    if args.cap != DEFAULT_DAILY_CAP_USD:
+        parts += ["--cap", f"{args.cap:g}"]
+    parts.append("harvest")
+    if args.all:
+        parts.append("--all")
+    else:
+        for issn in args.issn:
+            parts += ["--issn", issn]
+    if args.allow_pending:
+        parts.append("--allow-pending")
+    if args.year is not None:
+        parts += ["--year", str(args.year)]
+    else:
+        parts += ["--from-date", args.from_date, "--to-date", args.to_date]
+    if args.per_page != DEFAULT_PER_PAGE:
+        parts += ["--per-page", str(args.per_page)]
+    if args.max_pages is not None:
+        parts += ["--max-pages", str(args.max_pages)]
+    return " ".join(shlex.quote(part) for part in parts)
+
+
+def _report_stop(
+    args: argparse.Namespace,
+    client: OpenAlexClient,
+    *,
+    kind: str,
+    reason: str,
+    done: int,
+    total: int,
+) -> int:
+    """Print why the harvest stopped and, for a budget stop, when and how to resume."""
+    now = utc_now()
+    spent = credits_to_usd(client.credits_today())
+    print(f"STOPPED: {reason}")
+    print(f"  {done} of {total} journals are complete; {total - done} are left.")
+    if kind != "budget":
+        print("  This is not a budget stop, so waiting will not help: check the query.")
+        return EXIT_BUDGET
+    reset = datetime.combine(now.date() + timedelta(days=1), datetime.min.time(), timezone.utc)
+    hours, minutes = divmod(int((reset - now).total_seconds()) // 60, 60)
+    print(f"  Spent today (UTC {now:%Y-%m-%d}): ${spent:.4f} of the ${args.cap:.2f} cap.")
+    print(
+        f"  OpenAlex resets the daily budget at midnight UTC: {reset:%Y-%m-%d %H:%M} UTC "
+        f"({reset.astimezone():%Y-%m-%d %H:%M %Z} local time), in {hours} h {minutes:02d} min."
+    )
+    print("  Resume after that with:")
+    print(f"    {resume_command(args)}")
+    print("  Complete journals are skipped; an unfinished one is harvested again into a new file.")
+    return EXIT_BUDGET
+
+
 def cmd_harvest(args: argparse.Namespace, paths: Paths) -> int:
     journals = load_journals(paths.journals)
     if args.all:
@@ -115,30 +179,122 @@ def cmd_harvest(args: argparse.Namespace, paths: Paths) -> int:
                 )
                 return EXIT_INPUT
             targets.append(journal)
+    dates = _dates(args)
     client = _client(args, paths, "harvest")
-    for journal in targets:
-        result = harvest_issns(
-            client,
-            issn_l=journal.issn_l,
-            name=journal.name,
-            issns=journal.harvest_issns,
-            raw_dir=paths.raw,
-            run_id=client.run_id,
-            per_page=args.per_page,
-            max_pages=args.max_pages,
-            **_dates(args),
-        )
+    before = harvested = works = pages = credits = 0
+    for index, journal in enumerate(targets, 1):
+        tag = f"[{index}/{len(targets)}] {journal.name} [{journal.issn_l}]"
+        out_dir = journal_dir(paths.raw, journal.issn_l)
+        previous = None
+        if not args.redo:
+            previous = latest_manifest(out_dir, works_query(journal.harvest_issns, **dates).url)
+        if previous is not None and is_complete(previous, out_dir):
+            before += 1
+            print(f"{tag}: complete in {previous['run_id']} ({previous['works']} works), skipped")
+            continue
+        try:
+            result = harvest_issns(
+                client,
+                issn_l=journal.issn_l,
+                name=journal.name,
+                issns=journal.harvest_issns,
+                raw_dir=paths.raw,
+                run_id=client.run_id,
+                per_page=args.per_page,
+                max_pages=args.max_pages,
+                **dates,
+            )
+        except StopHarvest as exc:  # the budget was spent before this journal started
+            return _report_stop(
+                args,
+                client,
+                kind=stop_kind(exc),
+                reason=str(exc),
+                done=before + harvested,
+                total=len(targets),
+            )
+        except OpenAlexError as exc:  # recorded in the journal's manifest
+            print(f"error: {tag}: {exc}", file=sys.stderr)
+            print(
+                f"  {before + harvested} of {len(targets)} journals are complete.", file=sys.stderr
+            )
+            print(f"  After fixing the cause, resume with: {resume_command(args)}", file=sys.stderr)
+            return EXIT_ERROR
+        works, pages, credits = works + result.works, pages + result.pages, credits + result.credits
         state = "complete" if result.complete else f"STOPPED ({result.stop_reason})"
         print(
-            f"{journal.name} [{journal.issn_l}]: {result.works} works "
-            f"({result.unique_ids} unique; meta.count {result.meta_count}) "
-            f"in {result.pages} pages, "
-            f"{result.credits} credits = ${result.cost_usd:.4f}, {result.elapsed_s:.1f} s, {state}"
+            f"{tag}: {result.works} works ({result.unique_ids} unique; meta.count "
+            f"{result.meta_count}) in {result.pages} pages, {result.credits} credits = "
+            f"${result.cost_usd:.4f}, {result.elapsed_s:.1f} s, "
+            f"{result.bytes_gz / 1e6:.1f} MB gzip, {state}"
         )
-        print(f"  -> {paths.raw / 'works' / journal.issn_l / result.jsonl}")
-        if result.stopped:
-            return EXIT_BUDGET if "max_pages" not in result.stop_reason else 0
+        print(f"  -> {out_dir / result.jsonl}")
+        if result.complete:
+            harvested += 1
+        elif result.stop_kind != "max_pages":
+            return _report_stop(
+                args,
+                client,
+                kind=result.stop_kind,
+                reason=result.stop_reason,
+                done=before + harvested,
+                total=len(targets),
+            )
+    print(
+        f"done: {before + harvested} of {len(targets)} journals complete ({harvested} harvested "
+        f"now, {before} before); this run: {works} works, {pages} pages, {credits} credits = "
+        f"${credits_to_usd(credits):.4f}"
+    )
     return 0
+
+
+def cmd_check(args: argparse.Namespace, paths: Paths) -> int:
+    """Check the latest harvest, for the given dates, of every include=yes journal."""
+    journals = [j for j in load_journals(paths.journals) if j.include == "yes"]
+    ensure_raw_dir(paths.raw)
+    dates = _dates(args)
+    rows, failed = [], 0
+    totals = {"works": 0, "bytes_gz": 0, "bytes_uncompressed": 0, "credits": 0}
+    for journal in journals:
+        out_dir = journal_dir(paths.raw, journal.issn_l)
+        manifest = latest_manifest(out_dir, works_query(journal.harvest_issns, **dates).url)
+        problems = check_manifest(manifest, out_dir, deep=args.deep)
+        failed += bool(problems)
+        m = manifest or {}
+        for key in totals:
+            totals[key] += int(m.get(key) or 0)
+        rows.append(
+            {
+                "issn_l": journal.issn_l,
+                "name": journal.name,
+                "origin": journal.origin,
+                "sjr_quartile": journal.sjr_quartile,
+                "run_id": m.get("run_id", ""),
+                "complete": m.get("complete", ""),
+                "works": m.get("works", ""),
+                "meta_count": m.get("meta_count", ""),
+                "unique_ids": m.get("unique_ids", ""),
+                "pages": m.get("pages", ""),
+                "credits": m.get("credits", ""),
+                "bytes_gz": m.get("bytes_gz", ""),
+                "bytes_uncompressed": m.get("bytes_uncompressed", ""),
+                "problems": " | ".join(problems),
+            }
+        )
+        if problems:
+            print(f"FAIL {journal.name} [{journal.issn_l}]: {'; '.join(problems)}")
+    print(
+        f"{len(journals)} journals checked{' (deep)' if args.deep else ''}: "
+        f"{len(journals) - failed} passed, {failed} failed. {totals['works']} works, "
+        f"{totals['credits']} credits, {totals['bytes_gz'] / 1e9:.2f} GB gzip "
+        f"({totals['bytes_uncompressed'] / 1e9:.2f} GB uncompressed)"
+    )
+    if args.report:
+        with Path(args.report).open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(rows[0]) if rows else ["issn_l"])
+            writer.writeheader()
+            writer.writerows(rows)
+    return 0 if failed == 0 else EXIT_ERROR
 
 
 def cmd_estimate(args: argparse.Namespace, paths: Paths) -> int:
@@ -304,8 +460,19 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"results per page, 1 to {MAX_PER_PAGE} (default {DEFAULT_PER_PAGE}, supported max)",
     )
     p.add_argument("--max-pages", type=int, help="stop each journal after this many pages")
+    p.add_argument(
+        "--redo",
+        action="store_true",
+        help="harvest again even when the latest run for these dates is complete",
+    )
     _add_dates(p, year=True)
     p.set_defaults(func=cmd_harvest)
+
+    p = sub.add_parser("check", help="check the latest harvest of every include=yes journal")
+    p.add_argument("--deep", action="store_true", help="also read every run file to the end")
+    p.add_argument("--report", help="write a CSV with one row per journal here")
+    _add_dates(p, year=True)
+    p.set_defaults(func=cmd_check)
 
     p = sub.add_parser("estimate", help="estimate a backfill of the include=yes journals")
     p.add_argument("--per-page", type=int, default=DEFAULT_PER_PAGE)
