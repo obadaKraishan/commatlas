@@ -50,6 +50,16 @@ All notable changes to this project are recorded here. The format follows
   and match no JMLE-like pattern. *Communication Sciences and Disorders* has its own pre-DOI
   articles on KCI, and JTAS has its own items on eScholarship, with no duplicates. So no rule
   was added.
+- **`docs/reliacode-gaps/`** (P18 task 8) holds five issue drafts for reliacode, each with
+  the CommAtlas use case and a minimal YAML example. The `gh issue create` commands are in its
+  README; none has been run. The drafts cover:
+  - multi-label variables
+  - optional variables and cardinality
+  - cross-variable rules and conditional variables
+  - reusable category sets
+  - codebook metadata: provenance, eligibility and per-category notes
+
+  The boolean type was dropped: a two-category nominal variable covers it.
 - **SCImago's terms** (P18 task 7). `docs/licenses.md` and the data card quote SCImago's grant
   (non-commercial use with citation) and its legal notice (prior written authorisation for
   any distribution).

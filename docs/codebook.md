@@ -218,29 +218,31 @@ example descriptions per topic, are in the YAML file. These are the decision rul
 | `other` | Anything else, named in the notes |
 
 ## What reliacode's format cannot express yet (for reliacode issues)
-The codebook is valid reliacode, but several of its rules live only in decision-rule text. For
-each gap below, the closest valid form is used:
+The codebook is valid reliacode, but several of its rules live only in decision-rule text, and
+`commatlas coding check` enforces some of them. For each gap below, the closest valid form is
+used. The issue drafts for reliacode are in [reliacode-gaps/](reliacode-gaps/README.md).
 
-1. **No multi-label variable.** The methods are 13 separate binary variables (`present` or
-   `absent`) instead of one variable that allows several codes.
-2. **No optional variables or cardinality.** "Up to two secondary topics" is two nominal
-   variables with a `none` category. Nothing can mark them optional, or say that
+1. **No multi-label variable** (draft 1). The methods are 13 separate binary variables
+   (`present` or `absent`) instead of one variable that allows several codes.
+2. **No optional variables or cardinality** (draft 2). "Up to two secondary topics" is two
+   nominal variables with a `none` category. Nothing can mark them optional, or say that
    `secondary_topic_2` needs `secondary_topic_1`.
-3. **No constraints across variables.** These are stated as decision rules only, and nothing
-   checks them:
+3. **No constraints across variables** (draft 3). These are stated as decision rules, and only
+   `commatlas coding check` checks them:
    - a secondary topic differs from the primary one
    - `primary_method` is one of the flags marked present
    - `not_empirical` implies `theoretical`
-4. **No hierarchy or conditional variables.** Method level 2 depends on level 1, but the format
-   holds only flat variables.
-5. **No shared category sets.** The three topic variables repeat one category list. YAML
-   anchors work, because reliacode expands them, but a whole list cannot be extended (the
+4. **No hierarchy or conditional variables** (draft 3). Method level 2 depends on level 1, but
+   the format holds only flat variables.
+5. **No shared category sets** (draft 4). The three topic variables repeat one category list.
+   YAML anchors work, because reliacode expands them, but a whole list cannot be extended (the
    secondary topics add `none`). So each category is anchored and listed again.
-6. **No per-category notes or provenance.** There is no field for the ICA units a category maps
+6. **No per-category notes** (draft 5). There is no field for the ICA units a category maps
    to, for where their names come from, or for a category added beyond ICA. These sit inside
    definitions, so renaming a unit changes the hash, as it did for v0.1.
-7. **No eligibility or scope fields.** English only, articles and reviews only, and an abstract
-   required: all of these are free text in `unit_of_analysis` and `instructions`.
-8. **No boolean type.** Binary flags are nominal variables with two categories.
-9. **Provenance of the codebook itself** is a YAML comment, which is outside the hash. A
-   `provenance` field (`llm_drafted…`, reviewer, date) would make it part of the record.
+7. **No eligibility or scope fields** (draft 5). English only, articles and reviews only, and
+   an abstract required: all of these are free text in `unit_of_analysis` and `instructions`.
+8. **The codebook's own provenance** (draft 5) is a YAML comment, which is outside the hash.
+   A `provenance` field (`llm_drafted…`, reviewer, date) would make it part of the record.
+
+A boolean type is not requested: a two-category nominal variable covers it (P18).
