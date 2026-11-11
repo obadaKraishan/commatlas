@@ -11,17 +11,57 @@ with these columns:
 | `openalex_source_id` | The OpenAlex source, `S…` |
 | `publisher` | The current publisher |
 | `association` | The scholarly association it belongs to, if any |
+| `origin` | Why the row is listed: `seed`, `aejmc_division`, `former_title`, `sjr` or `topic_share` |
+| `sjr_edition`, `sjr_quartile`, `sjr_rank` | The journal's place in the SCImago Journal Rank (SJR) "Communication" category: the edition year, the quartile in that category and the rank in it, when it is there |
 | `include` | `yes` (harvested), `pending` (waiting for the maintainer) or `no` |
-| `reason` | Why the row is there, and the evidence for a proposal |
+| `reason` | Why the row is there, and the evidence |
 
-Only `include=yes` rows are harvested. The maintainer moves a `pending` row to `yes` or `no`;
-nothing else changes `include`. `uv run commatlas journals validate` checks the file without
-the network: the column names, the ISSN format and ISO 3297 check digit, that the ISSN-L
-appears in `issns`, duplicates, and that `include=yes` rows have a source id.
+Only `include=yes` rows are harvested. `uv run commatlas journals validate` checks the file
+without the network, and CI runs it on every push. The checks are:
+- the column names
+- the ISSN format and the ISO 3297 check digit
+- the ISSN-L appears in `issns`
+- duplicate ISSNs and source ids
+- `include=yes` rows have an ISSN-L and a source id
+- `origin` is one of the five values
+- the quartile is Q1 to Q4 or blank
+- the rank is a positive whole number, and the edition a year
+- an `origin=sjr` row has an edition and a rank
+- a `topic_share` row is never included
 
-Status on 2026-11-11: **187 journals**. 22 are seeds (`yes`) and 165 are `pending`: 147
-OpenAlex proposals, 16 AEJMC division and interest-group journals, and 2 former titles of
-seed journals.
+**Status on 2026-11-11 (S2): 628 journals, 488 included, 140 excluded, 0 pending.**
+
+| origin | yes | no | What it is |
+|---|---|---|---|
+| `seed` | 22 | 0 | Journals published by ICA, NCA and AEJMC (section 1) |
+| `aejmc_division` | 13 | 3 | Journals of AEJMC divisions and interest groups (section 2) |
+| `former_title` | 2 | 0 | Former titles of seed journals (section 2) |
+| `sjr` | 451 | 17 | The SJR 2025 Communication category (section 3) |
+| `topic_share` | 0 | 120 | S1 proposals from the dropped topic-share rule (section 4) |
+| **Total** | **488** | **140** | |
+
+The included journals by their SJR 2025 quartile in Communication:
+
+| origin | Q1 | Q2 | Q3 | Q4 | not in SJR, or no quartile | Total |
+|---|---|---|---|---|---|---|
+| `seed` | 12 | 6 | 2 | 0 | 2 | 22 |
+| `aejmc_division` | 3 | 4 | 2 | 2 | 2 | 13 |
+| `former_title` | 0 | 0 | 0 | 0 | 2 | 2 |
+| `sjr` | 110 | 114 | 120 | 102 | 5 | 451 |
+| **All included** | **125** | **124** | **124** | **104** | **11** | **488** |
+
+## The rule (decisions D1 to D3, prompt P12, 2026-11-11)
+1. **D1, the seeds.** Keep all 22 ICA, NCA and AEJMC journals. They are defined by
+   association membership, not topic share, so Text and Performance Quarterly stays.
+2. **D2, the SJR category.** Add every journal in the SJR "Communication" subject category,
+   all quartiles, from the latest edition, recording the edition. All of them are harvested.
+   The tagging scope, for example Q1 and Q2 only, is decided at S4.
+3. **D3, the pending rows.**
+   - The 13 AEJMC division journals in OpenAlex: yes.
+   - The 3 without an ISSN or OpenAlex source: no.
+   - The 2 former titles: yes.
+   - The 147 topic-share proposals: yes only if they are in the SJR category; the rest become
+     no, "replaced by the SJR rule".
 
 ## 1. Seeds: the ICA, NCA and AEJMC journals
 The seeds are the journals that the three US-based communication associations publish. The
@@ -29,7 +69,8 @@ lists were read on 2026-11-11:
 
 - **ICA (7).** ICA's site (icahdq.org) refuses scripted requests (HTTP 403), so the list comes
   from the Journals section of the Wikipedia article on ICA. It is cross-checked against
-  Crossref, which names Oxford University Press for all seven.
+  Crossref, which names Oxford University Press for all seven. The maintainer checks the list
+  on icahdq.org in a browser (D7).
 - **NCA (12).** From natcom.org/nca-journals ("NCA publishes 12 academic journals", with
   Routledge/Taylor & Francis).
 - **AEJMC (3).** From aejmc.org/publications/aejmc-journals, which also gives the ISSNs.
@@ -44,166 +85,197 @@ checked with **free OpenAlex single-record lookups** (`/sources/issn:<ISSN>`) by
 4. Any ISSN-L or source id already in the row agrees with OpenAlex.
 
 All 22 seeds pass. The lookups cost nothing (`X-RateLimit-Credits-Used: 0`). The command then
-fills `issn_l`, `issns` and `openalex_source_id` from OpenAlex.
+fills `issn_l`, `issns` and `openalex_source_id` from OpenAlex. 20 of the 22 are in the SJR
+2025 Communication category. *Global Perspectives in Communication* and *Communication and
+Race* are not; both are new journals.
 
-| Association | Journal | OpenAlex | ISSN-L | Communication share since 2000 |
-|---|---|---|---|---|
-| ICA | Journal of Communication | S107737141 | 0021-9916 | 48% (796 of 1,663) |
-| ICA | Human Communication Research | S195553305 | 0360-3989 | 24% (164 of 696) |
-| ICA | Communication Theory | S103253184 | 1050-3293 | 47% (339 of 714) |
-| ICA | Communication, Culture & Critique | S151949019 | 1753-9129 | 24% (186 of 777) |
-| ICA | Journal of Computer-Mediated Communication | S30594836 | 1083-6101 | 24% (252 of 1,064) |
-| ICA | Annals of the International Communication Association | S2764627845 | 2380-8977 | 45% (217 of 484) |
-| ICA | Global Perspectives in Communication | S7407055778 | 2977-7496 | 48% (10 of 21) |
-| NCA | Communication and Critical/Cultural Studies | S42986021 | 1479-1420 | 23% (163 of 717) |
-| NCA | Communication and Democracy | S4210216945 | 2767-1127 | 41% (49 of 119) |
-| NCA | Communication and Race | S4387997578 | 2834-6947 | 16% (7 of 45) |
-| NCA | Communication Education | S68257882 | 0363-4523 | 19% (189 of 996) |
-| NCA | Communication Monographs | S173776643 | 0363-7751 | 18% (125 of 707) |
-| NCA | Communication Teacher | S126319040 | 1740-4622 | 43% (465 of 1,077) |
-| NCA | Critical Studies in Media Communication | S4318504 | 1479-5809 | 27% (284 of 1,059) |
-| NCA | Journal of Applied Communication Research | S18318442 | 0090-9882 | 24% (199 of 842) |
-| NCA | Journal of International and Intercultural Communication | S67154361 | 1751-3057 | 25% (104 of 412) |
-| NCA | Quarterly Journal of Speech | S196029703 | 0033-5630 | 71% (725 of 1,028) |
-| NCA | Review of Communication | S99809581 | 1535-8593 | 49% (435 of 879) |
-| NCA | Text and Performance Quarterly | S59699082 | 0734-0796 | 4% (32 of 878) |
-| AEJMC | Journalism & Mass Communication Quarterly | S20010350 | 1077-6990 | 55% (1,547 of 2,819) |
-| AEJMC | Journalism & Mass Communication Educator | S2764742061 | 0022-5517 | 63% (725 of 1,147) |
-| AEJMC | Journalism & Communication Monographs | S172728280 | 1522-6379 | 60% (150 of 252) |
+| Association | Journal | OpenAlex | ISSN-L | SJR 2025 (quartile, rank) | Communication share since 2000 |
+|---|---|---|---|---|---|
+| ICA | Journal of Communication | S107737141 | 0021-9916 | Q1, 19 | 48% (796 of 1,663) |
+| ICA | Human Communication Research | S195553305 | 0360-3989 | Q1, 24 | 24% (164 of 696) |
+| ICA | Communication Theory | S103253184 | 1050-3293 | Q1, 6 | 47% (339 of 714) |
+| ICA | Communication, Culture & Critique | S151949019 | 1753-9129 | Q1, 97 | 24% (186 of 777) |
+| ICA | Journal of Computer-Mediated Communication | S30594836 | 1083-6101 | Q1, 8 | 24% (252 of 1,064) |
+| ICA | Annals of the International Communication Association | S2764627845 | 2380-8977 | Q1, 25 | 45% (217 of 484) |
+| ICA | Global Perspectives in Communication | S7407055778 | 2977-7496 | not in SJR | 48% (10 of 21) |
+| NCA | Communication and Critical/Cultural Studies | S42986021 | 1479-1420 | Q2, 132 | 23% (163 of 717) |
+| NCA | Communication and Democracy | S4210216945 | 2767-1127 | Q3, 280 | 41% (49 of 119) |
+| NCA | Communication and Race | S4387997578 | 2834-6947 | not in SJR | 16% (7 of 45) |
+| NCA | Communication Education | S68257882 | 0363-4523 | Q2, 147 | 19% (189 of 996) |
+| NCA | Communication Monographs | S173776643 | 0363-7751 | Q1, 70 | 18% (125 of 707) |
+| NCA | Communication Teacher | S126319040 | 1740-4622 | Q3, 291 | 43% (465 of 1,077) |
+| NCA | Critical Studies in Media Communication | S4318504 | 1479-5809 | Q2, 203 | 27% (284 of 1,059) |
+| NCA | Journal of Applied Communication Research | S18318442 | 0090-9882 | Q2, 158 | 24% (199 of 842) |
+| NCA | Journal of International and Intercultural Communication | S67154361 | 1751-3057 | Q1, 57 | 25% (104 of 412) |
+| NCA | Quarterly Journal of Speech | S196029703 | 0033-5630 | Q1, 87 | 71% (725 of 1,028) |
+| NCA | Review of Communication | S99809581 | 1535-8593 | Q2, 191 | 49% (435 of 879) |
+| NCA | Text and Performance Quarterly | S59699082 | 0734-0796 | Q2, 228 | 4% (32 of 878) |
+| AEJMC | Journalism & Mass Communication Quarterly | S20010350 | 1077-6990 | Q1, 46 | 55% (1,547 of 2,819) |
+| AEJMC | Journalism & Mass Communication Educator | S2764742061 | 0022-5517 | Q1, 48 | 63% (725 of 1,147) |
+| AEJMC | Journalism & Communication Monographs | S172728280 | 1522-6379 | Q1, 121 | 60% (150 of 252) |
 
-The "Communication share" is the share of a journal's works since 2000 that have a primary
-topic in OpenAlex's Communication subfield (3315). The denominator is works with any primary
-topic. Section 3 explains why this matters.
+The "Communication share" is the share of a journal's works since 2000 whose OpenAlex primary
+topic is in the Communication subfield (3315), out of works with any primary topic.
 
 ### What the verification found
 - **OpenAlex's publisher is sometimes stale.** It lists HCR, Communication Theory and JCMC
   under Wiley, and the Annals under Taylor & Francis. Crossref, which reflects the current
-  DOI owner, gives Oxford University Press for all four, so `publisher` uses Crossref's
-  current publisher where Crossref matched the title exactly. Otherwise it uses OpenAlex's.
+  DOI owner, gives Oxford University Press for all four. So `publisher` uses Crossref's
+  current publisher where Crossref matched the title exactly, and OpenAlex's otherwise.
 - **Some ISSN-Ls are a predecessor's ISSN.** Text and Performance Quarterly has 0734-0796
   (from *Literature in Performance*), and JMC Educator has 0022-5517 (from *Journalism
   Educator*). These are valid ISSN-Ls, kept as OpenAlex gives them.
 - **Renamed journals are handled two ways.**
-  - Free Speech Yearbook and First Amendment Studies are a single OpenAlex source (S4210170864),
-    while Communication and Democracy, their successor, is a separate source.
+  - Free Speech Yearbook and First Amendment Studies are a single OpenAlex source
+    (S4210170864), while their successor, Communication and Democracy, is a separate source.
   - The advertising division's journal is in OpenAlex under its former title, *Journal of
     Advertising Education*.
 
-## 2. Pending association rows
-- **AEJMC divisions and interest groups (16)**, from aejmc.org/publications/aejmc-dig-journals.
-  These journals belong to AEJMC units but are not published by AEJMC, so they wait for a
-  decision.
-  - 13 are verified in OpenAlex.
-  - 3 are not in OpenAlex and have no ISSN that could be found: the Journal of Public
-    Relations Education, the Community Journalism Journal, and Teaching Journalism and Mass
-    Communication. A source search was tried on 2026-11-11.
-- **Former titles (2).** These keep a seed journal's run complete from 2000:
-  - First Amendment Studies, 2012 to 2022, which includes Free Speech Yearbook, the title to
-    2011. It is now Communication and Democracy.
-  - Communication Yearbook, to 2016, which was succeeded by the Annals of the ICA.
+## 2. AEJMC division journals and former titles (D3)
+- **AEJMC divisions and interest groups.** The 16 journals come from
+  aejmc.org/publications/aejmc-dig-journals.
+  - 13 are in OpenAlex and are included. 11 of them are also in the SJR category; *Journal of
+    Communication Technology* and *Journal of Public Relations Research* are not.
+  - 3 have no ISSN that could be found and no OpenAlex source, so they are excluded: the
+    Journal of Public Relations Education, the Community Journalism Journal, and Teaching
+    Journalism and Mass Communication.
+- **Former titles (2, included).** They keep a seed journal's run complete from 2000. Neither
+  is in the SJR 2025 category, because neither still publishes.
+  - First Amendment Studies, 2012 to 2022, with Free Speech Yearbook, its title to 2011. It is
+    now Communication and Democracy.
+  - Communication Yearbook, to 2016, which the Annals of the ICA succeeded.
 
-## 3. OpenAlex proposals (`include=pending`)
-**Rule (P10):** propose an OpenAlex source when its works are mostly in the Communication
-subfield and it has at least 200 works since 2000. Implemented by
-`uv run commatlas journals propose`:
+## 3. The SJR 2025 Communication category (D2)
+**The file.**
+- **How it was downloaded.** By hand, on 2026-11-11, from scimagojr.com: Journal Rankings →
+  Social Sciences → Communication → Journals → Download data. The site answers scripted
+  requests with a Cloudflare challenge (HTTP 403).
+- **Where it is.** `data/external/sjr_communication_2025.csv`, which is not committed;
+  SHA-256 `e7259e6e…fc26`.
+- **What is in it.** 499 journals with ranks 1 to 499, all of type "journal", and 853
+  distinct ISSNs. Every ISSN passes the check digit.
+- **Quartiles.** The Communication quartiles are Q1 125, Q2 126, Q3 125, Q4 118, and 5
+  journals without one. In this export, `SJR Quartile` is the quartile in the exported
+  category: it agrees with "Communication (Qn)" in `Categories` for every journal, and for 198
+  journals it is not their best quartile.
+- **Discontinued titles.** Three titles are marked "(discontinued)":
+  - *Profesional de la Información*
+  - *Fonseca Journal of Communication*
+  - *Evropsky Politicky a Pravni Diskurz*
 
-1. **Communication works per source.** Works published from 2000-01-01 to 2026-11-11 whose
-   **primary topic** is in subfield 3315 "Communication" (Social Sciences), from sources of
-   type `journal`, grouped by `primary_location.source.id`. This needs cursor paging over
-   **50,037** sources.
-2. **Two totals per candidate.** For each source with at least 101 Communication works (fewer
-   could never pass both thresholds), there are two batched group-bys of 100 sources each:
-   all works since 2000, and works with any primary topic (domains 1 to 4).
-3. **The test.** A source is proposed when it has **at least 200 works since 2000** and **more
-   than 50%** of its topic-classified works are in Communication. Seeds and rows already listed
-   are left out.
-4. **Metadata.** Names, ISSNs, publisher, country and DOAJ status come from a batched
-   `/sources` list call.
-5. **Tiers.** "strong" means a share of at least 75%; "majority" means more than 50% and less
-   than 75%.
+  The mark is moved into the row's reason.
 
-**Result:**
-- 709 sources were checked, and 157 passed. 10 of those were already listed: 4 seeds (QJS,
-  JMCQ, JMCE, JCM) and 6 AEJMC division journals.
-- **147 proposals**: 46 strong and 101 majority.
-- **77 have no ISSN in OpenAlex.** They are mostly Chinese, Japanese and Korean trade and
-  practitioner titles such as 新闻战线 and 中国记者. An ISSN harvest cannot fetch them; the
-  `reason` says so.
-- **1 OpenAlex ISSN fails the check digit.** The International Journal of Press/Politics has
-  ISSN-L 1040-1620 in OpenAlex (its real ISSNs are 1940-1612 and 1940-1620). The bad value is
-  left out, and the row asks for the ISSN-L to be set by hand.
-- The step cost 536 credits ($0.054). Almost all of it is the cursor walk over 50,037 groups.
+**The matching** (`uv run commatlas journals sjr`):
+- **The lookups.** 879 free single-record lookups (853 ISSNs plus 26 ISSN-L checks), each
+  logged in `data/usage_log.csv`: 0 credits, no retries.
+- **482 matched:** every SJR ISSN that OpenAlex knows leads to one source, and its ISSN-L
+  leads back to it.
+  - In 6 of them, one of the two SJR ISSNs is not in OpenAlex.
+  - In 67 the names differ (similarity under 0.85). All 67 were checked by hand, and each is
+    a subtitle, a transliteration or a translation: "Voprosy Onomastiki" is "Вопросы
+    ономастики", "Social Science Forum" is "Družboslovne razprave", and "SARE" is the
+    *Southeast Asian Review of English*.
+- **0 ambiguous.**
+- **17 unmatched, excluded**: no SJR ISSN has an OpenAlex source.
 
-The 30 largest proposals that have an ISSN, by Communication works since 2000:
+| SJR rank | Quartile | Journal | ISSN |
+|---|---|---|---|
+| 161 | Q2 | Documentation, Information and Knowledge | 1003-2797 |
+| 179 | Q2 | ZTE Communications | 1673-5188 |
+| 272 | Q3 | American Communication Journal | 1532-5865 |
+| 389 | Q4 | International Conference on eDemocracy and eGovernment, ICED | 2573-1998; 2573-2005 |
+| 401 | Q4 | Comunicazione Politica | 1972-5094; 1594-6061 |
+| 411 | Q4 | Reti Saperi Linguaggi | 2279-7777; 1826-8889 |
+| 419 | Q4 | Kodikas/Code | 0171-0834 |
+| 427 | Q4 | International Journal of Marketing Semiotics and Discourse Studies | 2195-2280 |
+| 445 | Q4 | International Conference on Social Networks Analysis, Management and Security | 2831-7351; 2831-7343 |
+| 447 | Q4 | Literary Journalism Studies | 1944-897X; 1944-8988 |
+| 461 | Q4 | Digital Icons | 2043-7633 |
+| 464 | Q4 | Digital TV Europe | 2040-266X |
+| 472 | Q4 | Mass Communication Research (Taiwan) | 1016-1007 |
+| 474 | Q4 | Comunicazioni Sociali | 0392-8667; 1827-7969 |
+| 481 | Q4 | Visual History | 2532-3504; 2421-5627 |
+| 492 | Q4 | Publishing and Printing | 1007-1938 |
+| 494 | Q4 | Visual Ethnography | 2499-9288; 2281-1605 |
 
-| Journal | OpenAlex | Communication works | Share | Works since 2000 | Tier |
-|---|---|---|---|---|---|
-| British Journalism Review | S103714085 | 2,173 | 91% | 2,411 | strong |
-| Journalism | S111964278 | 2,142 | 81% | 2,688 | strong |
-| Journalism Studies | S119437531 | 1,819 | 83% | 2,290 | strong |
-| Public Relations Review | S193575162 | 1,816 | 78% | 2,561 | strong |
-| Journalism Practice | S194402510 | 1,579 | 86% | 1,878 | strong |
-| Publizistik | S179039853 | 1,306 | 61% | 2,428 | majority |
-| Journal of International Communication | S2764993082 | 989 | 57% | 1,783 | majority |
-| Digital Journalism | S2764497610 | 954 | 80% | 1,200 | strong |
-| Rhetoric and Public Affairs | S2764771562 | 940 | 64% | 1,506 | majority |
-| Medien & Kommunikationswissenschaft | S4210201457 | 890 | 59% | 1,992 | majority |
-| Estudios sobre el Mensaje Periodístico | S989758024 | 839 | 53% | 1,586 | majority |
-| Journal of International Students | S4210198367 | 807 | 62% | 1,362 | majority |
-| Rhetoric Society Quarterly | S149994590 | 765 | 77% | 1,060 | strong |
-| Political Communication | S27211427 | 689 | 54% | 1,318 | majority |
-| Rhetoric Review | S184215881 | 643 | 73% | 901 | majority |
-| Brazilian Journalism Research | S4210179985 | 608 | 78% | 795 | strong |
-| 国际新闻界 | S4306546033 | 576 | 57% | 1,008 | majority |
-| Pacific Journalism Review – Te Koakoa | S164037493 | 543 | 57% | 956 | majority |
-| Estudos em Jornalismo e Mídia | S4210193993 | 522 | 71% | 740 | majority |
-| Studia Medioznawcze | S4210208998 | 521 | 50% | 1,097 | majority |
-| Comunicação & Sociedade | S2738919870 | 515 | 53% | 1,009 | majority |
-| The International Journal of Press/Politics | S161861253 | 500 | 60% | 857 | majority |
-| MedienJournal | S4210232216 | 491 | 53% | 1,168 | majority |
-| Norsk medietidsskrift | S4210168631 | 490 | 54% | 929 | majority |
-| Media & viestintä | S4210183123 | 489 | 51% | 1,006 | majority |
-| Anais de Resumos Expandidos do Seminário Internacional de Pesquisas em Midiatização e Processos Sociais | S4306501715 | 483 | 52% | 935 | majority |
-| Journal of Communication Management | S10496491 | 470 | 58% | 825 | majority |
-| International Communication Gazette | S39920973 | 469 | 58% | 819 | majority |
-| Explorations in Media Ecology | S2765033224 | 454 | 59% | 792 | majority |
-| Frontiers: The Interdisciplinary Journal of Study Abroad | S2764537278 | 453 | 73% | 675 | majority |
+**The merge:**
+- 20 seeds and 11 division journals got their SJR fields.
+- 27 S1 proposals were in the category and became `origin=sjr`, included, with their S1
+  evidence kept in the reason.
+- 424 journals are new rows, all included.
+- The 17 unmatched journals are excluded rows.
+- No two SJR entries share a source.
 
-### Caveats for the decision
-- **The 50% rule is strict for this field.** OpenAlex assigns one primary topic per work, and
-  much communication research lands in neighbouring subfields such as social psychology,
-  political science, health, education and linguistics. Only **4 of the 22 seeds** pass the
-  rule. The Journal of Communication is at 48%, Communication Monographs at 18%, and Text and
-  Performance Quarterly at 4%. The rule therefore favours journalism, rhetoric and public
-  relations titles. It misses general communication journals: *New Media & Society* is at
-  35%, *Communication Research* 34%, *Journal of Broadcasting & Electronic Media* 47%, and
-  *Health Communication* 20%.
-- **It also admits some journals that are not communication journals.** Their works sit in
-  intercultural-communication topics: *Journal of International Students*, *Frontiers: The
-  Interdisciplinary Journal of Study Abroad*, and a conference-abstracts series. The list is
-  for reading, not for accepting wholesale.
-- **Other thresholds** (the same pool, at least 200 works since 2000):
+**What the category contains.** It follows Scopus's classification, so it holds more than
+communication research in the narrow sense:
+- translation and terminology (*Target*, *Babel*, *Terminology*)
+- linguistics and onomastics
+- film and television studies
+- speech and hearing (*Communication Sciences and Disorders*)
+- one conference series on satellite navigation, the ION GNSS+ proceedings (rank 224)
 
-  | Rule | Passing | Seeds among them | AEJMC division and former titles | New |
-  |---|---|---|---|---|
-  | more than 50% (P10) | 157 | 4 | 6 | 147 |
-  | at least 40% | 264 | 9 | 7 | 248 |
-  | at least 30% | 380 | 9 | 7 | 364 |
-  | at least 25% | 429 | 11 | 8 | 410 |
-  | at least 20% | 478 | 16 | 8 | 454 |
+D2 harvests them all. Whether to tag all of them is the S4 scope decision.
 
-  Below 50%, these counts are lower bounds. The pool holds only sources with at least 101
-  Communication works, so smaller journals at lower shares were not checked.
+## 4. The dropped topic-share rule (D2) and its evidence
+In S1 a journal was proposed when it had at least 200 works since 2000 and more than 50% of
+its topic-classified works were in OpenAlex's Communication subfield (3315). It is dropped
+for two reasons.
 
-## 4. Reproducing the list
+**It misses the field's core journals.**
+- Only 4 of the 22 seeds pass it.
+- Of the 482 SJR journals matched to OpenAlex, only **36** pass it.
+- **330** were not even in the S1 pool, which held only sources with at least 101
+  Communication-subfield works since 2000, because OpenAlex files most of their work under
+  other subfields.
+
+| SJR 2025 journals (matched) | Count |
+|---|---|
+| In the S1 pool, share above 50% (pass) | 36 |
+| In the pool, 40 to 50% | 44 |
+| In the pool, 30 to 40% | 31 |
+| In the pool, 20 to 30% | 29 |
+| In the pool, under 20% | 12 |
+| Not in the pool | 330 |
+| **Total** | **482** |
+
+By quartile, the rule would pass 17 of 125 Q1 journals, 11 of 124 Q2, 5 of 124 Q3 and 3 of
+104 Q4.
+
+Some core journals, measured in the S1 pool:
+
+| Journal | Share since 2000 | Under the topic-share rule |
+|---|---|---|
+| New Media & Society | 35% | fails |
+| Communication Research | 34% | fails |
+| Health Communication | 20% | fails |
+| Media, Culture & Society | 42% | fails |
+| Information, Communication & Society | 30% | fails |
+| Journal of Communication | 48% | fails |
+| Political Communication | 54% | passes |
+| Mass Communication and Society | 53% | passes (already listed in S1 as an AEJMC division journal) |
+| Public Opinion Quarterly, Journal of Advertising, Communication Methods and Measures | not in the pool | never checked |
+
+**It admits journals that are not communication journals, and many trade titles.**
+- Of its 147 proposals, only 27 are in the SJR category.
+- The other 120 are excluded, with the reason "replaced by the SJR rule". 77 of those 120
+  had no ISSN in OpenAlex. Most are Chinese, Japanese and Korean trade and practitioner
+  titles, along with intercultural-education journals such as the *Journal of International
+  Students*.
+- Their evidence stays in each row's reason and in
+  `data/evidence/topic_share_candidates_2026-11-11.csv`.
+- `data/evidence/topic_share_pool_2026-11-11.csv` holds the 709 sources that were checked.
+
+## 5. Reproducing the list
 ```bash
-uv run commatlas journals verify --write --report verify.csv     # free lookups
-uv run commatlas journals propose --evidence candidates.csv --pool pool.csv --write
-uv run commatlas journals propose --from-evidence candidates.csv --write   # no API calls
+uv run commatlas journals verify --write --report verify.csv     # free lookups (S1)
+uv run commatlas journals sjr --csv data/external/sjr_communication_2025.csv \
+  --report sjr_match.csv --write                                  # free lookups (S2)
 uv run commatlas journals validate
 ```
-Every call is logged in `data/usage_log.csv`. OpenAlex changes daily, so a re-run months
-later will give slightly different counts.
+- **What is logged.** Every call is logged in `data/usage_log.csv`.
+- **What a re-run changes.** `journals sjr` is idempotent: a second run changes nothing.
+- **Drift.** OpenAlex changes daily, and SJR publishes a new edition each year, so a later
+  run can differ.
 
 **A note on group-by paging (checked live on 2026-11-11).**
 - Without a cursor, a group-by returns only the top `per_page` groups by count.

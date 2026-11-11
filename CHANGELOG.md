@@ -80,6 +80,12 @@ All notable changes to this project are recorded here. The format follows
   between two calls, which would count its works twice. A listed source seen in two batches is
   counted once and named. Works under other source ids that share a listed ISSN now count in
   the total, since the ISSN harvest collects them.
+- `data/journals.csv` now follows decisions D1 to D3: 628 journals, 488 of them included.
+  - The SJR 2025 Communication category has 499 journals. 482 were matched to OpenAlex by ISSN
+    with free lookups; the 17 unmatched are excluded.
+  - 120 topic-share proposals that are not in the category are retired.
+- `docs/journal-list.md` describes the new rule, the SJR matching and the evidence for
+  dropping the topic-share rule (36 of 482 SJR journals would pass it).
 - `docs/licenses.md`: the license of each part; the abstract policy (D4: text only under CC BY,
   CC BY-SA, CC0 or public domain, a rebuild script for the rest); the tagging-model decision
   (D6), pending until S4; and the SJR columns, whose terms must be checked before release.
