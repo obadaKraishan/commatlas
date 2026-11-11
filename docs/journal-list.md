@@ -36,19 +36,24 @@ without the network, and CI runs it on every push. The checks are:
 - every included row has `tag_scope` `yes` or `no`, no other row has one, and `no` needs a
   reason
 
-**Status on 2026-11-11 (S3b): 628 journals, 489 included (487 in the tagging scope, 2 out of
-it), 139 excluded, 0 pending.** One included journal, *Reti Saperi Linguaggi*, is harvested
-by its OpenAlex source id (section 4). SJR quartiles and ranks are internal until SCImago's terms
-are checked (P15 D6); the quartile tables below are for internal use.
+**Status on 2026-11-11 (S3c): 627 journals, 491 included (405 in the tagging scope, 86 out of
+it), 136 excluded, 0 pending.**
+- **Out of the tagging scope, still harvested:** ION GNSS+ and Speech Communication (P15 D1),
+  and the 84 journals the maintainer's low-share review took out (section 4).
+- **Harvested by OpenAlex source id:** three included journals whose sources list no ISSN,
+  *Reti Saperi Linguaggi*, *Comunicazione Politica* and *Visual Ethnography* (section 4).
+  **All three stop in 2021 in OpenAlex**, which attaches no later work to them.
+- **Internal tables.** SJR quartiles and ranks are internal until SCImago's terms are checked
+  (P15 D6); the quartile tables below are for internal use.
 
 | origin | yes | no | What it is |
 |---|---|---|---|
 | `seed` | 22 | 0 | Journals published by ICA, NCA and AEJMC (section 1) |
 | `aejmc_division` | 13 | 3 | Journals of AEJMC divisions and interest groups (section 2) |
 | `former_title` | 2 | 0 | Former titles of seed journals (section 2) |
-| `sjr` | 452 | 16 | The SJR 2025 Communication category (section 3) |
-| `topic_share` | 0 | 120 | S1 proposals from the dropped topic-share rule (section 4) |
-| **Total** | **489** | **139** | |
+| `sjr` | 454 | 14 | The SJR 2025 Communication category (section 3) |
+| `topic_share` | 0 | 119 | S1 proposals from the dropped topic-share rule (section 5) |
+| **Total** | **491** | **136** | |
 
 The included journals by their SJR 2025 quartile in Communication:
 
@@ -57,8 +62,9 @@ The included journals by their SJR 2025 quartile in Communication:
 | `seed` | 12 | 6 | 2 | 0 | 2 | 22 |
 | `aejmc_division` | 3 | 4 | 2 | 2 | 2 | 13 |
 | `former_title` | 0 | 0 | 0 | 0 | 2 | 2 |
-| `sjr` | 110 | 114 | 120 | 103 | 5 | 452 |
-| **All included** | **125** | **124** | **124** | **105** | **11** | **489** |
+| `sjr` | 110 | 114 | 120 | 105 | 5 | 454 |
+| **All included** | **125** | **124** | **124** | **107** | **11** | **491** |
+| In the tagging scope | 107 | 100 | 104 | 84 | 10 | 405 |
 
 ## The rule (decisions D1 to D3, prompt P12, 2026-11-11)
 1. **D1, the seeds.** Keep all 22 ICA, NCA and AEJMC journals. They are defined by
@@ -186,8 +192,10 @@ topic is in the Communication subfield (3315), out of works with any primary top
     ономастики", "Social Science Forum" is "Družboslovne razprave", and "SARE" is the
     *Southeast Asian Review of English*.
 - **0 ambiguous.**
-- **17 unmatched, excluded**: no SJR ISSN has an OpenAlex source. One of them, *Reti Saperi
-  Linguaggi*, was later included by its source id (P18; section 4).
+- **17 unmatched, excluded**: no SJR ISSN has an OpenAlex source. Three of them were later
+  included by their OpenAlex source ids (section 4): *Reti Saperi Linguaggi*, which passed the
+  identity check, and *Comunicazione Politica* and *Visual Ethnography*, by the maintainer's
+  decision.
 
 | SJR rank | Quartile | Journal | ISSN |
 |---|---|---|---|
@@ -233,17 +241,29 @@ harvested.
 - **ION GNSS+:** the proceedings of a satellite-navigation meeting; 6,107 works.
 - **Speech Communication:** speech science and speech technology; 2,501 works.
 
-**The low-share review, for the maintainer.** `results/low_share_review.csv` lists the 60
-included journals with the lowest share of works in OpenAlex's Communication subfield.
-- **Columns:** the share; the journal's works, articles and reviews, and years; its top three
-  subfields; empty `decision` and `note` columns.
-- **Ordering:** among equal shares, the larger journals come first.
-- **Coverage:** 126 of the 486 in-scope journals are below 1% and 242 below 5%, so the 60 do
-  not reach every near-zero journal. `commatlas quality --write --top N` extends the list, and
-  typed decisions are kept.
-- **What it contains:** Scopus files some non-communication titles under Communication, for
+**The low-share review (P18; decided and applied on 2026-11-11).**
+`results/low_share_review.csv` lists every in-scope journal with under 1% of its works in
+OpenAlex's Communication subfield: 124 journals (`commatlas quality --write --below 0.01`;
+`--top N` lists the N lowest instead).
+- **Columns:**
+  - the share, and the journal's works, articles and reviews, and years
+  - its top three subfields, and the OpenAlex field of the first
+  - its SJR categories and areas, and its publisher
+  - its works in the gold-set population and in each drawn sample (`in_gold_v0` …)
+  - `decision` and `note`
+- **Ordering:** by the field of the top subfield, then by size.
+- **What it held:** Scopus files some non-communication titles under Communication, for
   example *Learned Publishing*, *Digital Communications and Networks* and the *Journal of
   Visualized Surgery*.
+- **The decisions.** The maintainer decided all 124: 40 `keep`, 84 `out_of_scope`, and none
+  `exclude`. The notes give the planner's suggestions as the maintainer confirmed them. The one
+  change is *Dialogue and Discourse*, which the maintainer keeps where the planner suggested
+  out_of_scope; its note says so.
+- **Applied** with `commatlas journals apply-review --write`. The 84 got `tag_scope=no`, with
+  the reason "maintainer review 2026-11-11". They stay included and harvested, but their works
+  are neither tagged nor in the gold-set population.
+- **The decisions stay on record.** A later `quality --write` keeps every journal with a typed
+  decision on the list, whatever its share or scope is now.
 
 **The discontinued journals (D3).** The 3 titles SJR marks "(discontinued)" stay included.
 
@@ -275,12 +295,20 @@ and yes to the other three if an identity check passes. Both answers are recorde
 | Journal | Source | Works (years) | Top DOI prefix | Publisher, OpenAlex / SJR | Result |
 |---|---|---|---|---|---|
 | Reti Saperi Linguaggi | S4306525948 | 92 (2014 to 2021) | 10.12832, 100% | Il Mulino / Societa Editrice Il Mulino | **passes; included and harvested** |
-| Comunicazione Politica | S4306506775 | 304 (1994 to 2021) | 10.3270, 78%; 22% no DOI | none / Societa Editrice Il Mulino | fails: prefix under 80%, no publisher |
-| Visual Ethnography | S4306534401 | 138 (2013 to 2021) | 10.12835, 52%; 48% no DOI | none / Altrimedia Edizioni | fails: prefix under 80%, no publisher |
+| Comunicazione Politica | S4306506775 | 304 (1994 to 2021) | 10.3270, 78%; 22% no DOI | none / Societa Editrice Il Mulino | fails: prefix under 80%, no publisher. **Included by the maintainer's decision** |
+| Visual Ethnography | S4306534401 | 138 (2013 to 2021) | 10.12835, 52%; 48% no DOI | none / Altrimedia Edizioni | fails: prefix under 80%, no publisher. **Included by the maintainer's decision** |
 
 - **Reti Saperi Linguaggi.** It is included with `harvest_by=source_id` and was harvested by
   `uv run commatlas harvest --source-id S4306525948` (92 works, 1 credit).
-- **The two that fail** stay excluded, and they wait for the maintainer.
+- **The two that fail are included by the maintainer's decision** (2026-11-11), on the
+  identity evidence. The gate stays as it is for any future source.
+  - **The command.** `uv run commatlas journals include-source S4306506775 S4306534401
+    --decided-on 2026-11-11 --write` included both with `harvest_by=source_id`. It makes no
+    network call: it reads the identity table and the `decision=yes` rows of the title-search
+    file, whose notes record the decision.
+  - **A merged row.** Comunicazione Politica's source was also an S1 topic-share proposal on a
+    row of its own (51% Communication share). That row is merged into its SJR row, with its
+    evidence, so the list has 627 rows.
   - **Comunicazione Politica.** The source's homepage is `digital.casalini.it/19725094`,
     which carries SJR's ISSN. 71% of its landing pages are on rivisteweb.it and 18% on
     francoangeli.it.
@@ -366,9 +394,13 @@ uv run commatlas journals sjr --csv data/external/sjr_communication_2025.csv \
   --report sjr_match.csv --write                                  # free lookups (S2)
 uv run commatlas journals search-unmatched --report search.csv   # title searches (S3)
 uv run commatlas journals identify --report results/source_identity.csv --write   # P18
-uv run commatlas harvest --source-id S4306525948 --from-date 2000-01-01 --to-date 2026-11-11
+uv run commatlas journals include-source S4306506775 S4306534401 \
+  --decided-on 2026-11-11 --write                     # the maintainer's decision (S3c)
+uv run commatlas harvest --source-id S4306525948 --source-id S4306506775 \
+  --source-id S4306534401 --from-date 2000-01-01 --to-date 2026-11-11
 uv run commatlas journals validate
-uv run commatlas quality --write     # exclusions and review lists, from the normalized table
+uv run commatlas quality --write --below 0.01   # exclusions and review lists (normalized table)
+uv run commatlas journals apply-review --write  # the maintainer's low-share decisions (S3c)
 ```
 - **What is logged.** Every call is logged in `data/usage_log.csv`.
 - **What a re-run changes.** `journals sjr` is idempotent: a second run changes nothing.

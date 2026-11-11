@@ -17,6 +17,10 @@ what communication research studies, how it studies it, and how both change over
   - two former titles of seed journals
   - every journal in the SCImago (SJR) "Communication" subject category, all quartiles, latest
     edition (decision D2)
+
+  Journals are harvested by their ISSNs. The exceptions are three journals whose OpenAlex
+  sources list no ISSN, which are harvested by source id: *Reti Saperi Linguaggi*,
+  *Comunicazione Politica* and *Visual Ethnography*. **These three stop in 2021 in OpenAlex.**
 - **Period and types (decision D5):**
   - Works published from **2000-01-01** onward.
   - **Every work type is harvested** and kept in the records: articles, reviews, book
@@ -45,10 +49,11 @@ every count below leaves them out.
 | **In the tagging scope** (articles and reviews in the 487 journals with `tag_scope=yes`) | **284,689** |
 | **The gold-set population** (in scope, English, with an abstract) | **212,176** |
 
-**The tagging scope (P15 D1).** Two included journals are harvested but out of the tagging
-scope: the ION GNSS+ satellite-navigation proceedings and Speech Communication. A review list
-of the 124 in-scope journals with under 1% of their works in OpenAlex's Communication
-subfield waits for the maintainer (`results/low_share_review.csv`, P18).
+**The tagging scope.** 86 included journals are harvested but out of the tagging scope:
+- the ION GNSS+ satellite-navigation proceedings and Speech Communication (P15 D1)
+- 84 journals from the maintainer's review of the 124 in-scope journals with under 1% of their
+  works in OpenAlex's Communication subfield (`results/low_share_review.csv`, decided and
+  applied on 2026-11-11). The other 40 stay in scope.
 
 **Abstracts.** 279,026 works (80.1%) have an abstract in OpenAlex. Coverage rises from 59%
 (2000) to 89% (2025):
@@ -212,6 +217,10 @@ The S1 comparison that led to this choice is below.
 - **The journal list follows SJR's category**, which itself follows Scopus coverage. A
   journal outside Scopus, or one that Scopus files under another category, is listed only if
   it is a seed, a division journal or a former title.
+- **Three journals stop in 2021.** *Reti Saperi Linguaggi*, *Comunicazione Politica* and
+  *Visual Ethnography* are harvested by OpenAlex source id, because their sources list no
+  ISSN. OpenAlex attaches no work after 2021 to those sources, so the journals' later works
+  are missing unless OpenAlex adds them.
 - **Publisher names** in OpenAlex are sometimes out of date; `journals.csv` keeps the current
   publisher.
 - **Declared language** is sometimes wrong (see above).
