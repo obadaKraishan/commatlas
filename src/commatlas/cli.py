@@ -426,6 +426,25 @@ def cmd_quality(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def cmd_codebook(args: argparse.Namespace, paths: Paths) -> int:
+    """Validate the codebook with reliacode and print its content hash and variables."""
+    import reliacode
+
+    from commatlas.codebook import DEFAULT_CODEBOOK, load
+
+    path = Path(args.path) if args.path else DEFAULT_CODEBOOK
+    try:
+        codebook = load(path)
+    except (reliacode.CodebookError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    print(f"{path}: valid reliacode codebook {codebook.name!r} version {codebook.version}")
+    print(f"content hash: {codebook.content_hash()}")
+    for v in codebook.variables:
+        print(f"  {v.name:<36}{len(v.categories):>4} categories")
+    return 0
+
+
 def cmd_sample_language(args: argparse.Namespace, paths: Paths) -> int:
     from commatlas.sample import language_sample, write_sample  # pyarrow
 
@@ -784,6 +803,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--write", action="store_true", help="write data/exclusions.csv and results/*.csv"
     )
     p.set_defaults(func=cmd_quality)
+
+    p = sub.add_parser("codebook", help="validate the codebook (reliacode) and print its hash")
+    p.add_argument("--path", help="the codebook (default codebooks/commatlas_v0.yaml)")
+    p.set_defaults(func=cmd_codebook)
 
     p = sub.add_parser("sample-language", help="a seeded sample for checking declared languages")
     p.add_argument("--table", help="the works table (default data/interim/works.parquet)")

@@ -60,6 +60,8 @@ include = [
     "/src",
     "/tests",
     "/data/journals.csv",
+    "/codebooks",
+    "/docs/codebook.md",
     "/README.md",
     "/LICENSE",
     "/NOTICE",

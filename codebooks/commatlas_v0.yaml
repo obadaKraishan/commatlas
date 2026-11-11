@@ -1,0 +1,558 @@
+# CommAtlas codebook v0: the topic and the method of a communication research work.
+#
+# Format: reliacode's codebook format (github.com/obadaKraishan/reliacode, commit 5fc23ba).
+# Validate it and print its content hash with `uv run commatlas codebook`.
+#
+# Provenance: llm_drafted (drafted with Claude Code, Claude Opus 5.5, on 2026-11-11 for prompt
+# P15). It has not yet been reviewed by the maintainer, so it is not yet llm_drafted_human_edited
+# or llm_drafted_human_validated.
+#
+# The topic categories collapse the divisions and interest groups of the International
+# Communication Association (ICA). The unit names come from ICA's public September 2017
+# newsletter and later public pages, because icahdq.org refuses scripted requests. Every name
+# is marked "verify against icahdq.org" for the maintainer. ICA's 2027 submission system lists
+# 34 units; 33 are named here, so one is still to be identified.
+#
+# Every example is invented. No title or abstract of a real work appears in this file.
+#
+# YAML anchors (&name) and aliases (*name) let the secondary-topic variables reuse the topic
+# categories. reliacode expands them before validating and hashing, so the content hash is
+# the same as if every category were written out in full.
+
+name: commatlas
+version: "0"
+title: CommAtlas topics and methods (codebook v0, draft)
+description: >
+  The main topic, up to two secondary topics, whether the work is empirical, and the methods
+  of one communication research work, coded from its title and abstract. The tags describe
+  works, never their authors.
+language: en
+unit_of_analysis: >
+  One work: its title and abstract as OpenAlex gives them. In v1 only articles and reviews in
+  English with an abstract are coded; works without an abstract get no tags.
+instructions: >
+  Read the title and the abstract, and code only what they say. Do not look up the full text,
+  the journal or the authors, and never record or infer anything about the authors. Code what
+  the work itself studies and does, not what it cites or reviews in passing. Code every
+  variable. When a work is not communication research at all (for example an engineering paper
+  in a broad journal), code primary_topic as other and write "not communication research" in
+  the notes column. When the abstract is too short to decide, code your best reading and write
+  "thin abstract" in the notes column.
+authors:
+  - Obada Kraishan
+references:
+  - >-
+    International Communication Association. (2017, September). ICA Newsletter. Lists the
+    association's divisions and interest groups of 2017. https://cdn.ymaws.com/www.icahdq.org/resource/resmgr/Newsletters/2017/SEP17.pdf
+
+variables:
+  - name: primary_topic
+    label: Main topic
+    definition: The area of communication research that the work contributes to most.
+    instructions: >
+      Choose the topic of the research question or the argument. The setting, the platform or
+      the data source alone does not decide the topic.
+    decision_rules:
+      - >-
+        Code the topic of what is explained or argued, not of the material used. A study of
+        how journalists use a social media platform is journalism, not technology, unless the
+        platform itself is the object of study.
+      - >-
+        If two topics are equally central, code the one the title names first, and record the
+        other as secondary_topic_1.
+      - >-
+        A work whose main contribution is a method, a measure or a dataset is methods, whatever
+        its example topic.
+      - Use other only when no category fits, never to avoid choosing between two that fit.
+      - Code the work, not the journal it appears in.
+    categories:
+      - &political
+        code: political
+        label: Political communication
+        definition: >
+          Communication about politics, government and public affairs. It covers elections and
+          campaigns, political news use and its effects on citizens, public opinion, political
+          talk and participation, propaganda and political misinformation, and activism and
+          social movements. ICA units (verify against icahdq.org): Political Communication;
+          Activism, Communication and Social Justice. Not: how news is made (journalism), or
+          health and science messages (health, environment_science) unless the political
+          process is the focus.
+        examples:
+          - A survey linking exposure to campaign ads with voter turnout.
+          - An analysis of how a protest movement frames its demands online.
+      - &journalism
+        code: journalism
+        label: Journalism and news
+        definition: >
+          How news is produced, by whom and under what norms. It covers journalists and
+          newsrooms, sourcing and verification, news values, objectivity, news business models
+          and the audiences of news organizations. ICA unit (verify against icahdq.org):
+          Journalism Studies. Not: the effects of news on political views (political), or
+          teaching journalism (education).
+        examples:
+          - Interviews with editors about how they verify user-sent videos.
+          - A content analysis of sourcing patterns in local newspapers.
+      - &media_effects
+        code: media_effects
+        label: Media use, effects and psychology
+        definition: >
+          The selection, processing and effects of media outside any single domain listed
+          here. It covers media exposure and selection, entertainment effects, persuasion
+          processes, information processing, attention and emotion, and biological and
+          neuroscientific approaches to communication. ICA units (verify against icahdq.org):
+          Mass Communication; Information Systems; Communication Science and Biology. Not: the
+          effects of political, health, science or children's media, which go to those
+          categories.
+        examples:
+          - An experiment on how suspense affects enjoyment of a drama series.
+          - A physiological study of attention to fast-paced video clips.
+      - &health
+        code: health
+        label: Health communication
+        definition: >
+          Communication about health, illness and health care. It covers health campaigns and
+          messages, patient and provider communication, health information seeking, health
+          misinformation, and communication in health care settings. ICA unit (verify against
+          icahdq.org): Health Communication. Not: environmental or science risk
+          (environment_science) unless health outcomes are the focus.
+        examples:
+          - A field experiment testing reminder messages for vaccination appointments.
+          - Interviews with nurses about delivering difficult diagnoses.
+      - &interpersonal
+        code: interpersonal
+        label: Interpersonal communication
+        definition: >
+          Communication in personal relationships: families, friends, romantic partners and
+          acquaintances. It covers relational maintenance, social support, conflict, nonverbal
+          communication, and mediated interpersonal communication when the relationship is the
+          focus. ICA unit (verify against icahdq.org): Interpersonal Communication.
+        examples:
+          - A diary study of how couples manage conflict over text messages.
+      - &organizational
+        code: organizational
+        label: Organizational communication
+        definition: >
+          Communication within and among organizations. It covers leadership, teams,
+          organizational identity and culture, socialization of newcomers, workplace
+          communication and internal communication networks. ICA unit (verify against
+          icahdq.org): Organizational Communication. Not: an organization's communication with
+          its publics or customers (strategic).
+        examples:
+          - A network study of information flow among hospital work teams.
+      - &strategic
+        code: strategic
+        label: Strategic communication
+        definition: >
+          Communication by organizations to their publics. It covers public relations,
+          corporate and crisis communication, issues management, advertising, and marketing and
+          brand communication. ICA unit (verify against icahdq.org): Public Relations.
+          Advertising and marketing communication are added here, because no single ICA unit
+          covers them.
+        examples:
+          - An experiment comparing apology strategies after a product recall.
+          - A content analysis of humor in television advertising.
+      - &technology
+        code: technology
+        label: Communication technology and digital media
+        definition: >
+          Communication technologies as the object of study. It covers the internet, social
+          media platforms and their affordances, mobile communication, algorithms and
+          artificial intelligence, human-machine communication with chatbots, voice assistants
+          and robots, technology adoption and digital divides. ICA units (verify against
+          icahdq.org): Communication and Technology; Mobile Communication; Human-Machine
+          Communication. Not: studies that only use platform data to study another topic.
+        examples:
+          - A survey of how people decide whether to trust a voice assistant.
+          - An audit of what a recommendation algorithm shows to new accounts.
+      - &intercultural_intergroup
+        code: intercultural_intergroup
+        label: Intercultural and intergroup communication
+        definition: >
+          Communication across cultures and between social groups. It covers intercultural
+          competence, acculturation and migration, cultural values in communication, intergroup
+          contact, and stereotyping and prejudice in communication between groups. ICA units
+          (verify against icahdq.org): Intercultural Communication; Intergroup Communication.
+          Not: the representation of gender, sexuality, race or ethnicity analyzed as identity
+          and power (identity).
+        examples:
+          - Interviews with international students about adapting to classroom norms.
+      - &identity
+        code: identity
+        label: Identity, difference and power
+        definition: >
+          Gender, sexuality, race and ethnicity in communication and media, analyzed as identity
+          and power. It covers representation, feminist and queer analysis, race and
+          communication, and intersectionality. ICA units (verify against icahdq.org): Feminist
+          Scholarship; Ethnicity and Race in Communication; LGBTQ Studies (in 2017: Lesbian,
+          Gay, Bisexual, Transgender and Queer Studies).
+        examples:
+          - A textual analysis of how a streaming series portrays queer families.
+      - &language_discourse
+        code: language_discourse
+        label: Language, discourse and social interaction
+        definition: >
+          Language use and the structure of talk and text. It covers conversation analysis,
+          discourse analysis, pragmatics, linguistics and sociolinguistics, translation,
+          interpreting and terminology. ICA unit (verify against icahdq.org): Language and
+          Social Interaction. Translation, interpreting and linguistics are added here, because
+          the SJR Communication category includes their journals.
+        examples:
+          - A conversation analysis of how call-center agents open calls.
+          - A study of how translators handle wordplay in subtitles.
+      - &rhetoric
+        code: rhetoric
+        label: Rhetoric and argumentation
+        definition: >
+          Rhetorical theory and criticism, public address, argumentation and debate, and
+          persuasion studied as rhetoric. Not an ICA unit: added because the corpus holds the
+          rhetoric journals of NCA and others.
+        examples:
+          - A rhetorical criticism of a nineteenth-century commencement address.
+          - A study of the argument schemes used in televised debates.
+      - &education
+        code: education
+        label: Communication education and development
+        definition: >
+          Teaching and learning communication, media and journalism. It covers classroom and
+          instructional communication, media literacy education, and communication development
+          across the lifespan. ICA unit (verify against icahdq.org): Instructional and
+          Developmental Communication. Not: children's media use and effects (children_youth).
+        examples:
+          - An evaluation of a course module on detecting fabricated images.
+      - &children_youth
+        code: children_youth
+        label: Children, adolescents and media
+        definition: >
+          The media use and effects of children and adolescents. It covers parental mediation,
+          youth digital lives and advertising to children. ICA unit (verify against
+          icahdq.org): Children, Adolescents and the Media.
+        examples:
+          - A panel study of preschoolers' tablet use and sleep.
+      - &popular_culture
+        code: popular_culture
+        label: Popular culture, entertainment, games and sport
+        definition: >
+          Popular communication and entertainment. It covers fandom, celebrity, music, popular
+          television, digital games and gaming, and sport and sports media. ICA units (verify
+          against icahdq.org): Popular Communication; Game Studies; Sports Communication. Not:
+          the psychological effects of entertainment (media_effects).
+        examples:
+          - An ethnography of fans organizing a charity campaign.
+          - A study of how commentators describe athletes from different countries.
+      - &visual_film
+        code: visual_film
+        label: Visual communication, film and performance
+        definition: >
+          Images and moving images as form and art. It covers photography, visual rhetoric and
+          design, film and cinema studies, the aesthetics of television, and performance
+          studies. ICA unit (verify against icahdq.org): Visual Communication Studies. Film,
+          cinema and performance are added here. Not: fandom and audiences of popular media
+          (popular_culture).
+        examples:
+          - An analysis of camera movement in early documentary film.
+      - &industries_policy
+        code: industries_policy
+        label: Media industries, law and policy
+        definition: >
+          The economics, ownership, production and regulation of media and communication. It
+          covers media economics, production cultures, creative industries, platform
+          governance, telecommunications regulation, copyright, and freedom of expression in
+          law. ICA units (verify against icahdq.org): Media Industry Studies; Communication Law
+          and Policy.
+        examples:
+          - A policy analysis of rules for political ads on online platforms.
+      - &global
+        code: global
+        label: Global communication and development
+        definition: >
+          Communication across national borders and for development. It covers international
+          and comparative media systems, globalization, communication for development and
+          social change, and public diplomacy and nation branding. ICA units (verify against
+          icahdq.org): Global Communication and Social Change; Public Diplomacy.
+        examples:
+          - A comparison of public service broadcasting funding in twelve countries.
+      - &history
+        code: history
+        label: Communication and media history
+        definition: >
+          Histories of media, journalism, communication technologies, and of the field itself.
+          ICA unit (verify against icahdq.org): Communication History.
+        examples:
+          - An archival history of the first radio audience surveys.
+      - &theory_critique
+        code: theory_critique
+        label: Communication theory, philosophy and critique
+        definition: >
+          Theory building and metatheory, philosophy of communication, critical and cultural
+          theory, and political economy as critique. ICA unit (verify against icahdq.org):
+          Philosophy, Theory and Critique.
+        examples:
+          - An essay arguing for a new concept of mediated presence.
+      - &environment_science
+        code: environment_science
+        label: Environmental, science and risk communication
+        definition: >
+          Communication about the environment, science and risk. It covers climate change and
+          environmental communication, science communication and public understanding of
+          science, and risk communication outside health. ICA unit (verify against icahdq.org):
+          Environmental Communication. Science communication is added here. Not: health risks
+          (health).
+        examples:
+          - A survey of trust in scientists among people who doubt climate change.
+      - &methods
+        code: methods
+        label: Research methods and measurement
+        definition: >
+          Works whose main contribution is a method, a measure, a dataset or an analytic
+          technique for communication research, including computational methods. ICA unit
+          (verify against icahdq.org): Computational Methods.
+        examples:
+          - A validation of a short scale for measuring news avoidance.
+      - &other_topic
+        code: other
+        label: Other
+        definition: >
+          Communication research outside every category above, or a work that is not
+          communication research (say so in the notes column).
+
+  - name: secondary_topic_1
+    label: First secondary topic
+    definition: A further topic that the work substantially addresses, if there is one.
+    decision_rules:
+      - >-
+        A secondary topic is a named part of the research question, or a second literature the
+        work contributes to. A passing mention is not enough.
+      - It must differ from primary_topic. Code none when there is no further topic.
+    categories:
+      - &no_topic
+        code: none
+        label: None
+        definition: The work has no further topic beyond its primary topic.
+      - *political
+      - *journalism
+      - *media_effects
+      - *health
+      - *interpersonal
+      - *organizational
+      - *strategic
+      - *technology
+      - *intercultural_intergroup
+      - *identity
+      - *language_discourse
+      - *rhetoric
+      - *education
+      - *children_youth
+      - *popular_culture
+      - *visual_film
+      - *industries_policy
+      - *global
+      - *history
+      - *theory_critique
+      - *environment_science
+      - *methods
+      - *other_topic
+
+  - name: secondary_topic_2
+    label: Second secondary topic
+    definition: A third topic that the work substantially addresses, if there is one.
+    decision_rules:
+      - >-
+        Code it only when secondary_topic_1 is not none. It must differ from primary_topic and
+        from secondary_topic_1. Code none when there is no third topic.
+    categories:
+      - *no_topic
+      - *political
+      - *journalism
+      - *media_effects
+      - *health
+      - *interpersonal
+      - *organizational
+      - *strategic
+      - *technology
+      - *intercultural_intergroup
+      - *identity
+      - *language_discourse
+      - *rhetoric
+      - *education
+      - *children_youth
+      - *popular_culture
+      - *visual_film
+      - *industries_policy
+      - *global
+      - *history
+      - *theory_critique
+      - *environment_science
+      - *methods
+      - *other_topic
+
+  - name: empirical
+    label: Empirical or not (method level 1)
+    definition: Whether the work analyzes data or texts that it collected or assembled.
+    decision_rules:
+      - >-
+        Rhetorical, critical or textual analysis of particular texts counts as empirical: it
+        analyzes texts the author assembled.
+      - >-
+        A systematic review or a meta-analysis is empirical. A narrative review with no stated
+        search and selection method is not.
+    categories:
+      - code: empirical
+        label: Empirical
+        definition: >
+          The work analyzes data or texts: observations, measurements, documents, media content,
+          interviews, archives, or prior studies gathered systematically.
+      - code: not_empirical
+        label: Not empirical
+        definition: >
+          The work argues, theorizes, reviews without a systematic method, or comments, with no
+          new analysis of data or texts.
+
+  - name: primary_method
+    label: Main method (method level 2)
+    definition: The method that produces the work's main findings.
+    decision_rules:
+      - It must be one of the methods marked present below.
+      - >-
+        When two methods of different kinds (for example a survey and interviews) are equally
+        central and their results are integrated, code mixed_methods.
+      - For a work coded not_empirical, code theoretical.
+    categories:
+      - code: survey
+        label: Survey
+        definition: Questionnaires or polls of people, including panel surveys.
+        examples:
+          - A national online survey on news trust.
+      - code: experiment
+        label: Experiment
+        definition: >
+          Random assignment of people or units to conditions, in a laboratory, online, in the
+          field or inside a survey.
+        examples:
+          - Participants randomly see one of two versions of a health message.
+      - code: manual_content_analysis
+        label: Manual content analysis
+        definition: >
+          Systematic coding of media or texts by human coders with a coding scheme, including
+          qualitative content analysis with a stated coding procedure.
+        examples:
+          - Two coders classify the tone of a sample of news stories.
+      - code: computational
+        label: Computational analysis of text, images or networks
+        definition: >
+          Automated analysis of text, images or networks: topic models, classifiers,
+          dictionaries, language models used as measuring instruments, network analysis, or
+          large-scale digital trace data.
+        examples:
+          - A topic model of a large collection of posts about a policy debate.
+      - code: interviews_focus_groups
+        label: Interviews or focus groups
+        definition: In-depth interviews or focus groups with people.
+      - code: ethnography_observation
+        label: Ethnography or observation
+        definition: Ethnography, participant or non-participant observation, or fieldwork.
+      - code: case_study
+        label: Case study
+        definition: >
+          An in-depth study of one or a few cases, such as an organization, a campaign or an
+          event, drawing on several sources and framed as a case study.
+      - code: rhetorical_critical_textual
+        label: Rhetorical, critical or textual analysis
+        definition: >
+          Rhetorical criticism, critical discourse analysis, close reading, or semiotic or
+          textual analysis of selected texts without a coding scheme.
+      - code: meta_analysis_review
+        label: Meta-analysis or systematic review
+        definition: A meta-analysis, or a systematic review with a stated search and selection method.
+      - code: secondary_archival
+        label: Secondary or archival data
+        definition: >
+          Analysis of data collected by others or of archives: official statistics, existing
+          survey data, archival records or historical documents.
+      - code: mixed_methods
+        label: Mixed methods
+        definition: >
+          A deliberate combination of quantitative and qualitative methods whose results are
+          integrated.
+      - code: theoretical
+        label: Theoretical
+        definition: >
+          A theoretical, conceptual or philosophical argument with no new analysis of data or
+          texts. The method of every not_empirical work.
+      - code: other
+        label: Other
+        definition: A method not listed here; name it in the notes column.
+
+  - name: method_survey
+    label: Uses a survey
+    definition: Whether the work uses questionnaires or polls of people for its findings.
+    decision_rules: &method_rules
+      - >-
+        Mark present every method the work uses to produce findings: often one, sometimes
+        several. A method that is only mentioned or cited is absent.
+    categories: &present_absent
+      - code: present
+        label: Present
+        definition: The work uses this method for its findings, as the main method or alongside others.
+      - code: absent
+        label: Absent
+        definition: The work does not use this method, or only mentions it.
+  - name: method_experiment
+    label: Uses an experiment
+    definition: Whether the work randomly assigns people or units to conditions.
+    decision_rules: *method_rules
+    categories: *present_absent
+  - name: method_manual_content_analysis
+    label: Uses manual content analysis
+    definition: Whether human coders systematically code media or texts with a coding scheme.
+    decision_rules: *method_rules
+    categories: *present_absent
+  - name: method_computational
+    label: Uses computational analysis
+    definition: Whether the work analyzes text, images or networks automatically.
+    decision_rules: *method_rules
+    categories: *present_absent
+  - name: method_interviews_focus_groups
+    label: Uses interviews or focus groups
+    definition: Whether the work uses in-depth interviews or focus groups.
+    decision_rules: *method_rules
+    categories: *present_absent
+  - name: method_ethnography_observation
+    label: Uses ethnography or observation
+    definition: Whether the work uses ethnography, observation or fieldwork.
+    decision_rules: *method_rules
+    categories: *present_absent
+  - name: method_case_study
+    label: Uses a case study
+    definition: Whether the work is framed as an in-depth study of one or a few cases.
+    decision_rules: *method_rules
+    categories: *present_absent
+  - name: method_rhetorical_critical_textual
+    label: Uses rhetorical, critical or textual analysis
+    definition: Whether the work closely analyzes selected texts without a coding scheme.
+    decision_rules: *method_rules
+    categories: *present_absent
+  - name: method_meta_analysis_review
+    label: Uses a meta-analysis or systematic review
+    definition: Whether the work synthesizes prior studies with a stated search and selection method.
+    decision_rules: *method_rules
+    categories: *present_absent
+  - name: method_secondary_archival
+    label: Uses secondary or archival data
+    definition: Whether the work analyzes data collected by others or archives.
+    decision_rules: *method_rules
+    categories: *present_absent
+  - name: method_mixed_methods
+    label: Uses mixed methods
+    definition: Whether the work deliberately combines and integrates quantitative and qualitative methods.
+    decision_rules: *method_rules
+    categories: *present_absent
+  - name: method_theoretical
+    label: Is theoretical
+    definition: Whether the work makes a theoretical or conceptual argument without new analysis of data.
+    decision_rules: *method_rules
+    categories: *present_absent
+  - name: method_other
+    label: Uses another method
+    definition: Whether the work uses a method not listed above (name it in the notes column).
+    decision_rules: *method_rules
+    categories: *present_absent

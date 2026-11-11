@@ -38,6 +38,20 @@ All notable changes to this project are recorded here. The format follows
     many lack the main DOI prefix, the DOI-prefix mix, yearly volume outliers and DOI-less
     repository copies, with flags for review (D2).
   - **Decisions are kept.** Typed decisions and notes survive a rewrite of either review file.
+- **Codebook v0** (P15 D9): `codebooks/commatlas_v0.yaml` in reliacode's format, and
+  `docs/codebook.md`, a draft with provenance `llm_drafted` that is not yet reviewed.
+  - **The variables (18):**
+    - a main topic (22 topics collapsed from ICA's divisions and interest groups, plus
+      `other`; every ICA name is marked "verify against icahdq.org")
+    - two secondary topics (or `none`)
+    - empirical or not
+    - a main method
+    - 13 present/absent method flags
+  - **Examples** are invented; no real titles or abstracts appear.
+  - **`commatlas codebook`** validates the file through reliacode and prints its content hash.
+    A test checks that the hash recorded in the doc matches.
+  - **Gaps.** The doc lists what reliacode's format cannot express yet: multi-label
+    variables, optional variables, cross-variable rules and shared category sets.
 - `commatlas journals search-unmatched [--write] [--report]` runs one OpenAlex source search per
   SJR journal that no ISSN matched (10 credits each).
   - **Confident** means the name (similarity of at least 0.9), an ISSN and the publisher all
