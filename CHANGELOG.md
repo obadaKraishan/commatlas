@@ -29,4 +29,22 @@ All notable changes to this project are recorded here. The format follows
   - A daily-budget or "plan upgrade required" 429 stops at once.
 - Tests mock every response with `responses` and block sockets, so they never reach the
   network.
+- `commatlas.journals`: the journal list model for `data/journals.csv`. It has eight columns
+  (name, issn_l, issns, openalex_source_id, publisher, association, include, reason) and
+  checks ISO 3297 check digits. Every problem is reported with its line number.
+- `commatlas.harvest`, which harvests works by ISSN:
+  - It filters on `primary_location.source.issn`, OR'd over all of a journal's ISSNs; pyalex
+    builds the query.
+  - It pages with a cursor at 100 per page, OpenAlex's supported maximum. Up to 200 is
+    allowed, but that size is deprecated.
+  - It writes raw JSONL and a manifest per journal to `data/raw/works/<ISSN-L>/`. It never
+    overwrites, and it refuses a dangling `data/raw` symlink.
+- `commatlas.estimate`: group-by counts with cursor paging, and a backfill estimate (works,
+  pages, credits, dollars and time per journal).
+- `commatlas.discover`:
+  - It verifies journal rows with free `/sources/issn:` lookups.
+  - It proposes journals from the Communication subfield (3315): at least 200 works since the
+    start date, and more than half of their topic-classified works in Communication.
+- The `commatlas` CLI: `usage`, `count`, `harvest`, `estimate`, and
+  `journals validate|verify|propose`. Exit code 3 means a budget stop.
 
