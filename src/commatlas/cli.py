@@ -526,7 +526,13 @@ def cmd_journals_sjr(args: argparse.Namespace, paths: Paths) -> int:
         f"(rows by type: {dict(types.most_common())})"
     )
     journals = load_journals(paths.journals)
-    matches = match_sjr(_client(args, paths, "sjr"), sjr_journals)
+    cache: dict[str, Any] = {}
+    if args.cache and Path(args.cache).is_file():
+        cache = json.loads(Path(args.cache).read_text(encoding="utf-8"))
+        print(f"lookup cache: {len(cache)} ISSNs from {args.cache}")
+    matches = match_sjr(_client(args, paths, "sjr"), sjr_journals, cache=cache)
+    if args.cache:
+        Path(args.cache).write_text(json.dumps(cache, sort_keys=True) + "\n", encoding="utf-8")
     merged, stats = merge_sjr(
         journals,
         matches,
@@ -688,6 +694,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--csv", type=Path, required=True, help="the SCImago export (semicolon CSV)")
     p.add_argument("--write", action="store_true", help="write the merged list")
     p.add_argument("--report", help="write one row per SJR journal, with its match, here")
+    p.add_argument("--cache", help="a JSON file of ISSN lookups to reuse and extend (for re-runs)")
     p.set_defaults(func=cmd_journals_sjr)
     return parser
 

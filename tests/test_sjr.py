@@ -19,38 +19,65 @@ from conftest import FAKE_KEY, HEADERS_OK
 
 FREE = dict(HEADERS_OK, **{"X-RateLimit-Credits-Used": "0"})
 SOURCES = "https://api.openalex.org/sources/issn:"
+#: The columns of the 2025 export, "Publisher" twice included.
 HEADER = (
-    "Rank;Sourceid;Title;Type;Issn;SJR;SJR Best Quartile;H index;Total Docs. (2025);"
-    "Total Docs. (3years);Country;Region;Publisher;Coverage;Categories;Areas"
+    "Rank;Sourceid;Title;Type;Issn;Publisher;Open Access;Open Access Diamond;SJR;SJR Quartile;"
+    "H index;Total Docs. (2025);Total Docs. (3years);Total Refs.;Total Citations (3years);"
+    "Citable Docs. (3years);Citations / Doc. (2years);Ref. / Doc.;%Female;Overton;Country;"
+    "Region;Publisher;Coverage;Categories;Areas"
 )
 
 
+def line(rank, title, kind, issn, quartile, categories, publisher="Pub", country="Spain"):
+    return (
+        f'{rank};{rank};"{title}";{kind};"{issn}";"{publisher}";No;No;1,234;{quartile};10;20;60;'
+        f'900;100;55;1,5;40,2;33,3;0;{country};Western Europe;"{publisher}";'
+        f'"2000-2026";"{categories}";"Social Sciences"'
+    )
+
+
 def sjr_csv(tmp_path, rows, name="sjr_communication_2025.csv", header=HEADER):
+    assert all(len(next(csv.reader([r], delimiter=";"))) == 26 for r in rows)  # as in the export
     path = tmp_path / name
-    lines = [header, *rows]
-    path.write_text("﻿" + "\n".join(lines) + "\n", encoding="utf-8")
+    path.write_text("\n".join([header, *rows]) + "\n", encoding="utf-8")
     return path
 
 
 ROWS = [
-    '1;1;"Journal of Communication";journal;"14602466, 00219916";4,123;Q1;184;45;150;'
-    '"United Kingdom";Western Europe;"Oxford University Press";"1951-2025";'
-    '"Communication (Q1); Linguistics and Language (Q1)";"Social Sciences"',
-    '2;2;"New Media and Society";journal;"14617315, 14614448";3,001;Q1;150;300;800;'
-    '"United States";Northern America;"SAGE";"1999-2025";'
-    '"Computer Networks and Communications (Q1); Communication (Q2)";"Social Sciences"',
-    '3;3;"Bad ISSN Review";journal;"00219917, -";0,100;Q4;5;10;30;"Spain";Western Europe;'
-    '"Pub";"2010-2025";"Communication (Q4)";"Social Sciences"',
-    '4;4;"A Book Series";book series;"15203653";0,100;Q4;1;1;1;"Spain";Western Europe;'
-    '"Pub";"2010-2025";"Communication (Q4)";"Social Sciences"',
-    '5;5;"Comunicar";journal;"11343478, 19883293";1,500;Q1;60;80;240;"Spain";Western Europe;'
-    '"Grupo Comunicar";"2000-2025";"Communication; Education (Q1)";"Social Sciences"',
+    line(
+        1,
+        "Journal of Communication",
+        "journal",
+        "14602466, 00219916",
+        "Q1",
+        "Communication (Q1); Linguistics and Language (Q1)",
+        "Oxford University Press",
+        "United Kingdom",
+    ),
+    line(
+        2,
+        "New Media and Society",
+        "journal",
+        "14617315, 14614448",
+        "Q2",
+        "Computer Networks and Communications (Q1); Communication (Q2)",
+        "SAGE",
+    ),
+    line(3, "Bad ISSN Review", "journal", "00219917", "Q4", "Communication (Q4)"),
+    line(4, "A Book Series", "book series", "15203653", "Q4", "Communication (Q4)"),
+    line(
+        5,
+        "Comunicar (discontinued)",
+        "journal",
+        "11343478, 19883293",
+        "-",
+        "Communication; Education (Q1)",
+    ),
 ]
 
 
 def test_communication_quartile_and_issns():
     assert communication_quartile("Communication (Q2)") == "Q2"
-    assert communication_quartile("Computer Networks and Communications (Q1); Communication (Q3)")
     assert (
         communication_quartile("Computer Networks and Communications (Q1); Communication (Q3)")
         == "Q3"
@@ -69,14 +96,23 @@ def test_read_sjr_csv(tmp_path):
     assert [j.rank for j in journals] == [1, 2, 3, 5]
     joc, nms, bad, comunicar = journals
     assert joc.title == "Journal of Communication" and joc.issns == ("1460-2466", "0021-9916")
-    assert (joc.quartile, joc.best_quartile, joc.publisher) == (
+    assert (joc.quartile, joc.quartile_column, joc.publisher) == (
         "Q1",
         "Q1",
         "Oxford University Press",
     )
+    assert (joc.country, joc.coverage, joc.discontinued) == ("United Kingdom", "2000-2026", False)
     assert nms.quartile == "Q2"  # the Communication quartile, not the best one
     assert (bad.issns, bad.invalid_issns) == ((), ("0021-9917",))
-    assert comunicar.quartile == ""
+    assert (comunicar.title, comunicar.discontinued) == ("Comunicar", True)
+    assert (comunicar.quartile, comunicar.quartile_column) == ("", "")
+
+
+def test_a_bom_and_an_older_header_are_read(tmp_path):
+    header = HEADER.replace("SJR Quartile", "SJR Best Quartile")
+    path = sjr_csv(tmp_path, ROWS[:1], header="﻿" + header)
+    _, journals, _ = read_sjr_csv(path)
+    assert journals[0].rank == 1 and journals[0].quartile_column == "Q1"
 
 
 def test_the_file_name_and_the_columns_must_agree(tmp_path):
@@ -88,6 +124,10 @@ def test_the_file_name_and_the_columns_must_agree(tmp_path):
         read_sjr_csv(sjr_csv(tmp_path, ROWS, header=HEADER.replace(" (2025)", "")))
     with pytest.raises(SjrFileError, match="no journals"):
         read_sjr_csv(sjr_csv(tmp_path, [ROWS[3]]))
+    empty = tmp_path / "sjr_communication_2025_empty.csv"
+    empty.write_text("")
+    with pytest.raises(SjrFileError, match="empty"):
+        read_sjr_csv(empty)
 
 
 def source(sid, name, issn_l, issns):
@@ -106,7 +146,7 @@ def mock_issn(mocked, issn, record):
         mocked.add(responses.GET, SOURCES + issn, json=record, headers=FREE)
 
 
-def sjr(rank, title, issns, quartile="Q1"):
+def sjr(rank, title, issns, quartile="Q1", discontinued=False):
     return SjrJournal(
         rank,
         str(rank),
@@ -120,7 +160,16 @@ def sjr(rank, title, issns, quartile="Q1"):
         "US",
         "2000-2025",
         f"Communication ({quartile})",
+        discontinued,
     )
+
+
+def test_a_quartile_column_that_disagrees_is_flagged(tmp_path, mocked, make_client):
+    rows = [line(1, "Odd Journal", "journal", "00219916", "Q3", "Communication (Q1)")]
+    _, journals, _ = read_sjr_csv(sjr_csv(tmp_path, rows))
+    mock_issn(mocked, "0021-9916", None)
+    (m,) = match_sjr(make_client(), journals)
+    assert "SJR's quartile column says Q3, its categories Q1" in m.problems
 
 
 def test_match_states(mocked, make_client):
@@ -143,7 +192,7 @@ def test_match_states(mocked, make_client):
         sjr(3, "Communication Research", ["0093-6502", "1552-3810"]),
         sjr(4, "Communication Theory", ["1050-3293"]),
         sjr(5, "Health Communication", ["1041-0236"]),
-        sjr(6, "Comunicar", ["1134-3478"]),
+        sjr(6, "Comunicar", ["1134-3478"], discontinued=True),
         sjr(7, "International Journal of Press/Politics", ["1940-1612"]),
         sjr(8, "No ISSN Quarterly", []),
         sjr(9, "Journal of Communication (again)", ["0021-9916"]),
@@ -156,7 +205,8 @@ def test_match_states(mocked, make_client):
     assert cr.status == "ambiguous" and "different OpenAlex sources: S3" in cr.problems[0]
     assert ct.status == "ambiguous" and ct.problems == ["the ISSN-L 1468-2885 leads to S6, not S5"]
     assert hc.status == "unmatched" and hc.problems == ["no OpenAlex source for ISSN 1041-0236"]
-    assert com.status == "matched" and com.problems[0].startswith("name differs")
+    assert com.status == "matched" and com.problems[0].startswith("SJR marks it discontinued")
+    assert com.problems[1].startswith("name differs")
     assert pp.status == "matched" and pp.issn_l == "1940-1612"
     assert "OpenAlex's ISSN-L 1040-1620 fails the check digit; left out" in pp.problems
     assert none.status == "unmatched" and none.problems == ["no valid ISSN in SJR"]
@@ -257,6 +307,15 @@ def test_merge_applies_the_sjr_rule_and_retires_other_proposals():
     assert stats2["already merged"] == 6
 
 
+def test_a_discontinued_journal_is_noted_in_its_reason():
+    m = matched(9, "Gone Journal", "S20", ["1041-0236"])
+    m.sjr = sjr(9, "Gone Journal", ["1041-0236"], quartile="", discontinued=True)
+    rows, _ = merge_sjr([], [m], edition="2025", size=9, checked_on="2026-11-11")
+    assert rows[0].reason.startswith(
+        "SJR 2025 Communication category: no quartile, rank 9 of 9 (marked discontinued)"
+    )
+
+
 def test_cli_journals_sjr(tmp_path, mocked, monkeypatch, capsys):
     monkeypatch.setenv("OPENALEX_API_KEY", FAKE_KEY)
     data = tmp_path / "data"
@@ -282,6 +341,8 @@ def test_cli_journals_sjr(tmp_path, mocked, monkeypatch, capsys):
     assert "SJR 2025, 4 journals (rows by type: {'journal': 4, 'book series': 1})" in out
     assert "matching: {'matched': 3, 'unmatched': 1}" in out
     rows = load_journals(data / "journals.csv")
+    comunicar = next(r for r in rows if r.name == "Comunicar")
+    assert comunicar.sjr_quartile == "" and "(marked discontinued)" in comunicar.reason
     assert {r.name: r.include for r in rows} == {
         "Journal of Communication": "yes",
         "New Media and Society": "yes",
@@ -291,10 +352,15 @@ def test_cli_journals_sjr(tmp_path, mocked, monkeypatch, capsys):
     }
     report_rows = list(csv.DictReader(report.open()))
     assert [r["status"] for r in report_rows] == ["matched", "matched", "unmatched", "matched"]
+    assert report_rows[3]["discontinued"] == "True"
     before = (data / "journals.csv").read_text()
     assert main([*args, "--write"]) == 0  # a second run (the same free lookups) changes nothing
     assert (data / "journals.csv").read_text() == before
     assert len(mocked.calls) == 12
+    cache = tmp_path / "cache.json"
+    assert main([*args, "--cache", str(cache)]) == 0 and len(mocked.calls) == 18
+    assert main([*args, "--cache", str(cache)]) == 0 and len(mocked.calls) == 18  # all cached
+    assert "lookup cache: 6 ISSNs" in capsys.readouterr().out
 
 
 def test_cli_journals_sjr_rejects_a_bad_file(tmp_path, capsys):

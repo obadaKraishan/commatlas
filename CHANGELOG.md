@@ -58,9 +58,10 @@ All notable changes to this project are recorded here. The format follows
   existing sample without `--force`, and it calls no model.
 - `commatlas journals sjr --csv <export>` adds the SCImago (SJR) "Communication" category to the
   list (decisions D2 and D3).
-  - **Reading:** the semicolon CSV from the site's "Download data" button. The edition comes
-    from its "Total Docs. (YYYY)" column. The quartile kept is the one in Communication, not
-    SJR's best quartile.
+  - **Reading:** the semicolon CSV from the site's "Download data" button (2025 layout: 26
+    columns, `Publisher` twice). The edition comes from its "Total Docs. (YYYY)" column. The
+    quartile kept is the one in Communication, read from `Categories`, with `SJR Quartile` as
+    a cross-check. A "(discontinued)" mark is moved from the title to a flag.
   - **Matching:** free `/sources/issn:` lookups, one per distinct ISSN, each logged. A journal
     whose ISSNs and ISSN-L lead to one source is `matched` (include=yes; a name that differs
     is noted). One whose ISSNs lead to different sources is `ambiguous` (pending). One with
@@ -69,7 +70,8 @@ All notable changes to this project are recorded here. The format follows
     become `origin=sjr`, and the others become include=no ("replaced by the SJR rule", their
     S1 evidence kept in the reason). Two SJR entries on one source become one row. A re-run
     changes nothing.
-  - `--report` writes one row per SJR journal with its match; `--write` saves the list.
+  - `--report` writes one row per SJR journal with its match; `--write` saves the list;
+    `--cache` keeps the lookups in a JSON file for re-runs.
 - `estimate` reports by origin and by SJR quartile: journals, works, pages, cost, a time range
   (`--seconds-per-page-high`, default 2 s) and raw size, uncompressed and gzip. The size uses
   `--bytes-per-work` and `--gzip-ratio`, whose defaults (17,614 bytes, 5.71) come from the S1

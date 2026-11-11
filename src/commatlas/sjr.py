@@ -2,10 +2,18 @@
 
 Decision D2 (prompt P12) makes the SJR "Communication" subject category, all quartiles, latest
 edition, the rule for adding journals to ``data/journals.csv``. The export comes from the
-"Download data" button of scimagojr.com's journal rankings. It is a semicolon-separated file
-with decimal commas, ISSNs without hyphens ("14602466, 00219916"), and a ``Categories`` column
-such as "Communication (Q1); Linguistics and Language (Q2)". The quartile kept here is the one
-in Communication, not SJR's best quartile across all of a journal's categories.
+"Download data" button of scimagojr.com's journal rankings. The 2025 export is a
+semicolon-separated UTF-8 file:
+- Numbers use decimal commas, and ISSNs come without hyphens ("14602466, 00219916").
+- It has a ``Publisher`` column twice, with the same values; the first one is read.
+- A ``Categories`` column lists every category, such as "Communication (Q1); Marketing (Q2)".
+- A ``SJR Quartile`` column holds the quartile in the exported category, or "-" when there is
+  none. Older exports call it ``SJR Best Quartile``.
+
+The quartile kept here is the one in Communication, read from ``Categories``, not the
+journal's best quartile across all its categories. ``SJR Quartile`` serves as a cross-check.
+SJR marks titles that Scopus no longer covers with "(discontinued)": the mark is removed from
+the name and kept as a flag.
 
 Matching uses free OpenAlex single-record lookups (``/sources/issn:<ISSN>``), one per distinct
 ISSN. Each SJR journal ends up in one of three states:
@@ -42,6 +50,7 @@ RETIRED = "replaced by the SJR rule"
 _EDITION_HEADER = re.compile(r"^Total Docs\. \((\d{4})\)$")
 _CATEGORY = re.compile(r"^(?P<name>.+?)\s*(?:\((?P<q>Q[1-4])\))?$")
 _EDITION_IN_NAME = re.compile(r"(?<!\d)(\d{4})(?!\d)")
+_DISCONTINUED = re.compile(r"\s*\(discontinued\)\s*$", re.IGNORECASE)
 
 
 class SjrFileError(ValueError):
@@ -57,11 +66,12 @@ class SjrJournal:
     issns: tuple[str, ...]
     invalid_issns: tuple[str, ...]
     quartile: str
-    best_quartile: str
+    quartile_column: str
     publisher: str
     country: str
     coverage: str
     categories: str
+    discontinued: bool = False
 
 
 @dataclass
@@ -83,7 +93,9 @@ class SjrMatch:
             "sjr_issns": ";".join(self.sjr.issns),
             "sjr_invalid_issns": ";".join(self.sjr.invalid_issns),
             "quartile": self.sjr.quartile,
-            "best_quartile": self.sjr.best_quartile,
+            "quartile_column": self.sjr.quartile_column,
+            "discontinued": self.sjr.discontinued,
+            "coverage": self.sjr.coverage,
             "country": self.sjr.country,
             "status": self.status,
             "source_id": self.source_id,
@@ -122,49 +134,64 @@ def read_sjr_csv(path: Path) -> tuple[str, list[SjrJournal], Counter[str]]:
     """The edition year, the journals (type 'journal' only), and counts of every type seen.
 
     The edition comes from the "Total Docs. (YYYY)" column. A year in the file name must agree.
+    Columns are read by the first occurrence of their name.
     """
     path = Path(path)
     with path.open(newline="", encoding="utf-8-sig") as handle:
-        reader = csv.DictReader(handle, delimiter=";")
-        header = [h.strip() for h in reader.fieldnames or []]
-        reader.fieldnames = header
-        needed = {"Rank", "Sourceid", "Title", "Type", "Issn", "Categories"}
-        if not needed <= set(header):
-            raise SjrFileError(f"{path.name}: missing columns {sorted(needed - set(header))}")
-        editions = [m.group(1) for h in header if (m := _EDITION_HEADER.match(h))]
-        if len(editions) != 1:
-            raise SjrFileError(f"{path.name}: no single 'Total Docs. (YYYY)' column to date it")
-        edition = editions[0]
-        in_name = _EDITION_IN_NAME.findall(path.stem)
-        if in_name and in_name[-1] != edition:
-            raise SjrFileError(
-                f"{path.name}: the file name says {in_name[-1]}, the columns say {edition}"
+        rows = list(csv.reader(handle, delimiter=";"))
+    if not rows:
+        raise SjrFileError(f"{path.name}: the file is empty")
+    header = [h.strip() for h in rows[0]]
+    col: dict[str, int] = {}
+    for i, name in enumerate(header):
+        col.setdefault(name, i)
+    needed = {"Rank", "Sourceid", "Title", "Type", "Issn", "Categories"}
+    if not needed <= set(col):
+        raise SjrFileError(f"{path.name}: missing columns {sorted(needed - set(col))}")
+    editions = [m.group(1) for h in header if (m := _EDITION_HEADER.match(h))]
+    if len(editions) != 1:
+        raise SjrFileError(f"{path.name}: no single 'Total Docs. (YYYY)' column to date it")
+    edition = editions[0]
+    in_name = _EDITION_IN_NAME.findall(path.stem)
+    if in_name and in_name[-1] != edition:
+        raise SjrFileError(
+            f"{path.name}: the file name says {in_name[-1]}, the columns say {edition}"
+        )
+    quartile_name = next((n for n in ("SJR Quartile", "SJR Best Quartile") if n in col), None)
+
+    def cell(row: list[str], name: str | None) -> str:
+        i = col.get(name) if name else None
+        return row[i].strip() if i is not None and i < len(row) else ""
+
+    types: Counter[str] = Counter()
+    journals: list[SjrJournal] = []
+    for row in rows[1:]:
+        if not any(c.strip() for c in row):
+            continue
+        kind = cell(row, "Type").lower()
+        types[kind] += 1
+        if kind != "journal":
+            continue
+        valid, invalid = parse_issns(cell(row, "Issn"))
+        categories = cell(row, "Categories")
+        title = cell(row, "Title")
+        journals.append(
+            SjrJournal(
+                rank=int(cell(row, "Rank") or 0),
+                sourceid=cell(row, "Sourceid"),
+                title=_DISCONTINUED.sub("", title),
+                type=kind,
+                issns=valid,
+                invalid_issns=invalid,
+                quartile=communication_quartile(categories),
+                quartile_column=cell(row, quartile_name).replace("-", ""),
+                publisher=cell(row, "Publisher"),
+                country=cell(row, "Country"),
+                coverage=cell(row, "Coverage"),
+                categories=categories,
+                discontinued=bool(_DISCONTINUED.search(title)),
             )
-        types: Counter[str] = Counter()
-        journals: list[SjrJournal] = []
-        for row in reader:
-            kind = (row.get("Type") or "").strip().lower()
-            types[kind] += 1
-            if kind != "journal":
-                continue
-            valid, invalid = parse_issns(row.get("Issn") or "")
-            categories = (row.get("Categories") or "").strip()
-            journals.append(
-                SjrJournal(
-                    rank=int((row.get("Rank") or "0").strip()),
-                    sourceid=(row.get("Sourceid") or "").strip(),
-                    title=(row.get("Title") or "").strip(),
-                    type=kind,
-                    issns=valid,
-                    invalid_issns=invalid,
-                    quartile=communication_quartile(categories),
-                    best_quartile=(row.get("SJR Best Quartile") or "").strip().replace("-", ""),
-                    publisher=(row.get("Publisher") or "").strip(),
-                    country=(row.get("Country") or "").strip(),
-                    coverage=(row.get("Coverage") or "").strip(),
-                    categories=categories,
-                )
-            )
+        )
     if not journals:
         raise SjrFileError(f"{path.name}: no journals")
     return edition, sorted(journals, key=lambda j: j.rank), types
@@ -184,6 +211,13 @@ def match_sjr(
     out: list[SjrMatch] = []
     for sjr in journals:
         match = SjrMatch(sjr, "unmatched")
+        if sjr.discontinued:
+            match.problems.append("SJR marks it discontinued (Scopus no longer covers it)")
+        if sjr.quartile_column and sjr.quartile_column != sjr.quartile:
+            match.problems.append(
+                f"SJR's quartile column says {sjr.quartile_column}, its categories "
+                f"{sjr.quartile or 'none'}"
+            )
         if sjr.invalid_issns:
             match.problems.append(f"SJR ISSN {', '.join(sjr.invalid_issns)} fails the check digit")
         if not sjr.issns:
@@ -238,7 +272,8 @@ def match_sjr(
 
 def _sjr_note(edition: str, sjr: SjrJournal, size: int) -> str:
     quartile = sjr.quartile or "no quartile"
-    return f"SJR {edition} Communication category: {quartile}, rank {sjr.rank} of {size}"
+    note = f"SJR {edition} Communication category: {quartile}, rank {sjr.rank} of {size}"
+    return f"{note} (marked discontinued)" if sjr.discontinued else note
 
 
 def _strip_sjr_note(reason: str) -> str:
