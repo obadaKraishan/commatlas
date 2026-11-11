@@ -16,6 +16,7 @@ with these columns:
 | `include` | `yes` (harvested), `pending` (waiting for the maintainer) or `no` |
 | `tag_scope` | For an included journal, whether its works are tagged: `yes` or `no` (P15 D1). An out-of-scope journal is still harvested. Blank for the others |
 | `tag_scope_reason` | Why a journal is out of the tagging scope |
+| `harvest_by` | Blank: harvested by its ISSNs. `source_id`: harvested by its OpenAlex source id, for a source that lists no ISSN (P18) |
 | `reason` | Why the row is there, and the evidence |
 
 Only `include=yes` rows are harvested. `uv run commatlas journals validate` checks the file
@@ -24,7 +25,9 @@ without the network, and CI runs it on every push. The checks are:
 - the ISSN format and the ISO 3297 check digit
 - the ISSN-L appears in `issns`
 - duplicate ISSNs and source ids
-- `include=yes` rows have an ISSN-L and a source id
+- `include=yes` rows have an ISSN-L and a source id; a `harvest_by=source_id` row needs only
+  the source id
+- `harvest_by` is blank or `source_id`
 - `origin` is one of the five values
 - the quartile is Q1 to Q4 or blank
 - the rank is a positive whole number, and the edition a year
@@ -33,8 +36,9 @@ without the network, and CI runs it on every push. The checks are:
 - every included row has `tag_scope` `yes` or `no`, no other row has one, and `no` needs a
   reason
 
-**Status on 2026-11-11 (S3): 628 journals, 488 included (486 in the tagging scope, 2 out of
-it), 140 excluded, 0 pending.** SJR quartiles and ranks are internal until SCImago's terms
+**Status on 2026-11-11 (S3b): 628 journals, 489 included (487 in the tagging scope, 2 out of
+it), 139 excluded, 0 pending.** One included journal, *Reti Saperi Linguaggi*, is harvested
+by its OpenAlex source id (section 4). SJR quartiles and ranks are internal until SCImago's terms
 are checked (P15 D6); the quartile tables below are for internal use.
 
 | origin | yes | no | What it is |
@@ -42,9 +46,9 @@ are checked (P15 D6); the quartile tables below are for internal use.
 | `seed` | 22 | 0 | Journals published by ICA, NCA and AEJMC (section 1) |
 | `aejmc_division` | 13 | 3 | Journals of AEJMC divisions and interest groups (section 2) |
 | `former_title` | 2 | 0 | Former titles of seed journals (section 2) |
-| `sjr` | 451 | 17 | The SJR 2025 Communication category (section 3) |
+| `sjr` | 452 | 16 | The SJR 2025 Communication category (section 3) |
 | `topic_share` | 0 | 120 | S1 proposals from the dropped topic-share rule (section 4) |
-| **Total** | **488** | **140** | |
+| **Total** | **489** | **139** | |
 
 The included journals by their SJR 2025 quartile in Communication:
 
@@ -53,8 +57,8 @@ The included journals by their SJR 2025 quartile in Communication:
 | `seed` | 12 | 6 | 2 | 0 | 2 | 22 |
 | `aejmc_division` | 3 | 4 | 2 | 2 | 2 | 13 |
 | `former_title` | 0 | 0 | 0 | 0 | 2 | 2 |
-| `sjr` | 110 | 114 | 120 | 102 | 5 | 451 |
-| **All included** | **125** | **124** | **124** | **104** | **11** | **488** |
+| `sjr` | 110 | 114 | 120 | 103 | 5 | 452 |
+| **All included** | **125** | **124** | **124** | **105** | **11** | **489** |
 
 ## The rule (decisions D1 to D3, prompt P12, 2026-11-11)
 1. **D1, the seeds.** Keep all 22 ICA, NCA and AEJMC journals. They are defined by
@@ -182,7 +186,8 @@ topic is in the Communication subfield (3315), out of works with any primary top
     ономастики", "Social Science Forum" is "Družboslovne razprave", and "SARE" is the
     *Southeast Asian Review of English*.
 - **0 ambiguous.**
-- **17 unmatched, excluded**: no SJR ISSN has an OpenAlex source.
+- **17 unmatched, excluded**: no SJR ISSN has an OpenAlex source. One of them, *Reti Saperi
+  Linguaggi*, was later included by its source id (P18; section 4).
 
 | SJR rank | Quartile | Journal | ISSN |
 |---|---|---|---|
@@ -254,6 +259,35 @@ to agree, and **none did**, so all 17 stay excluded.
   - the SNAMS conference, which is computer science
   - *Visual Ethnography*
 - **The evidence:** `results/title_search_unmatched.csv`.
+
+**The ISSN-less candidates (P18).** The maintainer said no to ZTE Communications and SNAMS,
+and yes to the other three if an identity check passes. Both answers are recorded in the
+`decision` column of `results/title_search_unmatched.csv`.
+- **The check.** `uv run commatlas journals identify` ran on 2026-11-11, at a cost of 7
+  credits. For each source it made a free source lookup, then listed the source's works,
+  keeping only their id, DOI, year and primary location.
+- **The gate.** A source passes when three things hold:
+  - at least 80% of its works share one DOI prefix
+  - some of its works fall in the years SJR covers
+  - its OpenAlex publisher agrees with SJR's; a missing publisher never agrees
+- **The identity table:** `results/source_identity.csv`.
+
+| Journal | Source | Works (years) | Top DOI prefix | Publisher, OpenAlex / SJR | Result |
+|---|---|---|---|---|---|
+| Reti Saperi Linguaggi | S4306525948 | 92 (2014 to 2021) | 10.12832, 100% | Il Mulino / Societa Editrice Il Mulino | **passes; included and harvested** |
+| Comunicazione Politica | S4306506775 | 304 (1994 to 2021) | 10.3270, 78%; 22% no DOI | none / Societa Editrice Il Mulino | fails: prefix under 80%, no publisher |
+| Visual Ethnography | S4306534401 | 138 (2013 to 2021) | 10.12835, 52%; 48% no DOI | none / Altrimedia Edizioni | fails: prefix under 80%, no publisher |
+
+- **Reti Saperi Linguaggi.** It is included with `harvest_by=source_id` and was harvested by
+  `uv run commatlas harvest --source-id S4306525948` (92 works, 1 credit).
+- **The two that fail** stay excluded, and they wait for the maintainer.
+  - **Comunicazione Politica.** The source's homepage is `digital.casalini.it/19725094`,
+    which carries SJR's ISSN. 71% of its landing pages are on rivisteweb.it and 18% on
+    francoangeli.it.
+  - **Visual Ethnography.** 93.5% of its landing pages are on vejournal.org. Every work with
+    a DOI has the one prefix; the rest have no DOI.
+- **All three sources stop in 2021.** OpenAlex attaches no later work to them, so a journal
+  harvested this way has no works after 2021 unless OpenAlex adds them.
 
 **The data-quality pass (D2).** `commatlas quality` checks every included journal.
 - **JMLE.** The Journal of Media Literacy Education's source holds 4,066 works.
@@ -331,6 +365,8 @@ uv run commatlas journals verify --write --report verify.csv     # free lookups 
 uv run commatlas journals sjr --csv data/external/sjr_communication_2025.csv \
   --report sjr_match.csv --write                                  # free lookups (S2)
 uv run commatlas journals search-unmatched --report search.csv   # title searches (S3)
+uv run commatlas journals identify --report results/source_identity.csv --write   # P18
+uv run commatlas harvest --source-id S4306525948 --from-date 2000-01-01 --to-date 2026-11-11
 uv run commatlas journals validate
 uv run commatlas quality --write     # exclusions and review lists, from the normalized table
 ```

@@ -27,9 +27,9 @@ what communication research studies, how it studies it, and how both change over
   previous release. A full re-pull through the API runs once a year. No snapshot is
   downloaded ([roadmap](roadmap.md)).
 
-## Contents after S3 (2026-11-11)
+## Contents after S3b (2026-11-11)
 These are the local, unreleased numbers. They cover works published from 2000-01-01 to
-2026-11-11 in the 488 included journals, harvested on 2026-11-11.
+2026-11-11 in the 489 included journals, harvested on 2026-11-11.
 
 **Exclusions.** 3,509 works are flagged in `data/exclusions.csv`. They are works that OpenAlex
 attributes to the source of the Journal of Media Literacy Education but that are other items
@@ -38,17 +38,17 @@ every count below leaves them out.
 
 | | Works |
 |---|---|
-| **The dataset** (one row per OpenAlex id, not excluded) | **348,398** |
-| From SJR journals / seeds / AEJMC division journals / former titles | 320,597 / 19,535 / 7,925 / 341 |
-| Articles / reviews | 288,297 / 1,516 |
-| Book reviews / paratext / editorials / conference papers / errata / other types | 33,244 / 10,150 / 9,240 / 3,150 / 1,137 / 1,664 |
-| **In the tagging scope** (articles and reviews in the 486 journals with `tag_scope=yes`) | **284,598** |
+| **The dataset** (one row per OpenAlex id, not excluded) | **348,490** |
+| From SJR journals / seeds / AEJMC division journals / former titles | 320,689 / 19,535 / 7,925 / 341 |
+| Articles / reviews | 288,386 / 1,518 |
+| Book reviews / paratext / editorials / conference papers / errata / other types | 33,244 / 10,150 / 9,240 / 3,150 / 1,137 / 1,665 |
+| **In the tagging scope** (articles and reviews in the 487 journals with `tag_scope=yes`) | **284,689** |
 | **The gold-set population** (in scope, English, with an abstract) | **212,176** |
 
 **The tagging scope (P15 D1).** Two included journals are harvested but out of the tagging
 scope: the ION GNSS+ satellite-navigation proceedings and Speech Communication. A review list
-of the 60 journals with the lowest share of works in OpenAlex's Communication subfield waits
-for the maintainer (`results/low_share_review.csv`).
+of the 124 in-scope journals with under 1% of their works in OpenAlex's Communication
+subfield waits for the maintainer (`results/low_share_review.csv`, P18).
 
 **Abstracts.** 279,026 works (80.1%) have an abstract in OpenAlex. Coverage rises from 59%
 (2000) to 89% (2025):
@@ -65,7 +65,7 @@ for the maintainer (`results/low_share_review.csv`).
 |---|---|---|---|
 | Open: abstract text may ship | `cc-by` 50,881, `cc-by-sa` 2,842, `public-domain` 1,069 | 54,792 | 15.7% |
 | Not open: NC or ND licenses, or `other-oa` | `cc-by-nc-nd` 28,377, `cc-by-nc` 19,548, `cc-by-nc-sa` 5,128, `cc-by-nd` 1,693, `other-oa` 1,624 | 56,370 | 16.2% |
-| Not open: no license | (none) | 237,236 | 68.1% |
+| Not open: no license | (none) | 237,328 | 68.1% |
 
 - **By the best open-access location** (the S2 basis), 57,762 works would be open.
 - **In the tagging scope,** 46,244 works have an abstract under an open license, so the release
@@ -76,7 +76,7 @@ for the maintainer (`results/low_share_review.csv`).
 
 | Language | Works | Share |
 |---|---|---|
-| English | 298,485 | 85.7% |
+| English | 298,567 | 85.7% |
 | Spanish | 23,259 | 6.7% |
 | Portuguese | 9,351 | 2.7% |
 | French | 4,575 | |

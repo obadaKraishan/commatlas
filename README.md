@@ -21,16 +21,17 @@ The dataset will be published on Hugging Face and Zenodo with a DOI.
 Pre-release; the repository is private until v1. Sessions 1 to 3 (November 2026) built the
 following:
 
-- **The journal list** ([docs/journal-list.md](docs/journal-list.md)). It includes 488
+- **The journal list** ([docs/journal-list.md](docs/journal-list.md)). It includes 489
   journals:
   - the 22 journals of ICA, NCA and AEJMC
   - 13 AEJMC division journals
   - two former titles
-  - the SCImago (SJR) 2025 "Communication" category, matched to OpenAlex by ISSN
+  - the SCImago (SJR) 2025 "Communication" category, matched to OpenAlex by ISSN, and one
+    journal by its OpenAlex source id
 - **An OpenAlex harvester.** It uses cursor paging and writes gzip JSONL. It logs the cost of
   every request, stops hard before the day's spending passes a set cap, and resumes the next
   day. `commatlas check` verifies every harvest.
-- **A backfill** of 351,907 works published from 2000 to November 2026. It is kept locally
+- **A backfill** of 351,999 works published from 2000 to November 2026. It is kept locally
   and is not released.
 - **Normalization** to one Parquet row per work, with abstracts rebuilt from OpenAlex's
   inverted index, and a seeded sample for checking declared languages by hand.

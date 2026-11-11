@@ -19,6 +19,14 @@ All notable changes to this project are recorded here. The format follows
     out_of_scope or exclude.
   - **Share bands.** It prints journals, works and gold-population works per share band.
 
+- **The journal list: 489 included** (487 in the tagging scope), 139 excluded.
+  - *Reti Saperi Linguaggi* (SJR) passed the identity check and is included, harvested by its
+    source id S4306525948: 92 works.
+  - *Comunicazione Politica* and *Visual Ethnography* failed it (a DOI prefix under 80%, no
+    OpenAlex publisher). They stay excluded and wait for the maintainer.
+  - `check --deep` passes for all 489. The table has 351,999 works, 348,490 of them not
+    excluded.
+
 ### Added (S3b)
 - `docs/openalex-report.md` replaces the JMLE draft. It is a ticket for openalex.org/contact,
   with a copy to support@openalex.org.
