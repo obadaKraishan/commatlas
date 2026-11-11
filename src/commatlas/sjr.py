@@ -39,6 +39,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from commatlas.client import OpenAlexClient
 from commatlas.discover import source_by_issn, title_similarity
@@ -586,6 +587,249 @@ def apply_search(
                     f"{note}; recovered by an OpenAlex title search ({checked_on}): the name, "
                     f"ISSN {', '.join(r.shared_issns)} and the publisher agree with {sid} "
                     f"({b.get('display_name')!r})"
+                ),
+            )
+        )
+        added += 1
+    return out, added
+
+
+# -- the identity of an ISSN-less source (P18 task 3) ------------------------------------------
+
+#: The works fields the identity check reads. No titles or abstracts.
+IDENTITY_SELECT = "id,doi,publication_year,primary_location"
+#: The gate: at least this share of the source's works carries one DOI prefix.
+PREFIX_SHARE_MIN = 0.80
+#: The maintainer's decisions in results/title_search_unmatched.csv: yes means "harvest the
+#: candidate by its source id if it passes the identity check".
+SEARCH_DECISIONS = ("", "yes", "no")
+
+
+def doi_prefix(doi: Any) -> str:
+    """The prefix of a DOI ("10.1406"), or "" when there is none."""
+    text = re.sub(r"^(https?://(dx\.)?doi\.org/|doi:)", "", str(doi or "").strip(), flags=re.I)
+    return text.split("/", 1)[0].lower() if text.startswith("10.") and "/" in text else ""
+
+
+def url_host(url: Any) -> str:
+    """The host of a URL, without "www."; "" when there is none."""
+    host = urlsplit(str(url or "")).hostname or ""
+    return host[4:] if host.startswith("www.") else host
+
+
+def coverage_ranges(coverage: str) -> list[tuple[int, int]]:
+    """SJR's Coverage ("1996-2001, 2003-2025", or "2024") as (first, last) year pairs."""
+    out = []
+    for part in re.split(r"[,;]", coverage or ""):
+        years = [int(y) for y in re.findall(r"\b(?:19|20)\d\d\b", part)]
+        if years:
+            out.append((min(years), max(years)))
+    return out
+
+
+def _shares(counts: Counter[Any], total: int, top: int = 3, blank: str = "none") -> str:
+    parts = [f"{k or blank} {n / total:.1%}" for k, n in counts.most_common(top)] if total else []
+    return "; ".join(parts)
+
+
+@dataclass
+class SourceIdentity:
+    """What OpenAlex says about an ISSN-less source, checked against its SJR journal.
+
+    The gate (P18 task 3) has three parts. At least 80% of the source's works share one DOI
+    prefix. Some of its works fall in the years SJR covers. Its OpenAlex publisher agrees with
+    SJR's, and a missing publisher never agrees.
+    """
+
+    journal: Journal
+    source: dict[str, Any]
+    works: list[dict[str, Any]]
+    coverage: str
+    checked_on: str
+
+    @property
+    def source_id(self) -> str:
+        return short_source_id(str(self.source.get("id", "")))
+
+    @property
+    def publisher(self) -> str:
+        return str(self.source.get("host_organization_name") or "")
+
+    @property
+    def prefixes(self) -> Counter[str]:
+        return Counter(doi_prefix(w.get("doi")) for w in self.works)
+
+    @property
+    def hosts(self) -> Counter[str]:
+        return Counter(
+            url_host((w.get("primary_location") or {}).get("landing_page_url")) for w in self.works
+        )
+
+    @property
+    def years(self) -> Counter[int]:
+        return Counter(int(w["publication_year"]) for w in self.works if w.get("publication_year"))
+
+    def top_prefix(self) -> tuple[str, float]:
+        """The most common DOI prefix and its share of all the source's works."""
+        with_doi = [(p, n) for p, n in self.prefixes.most_common() if p]
+        if not with_doi or not self.works:
+            return "", 0.0
+        return with_doi[0][0], with_doi[0][1] / len(self.works)
+
+    def in_coverage(self) -> int:
+        """The source's works dated in a year SJR covers."""
+        ranges = coverage_ranges(self.coverage)
+        return sum(n for y, n in self.years.items() if any(a <= y <= b for a, b in ranges))
+
+    @property
+    def prefix_ok(self) -> bool:
+        return self.top_prefix()[1] >= PREFIX_SHARE_MIN
+
+    @property
+    def years_ok(self) -> bool:
+        return self.in_coverage() > 0
+
+    @property
+    def publisher_ok(self) -> bool:
+        return publishers_agree(self.journal.publisher, self.publisher)
+
+    @property
+    def passes(self) -> bool:
+        return self.prefix_ok and self.years_ok and self.publisher_ok
+
+    def failures(self) -> list[str]:
+        prefix, share = self.top_prefix()
+        out = []
+        if not self.prefix_ok:
+            out.append(
+                f"DOI prefix: the top prefix {prefix or '(none)'} covers {share:.0%} of the "
+                f"works, under {PREFIX_SHARE_MIN:.0%}"
+            )
+        if not self.years_ok:
+            out.append(f"years: no work in SJR's coverage ({self.coverage or 'unknown'})")
+        if not self.publisher_ok:
+            out.append(
+                f"publisher: OpenAlex has {self.publisher or 'none'}, "
+                f"SJR has {self.journal.publisher or 'none'}"
+            )
+        return out
+
+    def report_row(self) -> dict[str, Any]:
+        prefix, share = self.top_prefix()
+        years = sorted(self.years)
+        n = len(self.works)
+        return {
+            "name": self.journal.name,
+            "sjr_issns": ";".join(self.journal.issns),
+            "sjr_publisher": self.journal.publisher,
+            "sjr_coverage": self.coverage,
+            "source_id": self.source_id,
+            "source_name": self.source.get("display_name", ""),
+            "openalex_publisher": self.publisher,
+            "homepage_url": self.source.get("homepage_url") or "",
+            "works_count": self.source.get("works_count", ""),
+            "works_listed": n,
+            "years": f"{years[0]}-{years[-1]}" if years else "",
+            "works_in_sjr_coverage": self.in_coverage(),
+            "works_with_doi": sum(c for p, c in self.prefixes.items() if p),
+            "top_doi_prefix": prefix,
+            "top_doi_prefix_share": round(share, 3),
+            "doi_prefixes": _shares(self.prefixes, n),
+            "landing_hosts": _shares(self.hosts, n),
+            "prefix_ok": self.prefix_ok,
+            "years_ok": self.years_ok,
+            "publisher_ok": self.publisher_ok,
+            "passes": self.passes,
+            "problems": "; ".join(self.failures()),
+            "checked_on": self.checked_on,
+        }
+
+
+def source_works(
+    client: OpenAlexClient, source_id: str, *, select: str = IDENTITY_SELECT, per_page: int = 100
+) -> list[dict[str, Any]]:
+    """Every work whose primary location is the source, with only the selected fields (one
+    list call, 1 credit, per page)."""
+    from commatlas.harvest import add_params, works_query_source
+
+    base = add_params(works_query_source(source_id).url, select=select)
+    works: list[dict[str, Any]] = []
+    cursor: str | None = "*"
+    while cursor is not None:
+        url = add_params(base, per_page=per_page, cursor=cursor)
+        payload, _ = client.get_json(url, purpose="identity: works of a source")
+        results = list(payload.get("results") or [])
+        works.extend(results)
+        cursor = (payload.get("meta") or {}).get("next_cursor") if results else None
+    return works
+
+
+def check_identity(
+    client: OpenAlexClient, journal: Journal, source_id: str, *, coverage: str, checked_on: str
+) -> SourceIdentity:
+    """The identity table row for one source: a free source lookup, then its works."""
+    from commatlas.discover import source_by_id
+
+    source = source_by_id(client, source_id)
+    if source is None:
+        raise ValueError(f"OpenAlex has no source {source_id}")
+    works = source_works(client, source_id)
+    return SourceIdentity(journal, source, works, coverage, checked_on)
+
+
+def identity_targets(
+    journals: Sequence[Journal], search_rows: Sequence[dict[str, str]]
+) -> tuple[list[tuple[Journal, str]], list[str]]:
+    """The (journal, source id) pairs the maintainer said yes to in the title-search file, and
+    the problems: unknown decisions, rows with no candidate, or no matching journal row."""
+    by_name = {(j.name, ";".join(j.issns)): j for j in journals}
+    out, problems = [], []
+    for row in search_rows:
+        decision = (row.get("decision") or "").strip().lower()
+        name = row.get("name", "")
+        if decision not in SEARCH_DECISIONS:
+            problems.append(f"{name}: unknown decision {decision!r}; use yes, no or leave blank")
+            continue
+        if decision != "yes":
+            continue
+        sid = short_source_id(row.get("best_source_id") or "")
+        journal = by_name.get((name, row.get("sjr_issns", "")))
+        if not sid:
+            problems.append(f"{name}: decision yes, but the search found no candidate")
+        elif journal is None:
+            problems.append(f"{name}: no row in the journal list with these ISSNs")
+        else:
+            out.append((journal, sid))
+    return out, problems
+
+
+def apply_identity(
+    journals: Sequence[Journal], identities: Sequence[SourceIdentity]
+) -> tuple[list[Journal], int]:
+    """Include the sources that pass the gate, harvested by source id. Every other row,
+    including a source that fails, is unchanged."""
+    passing = {(i.journal.name, i.journal.issns): i for i in identities if i.passes}
+    taken = {j.openalex_source_id for j in journals if j.openalex_source_id}
+    out, added = [], 0
+    for j in journals:
+        i = passing.get((j.name, j.issns))
+        if i is None or j.include == "yes" or i.source_id in taken:
+            out.append(j)
+            continue
+        prefix, share = i.top_prefix()
+        note = j.reason.split("; unmatched in OpenAlex")[0]
+        out.append(
+            j.updated(
+                include="yes",
+                tag_scope="yes",
+                openalex_source_id=i.source_id,
+                harvest_by="source_id",
+                reason=(
+                    f"{note}; harvested by OpenAlex source id (P18 identity check, "
+                    f"{i.checked_on}): {i.source_id} ({i.source.get('display_name')!r}) lists "
+                    f"no ISSN; {share:.0%} of its {len(i.works)} works share the DOI prefix "
+                    f"{prefix}, {i.in_coverage()} are in SJR's coverage years, and its "
+                    f"publisher ({i.publisher}) agrees with SJR's"
                 ),
             )
         )

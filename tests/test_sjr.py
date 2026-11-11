@@ -470,10 +470,238 @@ def test_cli_search_unmatched_writes_a_report(tmp_path, mocked, monkeypatch, cap
     )
     mocked.add(responses.GET, SEARCH, json={"results": []}, headers=HEADERS_OK)
     report = tmp_path / "search.csv"
+    report.write_text("name,decision,note\nKodikas Code,no,typed by hand\n", encoding="utf-8")
     args = ["--data-dir", str(data), "journals", "search-unmatched", "--report", str(report)]
     assert main([*args, "--write"]) == 0
     out = capsys.readouterr().out
     assert "1 unmatched SJR journals" in out and "0 confident matches of 1" in out
     (row,) = list(csv.DictReader(report.open()))
     assert row["candidates"] == "0"
+    assert (row["decision"], row["note"]) == ("no", "typed by hand")  # kept on rewrite
     assert load_journals(data / "journals.csv")[0].include == "no"
+
+
+WORKS = "https://api.openalex.org/works"
+
+
+def test_doi_prefixes_hosts_and_coverage():
+    from commatlas.sjr import coverage_ranges, doi_prefix, url_host
+
+    assert doi_prefix("https://doi.org/10.1406/12345") == "10.1406"
+    assert doi_prefix("10.12835/ve2016.1-0059") == "10.12835"
+    assert doi_prefix(None) == "" and doi_prefix("https://doi.org/") == ""
+    assert url_host("https://www.rivisteweb.it/doi/10.1406/1") == "rivisteweb.it"
+    assert url_host(None) == ""
+    assert coverage_ranges("1996-2001, 2003-2025") == [(1996, 2001), (2003, 2025)]
+    assert coverage_ranges("2024") == [(2024, 2024)] and coverage_ranges("") == []
+
+
+def source_works_page(n, start, prefix, host, year, next_cursor):
+    works = [
+        {
+            "id": f"https://openalex.org/W{start + k}",
+            "doi": f"https://doi.org/{prefix}/{start + k}" if prefix else None,
+            "publication_year": year,
+            "primary_location": {"landing_page_url": f"https://{host}/a/{start + k}"},
+        }
+        for k in range(n)
+    ]
+    return {"meta": {"count": 0, "next_cursor": next_cursor}, "results": works}
+
+
+def test_the_identity_gate(mocked, make_client):
+    from commatlas.sjr import apply_identity, check_identity
+
+    good = unmatched("Rivista di Prova", ["1972-5094"], "Societa Editrice Il Mulino")
+    bare = unmatched("Visual Notes", ["2499-9288"], "Altrimedia Edizioni")
+    mocked.add(
+        responses.GET,
+        "https://api.openalex.org/sources/S77",
+        json={
+            "id": "https://openalex.org/S77",
+            "display_name": "Rivista di prova",
+            "host_organization_name": "Il Mulino",
+            "works_count": 10,
+        },
+        headers=FREE,
+    )
+    # 9 of 10 works on one prefix (90%), one without a DOI; two pages
+    mocked.add(
+        responses.GET,
+        WORKS,
+        headers=HEADERS_OK,
+        json=source_works_page(6, 0, "10.1406", "www.rivisteweb.it", 2018, "c2"),
+    )
+    mocked.add(
+        responses.GET,
+        WORKS,
+        headers=HEADERS_OK,
+        json=source_works_page(3, 6, "10.1406", "rivisteweb.it", 2010, "c3"),
+    )
+    mocked.add(
+        responses.GET,
+        WORKS,
+        headers=HEADERS_OK,
+        json=source_works_page(1, 9, "", "repo.example.org", 2010, "c4"),
+    )
+    mocked.add(
+        responses.GET, WORKS, headers=HEADERS_OK, json=source_works_page(0, 0, "", "", 0, None)
+    )
+    mocked.add(
+        responses.GET,
+        "https://api.openalex.org/sources/S88",
+        json={
+            "id": "https://openalex.org/S88",
+            "display_name": "Visual Notes",
+            "host_organization_name": None,
+            "works_count": 2,
+        },
+        headers=FREE,
+    )
+    mocked.add(
+        responses.GET,
+        WORKS,
+        headers=HEADERS_OK,
+        json=source_works_page(2, 20, "10.12835", "visualethnography.it", 2015, None),
+    )
+    client = make_client()
+    a = check_identity(client, good, "S77", coverage="2016-2025", checked_on="2026-11-11")
+    b = check_identity(client, bare, "S88", coverage="2012-2025", checked_on="2026-11-11")
+    listed = [c.request.url for c in mocked.calls if c.request.url.startswith(WORKS)]
+    assert all("select=id%2Cdoi%2Cpublication_year%2Cprimary_location" in u for u in listed)
+    assert "primary_location.source.id:S77" in listed[0] and "cursor=c2" in listed[1]
+    assert sum(int(r["credits_used"]) for r in client.usage.rows()) == 5  # list pages only
+    assert a.top_prefix() == ("10.1406", 0.9) and a.in_coverage() == 6
+    assert (a.prefix_ok, a.years_ok, a.publisher_ok, a.passes) == (True, True, True, True)
+    row = a.report_row()
+    assert row["doi_prefixes"] == "10.1406 90.0%; none 10.0%"
+    assert row["landing_hosts"] == "rivisteweb.it 90.0%; repo.example.org 10.0%"
+    assert (row["years"], row["works_listed"], row["works_with_doi"]) == ("2010-2018", 10, 9)
+    assert not {"title", "display_name", "abstract_inverted_index"} & set(a.works[0])
+    assert (b.prefix_ok, b.years_ok, b.publisher_ok, b.passes) == (True, True, False, False)
+    assert b.failures() == ["publisher: OpenAlex has none, SJR has Altrimedia Edizioni"]
+    merged, added = apply_identity([good, bare], [a, b])
+    assert added == 1 and check_journals(merged) == [] and merged[1] == bare
+    rec = merged[0]
+    assert (rec.include, rec.tag_scope, rec.openalex_source_id, rec.harvest_by, rec.issn_l) == (
+        "yes",
+        "yes",
+        "S77",
+        "source_id",
+        "",
+    )
+    assert rec.key == "S77" and rec.issns == ("1972-5094",)
+    assert "harvested by OpenAlex source id (P18 identity check, 2026-11-11)" in rec.reason
+    assert "90% of its 10 works share the DOI prefix 10.1406" in rec.reason
+    assert apply_identity(merged, [a, b]) == (merged, 0)  # idempotent
+
+
+def test_a_gate_that_fails_on_prefix_and_years():
+    from commatlas.sjr import SourceIdentity
+
+    j = unmatched("Mixed Review", ["1972-5094"], "Il Mulino")
+    works = source_works_page(3, 0, "10.1406", "a.org", 1999, None)["results"]
+    works += source_works_page(2, 3, "10.9999", "b.org", 1998, None)["results"]
+    i = SourceIdentity(
+        j, {"id": "S1", "host_organization_name": "Il Mulino"}, works, "2016-2025", "2026-11-11"
+    )
+    assert i.top_prefix() == ("10.1406", 0.6) and not i.prefix_ok and not i.years_ok
+    assert i.failures() == [
+        "DOI prefix: the top prefix 10.1406 covers 60% of the works, under 80%",
+        "years: no work in SJR's coverage (2016-2025)",
+    ]
+    empty = SourceIdentity(j, {"id": "S1"}, [], "", "2026-11-11")
+    assert empty.top_prefix() == ("", 0.0) and not empty.passes
+
+
+def test_identity_targets_read_the_maintainers_decisions():
+    from commatlas.sjr import identity_targets
+
+    a = unmatched("Rivista A", ["1972-5094"], "Il Mulino")
+    b = unmatched("Rivista B", ["2279-7777", "1826-8889"], "Il Mulino")
+    rows = [
+        {"name": "Rivista A", "sjr_issns": "1972-5094", "best_source_id": "S1", "decision": "Yes"},
+        {
+            "name": "Rivista B",
+            "sjr_issns": "2279-7777;1826-8889",
+            "best_source_id": "S2",
+            "decision": "no",
+        },
+        {"name": "Other", "sjr_issns": "0000-0000", "best_source_id": "", "decision": ""},
+    ]
+    assert identity_targets([a, b], rows) == ([(a, "S1")], [])
+    bad = [
+        {"name": "Rivista A", "sjr_issns": "1972-5094", "best_source_id": "", "decision": "yes"},
+        {"name": "Nope", "sjr_issns": "1111-1111", "best_source_id": "S3", "decision": "yes"},
+        {"name": "Rivista B", "sjr_issns": "2279-7777;1826-8889", "decision": "maybe"},
+    ]
+    assert identity_targets([a, b], bad) == (
+        [],
+        [
+            "Rivista A: decision yes, but the search found no candidate",
+            "Nope: no row in the journal list with these ISSNs",
+            "Rivista B: unknown decision 'maybe'; use yes, no or leave blank",
+        ],
+    )
+
+
+def test_cli_journals_identify(tmp_path, mocked, monkeypatch, capsys):
+    monkeypatch.setenv("OPENALEX_API_KEY", FAKE_KEY)
+    data = tmp_path / "data"
+    good = unmatched("Rivista di Prova", ["1972-5094"], "Il Mulino")
+    write_journals(data / "journals.csv", [good])
+    rank = good.sjr_rank
+    (data / "external").mkdir()
+    sjr_csv(
+        data / "external",
+        [line(rank, good.name, "journal", "19725094", "Q4", "Communication (Q4)", "Il Mulino")],
+    )
+    results = tmp_path / "results"
+    results.mkdir()
+    search = results / "title_search_unmatched.csv"
+    search.write_text(
+        "name,sjr_issns,best_source_id,decision,note\n"
+        f"{good.name},1972-5094,S77,yes,P18: yes if the identity check passes\n",
+        encoding="utf-8",
+    )
+    mocked.add(
+        responses.GET,
+        "https://api.openalex.org/sources/S77",
+        json={
+            "id": "https://openalex.org/S77",
+            "display_name": "Rivista di prova",
+            "host_organization_name": "Il Mulino",
+            "works_count": 2,
+        },
+        headers=FREE,
+    )
+    mocked.add(
+        responses.GET,
+        WORKS,
+        headers=HEADERS_OK,
+        json=source_works_page(2, 0, "10.1406", "rivisteweb.it", 2018, None),
+    )
+    report = results / "source_identity.csv"
+    args = ["--data-dir", str(data), "journals", "identify", "--report", str(report)]
+    assert main(args) == 0
+    out = capsys.readouterr().out
+    assert "PASSES Rivista di Prova = S77" in out and "1 of 1 pass" in out
+    assert load_journals(data / "journals.csv")[0].include == "no"  # a dry run
+    (row,) = list(csv.DictReader(report.open()))
+    assert (row["passes"], row["sjr_coverage"], row["top_doi_prefix"]) == (
+        "True",
+        "2000-2026",
+        "10.1406",
+    )
+    mocked.add(
+        responses.GET,
+        WORKS,
+        headers=HEADERS_OK,
+        json=source_works_page(2, 0, "10.1406", "rivisteweb.it", 2018, None),
+    )
+    assert main([*args, "--write"]) == 0
+    (rec,) = load_journals(data / "journals.csv")
+    assert (rec.include, rec.harvest_by, rec.openalex_source_id) == ("yes", "source_id", "S77")
+    search.write_text("name,sjr_issns,best_source_id,decision\nX,1,S1,perhaps\n", encoding="utf-8")
+    assert main(args) == 2
+    assert "unknown decision 'perhaps'" in capsys.readouterr().err

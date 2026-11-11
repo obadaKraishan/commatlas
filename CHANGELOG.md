@@ -42,6 +42,15 @@ All notable changes to this project are recorded here. The format follows
   - **The rest follows the journal's key** (the ISSN-L, or the source id): `check`, `estimate`,
     `normalize` (a new `journal_key` column; `journal_issn_l` is empty for a source row),
     `quality` and the coding sheets.
+- `commatlas journals identify [--report FILE] [--write]` checks the ISSN-less sources that the
+  maintainer said yes to in `results/title_search_unmatched.csv`, which gains `decision` and
+  `note` columns. `search-unmatched` keeps them when it rewrites the file.
+  - **The lookups:** a free source lookup, then the source's works with only their id, DOI,
+    year and primary location (1 credit per 100 works).
+  - **The gate (P18):** at least 80% of the works share one DOI prefix, some fall in SJR's
+    coverage years, and the OpenAlex publisher agrees with SJR's (a missing one never does).
+  - **With `--write`,** a source that passes becomes `include=yes`, `harvest_by=source_id`.
+    A source that fails is unchanged and listed with its evidence.
 - `commatlas journals apply-review [--review FILE] [--write]` applies a review file's
   decisions. It is a dry run by default.
   - **The decisions:**

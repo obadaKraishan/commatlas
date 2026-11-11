@@ -809,6 +809,7 @@ def cmd_journals_apply_review(args: argparse.Namespace, paths: Paths) -> int:
 
 def cmd_journals_search_unmatched(args: argparse.Namespace, paths: Paths) -> int:
     """Search OpenAlex by title for the SJR journals no ISSN matched (P15 D4)."""
+    from commatlas.quality import read_decisions
     from commatlas.sjr import apply_search, search_unmatched, unmatched_rows
 
     journals = load_journals(paths.journals)
@@ -824,8 +825,15 @@ def cmd_journals_search_unmatched(args: argparse.Namespace, paths: Paths) -> int
             f"publisher {'agrees' if r.publisher_agrees else 'differs or missing'})"
         )
     if args.report:
-        rows = [r.report_row() for r in results]
-        with Path(args.report).open("w", newline="", encoding="utf-8") as handle:
+        report = Path(args.report)
+        typed = {r["name"]: r for r in read_decisions(report)} if report.is_file() else {}
+        rows = []
+        for r in results:
+            row = r.report_row()
+            old = typed.get(row["name"], {})
+            row["decision"], row["note"] = old.get("decision", ""), old.get("note", "")
+            rows.append(row)
+        with report.open("w", newline="", encoding="utf-8") as handle:
             writer = csv.DictWriter(handle, fieldnames=list(rows[0]) if rows else ["name"])
             writer.writeheader()
             writer.writerows(rows)
@@ -838,6 +846,63 @@ def cmd_journals_search_unmatched(args: argparse.Namespace, paths: Paths) -> int
     if args.write and added:
         write_journals(paths.journals, merged)
         print(f"wrote {paths.journals}: {added} journals now included")
+    return 0
+
+
+def cmd_journals_identify(args: argparse.Namespace, paths: Paths) -> int:
+    """Check the ISSN-less sources the maintainer said yes to (P18 task 3), and include the ones
+    that pass, harvested by source id."""
+    from commatlas.quality import read_decisions
+    from commatlas.sjr import apply_identity, check_identity, identity_targets, read_sjr_csv
+
+    search = Path(args.search) if args.search else paths.results / "title_search_unmatched.csv"
+    sjr_csv = Path(args.sjr_csv) if args.sjr_csv else None
+    if sjr_csv is None:
+        found = sorted(paths.external.glob("sjr_communication_*.csv"))
+        sjr_csv = found[-1] if found else None
+    for need, path in (("title-search file", search), ("SJR export", sjr_csv)):
+        if path is None or not path.is_file():
+            print(f"error: no {need} at {path or paths.external}", file=sys.stderr)
+            return EXIT_INPUT
+    journals = load_journals(paths.journals)
+    targets, problems = identity_targets(journals, read_decisions(search))
+    if problems:
+        print("\n".join(problems), file=sys.stderr)
+        return EXIT_INPUT
+    _, sjr_journals, _ = read_sjr_csv(sjr_csv)
+    coverage = {str(j.rank): j.coverage for j in sjr_journals}
+    print(f"{len(targets)} sources to check: a free source lookup and 1 credit per 100 works")
+    client = _client(args, paths, "identify")
+    today = f"{utc_now():%Y-%m-%d}"
+    identities = [
+        check_identity(client, j, sid, coverage=coverage.get(j.sjr_rank, ""), checked_on=today)
+        for j, sid in targets
+    ]
+    for i in identities:
+        prefix, share = i.top_prefix()
+        print(
+            f"  {'PASSES' if i.passes else 'fails':<6} {i.journal.name} = {i.source_id}: "
+            f"{len(i.works)} works, top DOI prefix {prefix or '-'} {share:.0%}, "
+            f"{i.in_coverage()} in SJR coverage {i.coverage or '?'}, "
+            f"publisher {i.publisher or '-'!r} vs SJR {i.journal.publisher or '-'!r}"
+        )
+        for problem in i.failures():
+            print(f"         {problem}")
+    if args.report:
+        rows = [i.report_row() for i in identities]
+        with Path(args.report).open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(rows[0]) if rows else ["name"])
+            writer.writeheader()
+            writer.writerows(rows)
+    merged, added = apply_identity(journals, identities)
+    problems = check_journals(merged)
+    if problems:
+        print("\n".join(problems), file=sys.stderr)
+        return EXIT_INPUT
+    print(f"{added} of {len(identities)} pass; the others are listed for the maintainer")
+    if args.write and added:
+        write_journals(paths.journals, merged)
+        print(f"wrote {paths.journals}: {added} journals now included, harvested by source id")
     return 0
 
 
@@ -1024,6 +1089,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--write", action="store_true", help="include the confident matches")
     p.add_argument("--report", help="write one row per search, with its best candidate, here")
     p.set_defaults(func=cmd_journals_search_unmatched)
+    p = jsub.add_parser(
+        "identify", help="check the ISSN-less sources said yes to, and include those that pass"
+    )
+    p.add_argument(
+        "--search", help="the title-search file (default results/title_search_unmatched.csv)"
+    )
+    p.add_argument("--sjr-csv", help="the SJR export (default: the newest in data/external/)")
+    p.add_argument("--report", help="write the identity table here")
+    p.add_argument("--write", action="store_true", help="include the sources that pass")
+    p.set_defaults(func=cmd_journals_identify)
     return parser
 
 
