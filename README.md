@@ -18,7 +18,7 @@ journal corpus from scratch. v1 will hold:
 The dataset will be published on Hugging Face and Zenodo with a DOI.
 
 ## Status
-Pre-release; the repository is private until v1. Sessions 1 and 2 (November 2026) built the
+Pre-release; the repository is private until v1. Sessions 1 to 3 (November 2026) built the
 following:
 
 - **The journal list** ([docs/journal-list.md](docs/journal-list.md)). It includes 488
@@ -34,6 +34,16 @@ following:
   and is not released.
 - **Normalization** to one Parquet row per work, with abstracts rebuilt from OpenAlex's
   inverted index, and a seeded sample for checking declared languages by hand.
+- **Data quality and scope (S3).**
+  - 3,509 works that OpenAlex misattributes to one journal are flagged through
+    `data/exclusions.csv`.
+  - Two journals are out of the tagging scope.
+  - Review lists for the maintainer are in `results/`.
+- **Codebook v0** ([docs/codebook.md](docs/codebook.md)), in
+  [reliacode](https://github.com/obadaKraishan/reliacode)'s format: topics collapsed from ICA's
+  divisions, and methods. It is a draft.
+- **A gold set** of 300 works and a 30-work pilot, seeded and weighted, ready for two human
+  coders.
 - **A draft data card** ([docs/data-card-draft.md](docs/data-card-draft.md)) and the license
   plan ([docs/licenses.md](docs/licenses.md)).
 

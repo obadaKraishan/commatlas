@@ -1,6 +1,6 @@
 # CommAtlas data card (draft)
 
-**DRAFT, 2026-11-11 (S1; updated in S2).** Nothing has been released. This card becomes the
+**DRAFT, 2026-11-11 (S1; updated in S2 and S3).** Nothing has been released. This card becomes the
 Hugging Face dataset card at the S5 release. Open decisions are marked **Decision**.
 
 ## Summary
@@ -27,54 +27,74 @@ what communication research studies, how it studies it, and how both change over
   previous release. A full re-pull through the API runs once a year. No snapshot is
   downloaded ([roadmap](roadmap.md)).
 
-## Contents after the S2 harvest (2026-11-11)
+## Contents after S3 (2026-11-11)
 These are the local, unreleased numbers. They cover works published from 2000-01-01 to
 2026-11-11 in the 488 included journals, harvested on 2026-11-11.
 
+**Exclusions.** 3,509 works are flagged in `data/exclusions.csv`. They are works that OpenAlex
+attributes to the source of the Journal of Media Literacy Education but that are other items
+of a university repository (P15 D2). They stay in the raw data and in the table, flagged, and
+every count below leaves them out.
+
 | | Works |
 |---|---|
-| **All works** (one row per OpenAlex id; no id came from two journals) | **351,907** |
-| From SJR journals / seeds / AEJMC division journals / former titles | 324,106 / 19,535 / 7,925 / 341 |
-| By SJR quartile: Q1 / Q2 / Q3 / Q4 / no quartile | 144,300 / 89,325 / 64,909 / 48,080 / 5,293 |
-| **Articles and reviews (the tagging scope, D5)** | **293,218** (291,695 articles, 1,523 reviews) |
-| Book reviews / paratext / editorials / conference papers / errata / other types | 33,262 / 10,154 / 9,251 / 3,199 / 1,139 / 1,684 |
+| **The dataset** (one row per OpenAlex id, not excluded) | **348,398** |
+| From SJR journals / seeds / AEJMC division journals / former titles | 320,597 / 19,535 / 7,925 / 341 |
+| Articles / reviews | 288,297 / 1,516 |
+| Book reviews / paratext / editorials / conference papers / errata / other types | 33,244 / 10,150 / 9,240 / 3,150 / 1,137 / 1,664 |
+| **In the tagging scope** (articles and reviews in the 486 journals with `tag_scope=yes`) | **284,598** |
+| **The gold-set population** (in scope, English, with an abstract) | **212,176** |
 
-**Abstracts.** 282,169 works (80.2%) have an abstract in OpenAlex. Coverage rises from 59%
+**The tagging scope (P15 D1).** Two included journals are harvested but out of the tagging
+scope: the ION GNSS+ satellite-navigation proceedings and Speech Communication. A review list
+of the 60 journals with the lowest share of works in OpenAlex's Communication subfield waits
+for the maintainer (`results/low_share_review.csv`).
+
+**Abstracts.** 279,026 works (80.1%) have an abstract in OpenAlex. Coverage rises from 59%
 (2000) to 89% (2025):
 
 | Years | 2000 | 2005 | 2010 | 2015 | 2020 | 2025 |
 |---|---|---|---|---|---|---|
 | Works with an abstract | 59% | 67% | 76% | 81% | 85% | 89% |
 
-253,670 articles and reviews (86.5%) have one.
+248,839 works in the tagging scope (87.4%) have one.
 
-**Licenses (D4), by the best open-access location's license.**
+**Licenses (D4), by the primary location's license** (the version of record, since P15 D5):
 
 | Group | Licenses (OpenAlex's strings) | Works | Share |
 |---|---|---|---|
-| Open: abstract text may ship | `cc-by` 55,428, `cc-by-sa` 3,019, `public-domain` 1,024 | 59,471 | 16.9% |
-| Not open: IDs, metadata, tags and the rebuild script only | `cc-by-nc-nd` 31,550, `cc-by-nc` 20,033, `other-oa` 7,564, `cc-by-nc-sa` 5,746, `cc-by-nd` 1,771 | 66,664 | 18.9% |
-| Not open: no license | (none) | 225,772 | 64.2% |
+| Open: abstract text may ship | `cc-by` 50,881, `cc-by-sa` 2,842, `public-domain` 1,069 | 54,792 | 15.7% |
+| Not open: NC or ND licenses, or `other-oa` | `cc-by-nc-nd` 28,377, `cc-by-nc` 19,548, `cc-by-nc-sa` 5,128, `cc-by-nd` 1,693, `other-oa` 1,624 | 56,370 | 16.2% |
+| Not open: no license | (none) | 237,236 | 68.1% |
 
-- **By the primary location's license**, the stricter reading, 56,499 works (16.1%) are open.
-- **In the tagging scope**, 50,468 articles and reviews have an abstract under an open
-  license. That is the number of abstracts the release could ship.
+- **By the best open-access location** (the S2 basis), 57,762 works would be open.
+- **In the tagging scope,** 46,244 works have an abstract under an open license, so the release
+  could ship that many abstracts.
 - OpenAlex gives no `cc0` string; CC0 works appear as `public-domain`.
 
 **Declared languages.** There are 68 of them:
 
 | Language | Works | Share |
 |---|---|---|
-| English | 301,941 | 85.8% |
-| Spanish | 23,265 | 6.6% |
-| Portuguese | 9,353 | 2.7% |
-| French | 4,589 | |
-| German | 3,410 | |
+| English | 298,485 | 85.7% |
+| Spanish | 23,259 | 6.7% |
+| Portuguese | 9,351 | 2.7% |
+| French | 4,575 | |
+| German | 3,403 | |
 | None declared | 1,740 | |
 
-A seeded sample of 50 articles and reviews is in `data/interim/language_check.csv`, waiting to
-be checked by hand. It is stratified by declared language (English, Spanish, Portuguese,
-French, and the rest pooled) and by decade.
+**The language check (P15 D7).**
+- **The check.** The maintainer checked a seeded, stratified sample of 50 articles and reviews
+  by hand: 3 or 4 per stratum, over 5 language groups × 3 decades.
+- **The result.** 2 were declared wrongly: one French that is Spanish, and one Lithuanian that
+  is English. Weighted by stratum size, the error rate is about **0.4%** overall: 0% for
+  English (0 of 12 checked) and 2.9% for the other languages.
+- **The caveat.** With so few checks per stratum this is rough, but it gives no sign that the
+  declared language misleads at scale.
+
+**SJR data (P15 D6).** The public card describes SJR membership and the edition only. The
+journal list uses the SCImago (SJR) 2025 Communication category, and SJR's quartile and rank
+stay internal until SCImago's terms for republishing them have been checked.
 
 ## What each record holds
 
@@ -90,14 +110,16 @@ These are the columns of the S2 normalized table (`data/interim/works.parquet`, 
 | `type` | article, review, book-review, editorial, paratext, erratum, letter, retraction, other |
 | `language` | As OpenAlex declares it. It is sometimes wrong: a JASIST 2025 study found 14.7% of hand-checked works were not in the declared language, so CommAtlas checks a seeded, stratified sample of 50 by hand (`data/interim/language_check.csv`) |
 | `source_id`, `source_name`, `source_issn_l` | The OpenAlex source of the work's primary location |
-| `journal_issn_l`, `journal_origin`, `journal_sjr_quartile` | The `journals.csv` row the work was harvested under: its ISSN-L, why the journal is listed (seed, aejmc_division, former_title or sjr) and its quartile in the SJR Communication category |
+| `journal_issn_l`, `journal_origin`, `journal_tag_scope` | The `journals.csv` row the work was harvested under: its ISSN-L, why the journal is listed (seed, aejmc_division, former_title or sjr, the last meaning it is in the SJR 2025 Communication category), and whether its works are tagged. The table also keeps the SJR quartile for internal use (stratifying the gold set); it is not part of the public record until SCImago's terms are checked (D6) |
+| `excluded`, `exclusion_rule` | Whether the work is excluded by `data/exclusions.csv`, and the rule. Excluded works are kept, flagged |
 | `author_count`, `author_ids`, `author_names` | For each author, in order: the OpenAlex author id and the display name, **as OpenAlex gives them**. Nothing more about authors; see the rule below |
 | `institution_countries` | The countries OpenAlex lists for the authors' institutions (`authorships[].countries`), each once, in order. These are places of work, not nationalities |
 | `primary_topic_id`, `primary_topic`, `primary_subfield_id`, `primary_subfield` | OpenAlex's primary topic and its subfield |
 | `cited_by_count` | As of the harvest date |
 | `is_oa`, `oa_status` | From OpenAlex's `open_access` |
 | `best_oa_license`, `primary_license` | The licenses OpenAlex gives for the best open-access location and for the primary location |
-| `license_group` | `open` when `best_oa_license` is CC BY, CC BY-SA, CC0 or public domain, else `not_open` (decision D4) |
+| `license_group` | `open` when `primary_license` is CC BY, CC BY-SA, CC0 or public domain, else `not_open` (decision D4; the primary location since D5) |
+| `landing_page_url` | The primary location's landing page |
 | `has_abstract`, `abstract`, `abstract_sha256` | The abstract rebuilt from OpenAlex's inverted index, and its SHA-256. Released only under the policy below |
 | `updated_date`, `harvest_run_id` | When OpenAlex last changed the record, and the harvest run it came from |
 
@@ -145,9 +167,9 @@ works into two groups:
 
 - **Kept locally either way.** Abstracts are kept locally for tagging, in the normalized
   table, which is never committed.
-- **Which license.** The license is the best open-access location's. The table also keeps
-  the primary location's license, so the stricter reading can be applied if a publisher
-  objects.
+- **Which license (P15 D5).** The license is the primary location's: the version of record,
+  whose abstract OpenAlex usually holds. The table also keeps the best open-access location's
+  license, which S2 used.
 
 The S1 comparison that led to this choice is below.
 

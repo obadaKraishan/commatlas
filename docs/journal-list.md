@@ -14,6 +14,8 @@ with these columns:
 | `origin` | Why the row is listed: `seed`, `aejmc_division`, `former_title`, `sjr` or `topic_share` |
 | `sjr_edition`, `sjr_quartile`, `sjr_rank` | The journal's place in the SCImago Journal Rank (SJR) "Communication" category: the edition year, the quartile in that category and the rank in it, when it is there |
 | `include` | `yes` (harvested), `pending` (waiting for the maintainer) or `no` |
+| `tag_scope` | For an included journal, whether its works are tagged: `yes` or `no` (P15 D1). An out-of-scope journal is still harvested. Blank for the others |
+| `tag_scope_reason` | Why a journal is out of the tagging scope |
 | `reason` | Why the row is there, and the evidence |
 
 Only `include=yes` rows are harvested. `uv run commatlas journals validate` checks the file
@@ -28,8 +30,12 @@ without the network, and CI runs it on every push. The checks are:
 - the rank is a positive whole number, and the edition a year
 - an `origin=sjr` row has an edition and a rank
 - a `topic_share` row is never included
+- every included row has `tag_scope` `yes` or `no`, no other row has one, and `no` needs a
+  reason
 
-**Status on 2026-11-11 (S2): 628 journals, 488 included, 140 excluded, 0 pending.**
+**Status on 2026-11-11 (S3): 628 journals, 488 included (486 in the tagging scope, 2 out of
+it), 140 excluded, 0 pending.** SJR quartiles and ranks are internal until SCImago's terms
+are checked (P15 D6); the quartile tables below are for internal use.
 
 | origin | yes | no | What it is |
 |---|---|---|---|
@@ -216,7 +222,61 @@ communication research in the narrow sense:
 
 D2 harvests them all. Whether to tag all of them is the S4 scope decision.
 
-## 4. The dropped topic-share rule (D2) and its evidence
+## 4. S3: tagging scope, title searches, data quality (P15)
+**Tagging scope (D1).** Two included journals are out of the tagging scope. Both stay
+harvested.
+- **ION GNSS+:** the proceedings of a satellite-navigation meeting; 6,107 works.
+- **Speech Communication:** speech science and speech technology; 2,501 works.
+
+**The low-share review, for the maintainer.** `results/low_share_review.csv` lists the 60
+included journals with the lowest share of works in OpenAlex's Communication subfield.
+- **Columns:** the share; the journal's works, articles and reviews, and years; its top three
+  subfields; empty `decision` and `note` columns.
+- **Ordering:** among equal shares, the larger journals come first.
+- **Coverage:** 126 of the 486 in-scope journals are below 1% and 242 below 5%, so the 60 do
+  not reach every near-zero journal. `commatlas quality --write --top N` extends the list, and
+  typed decisions are kept.
+- **What it contains:** Scopus files some non-communication titles under Communication, for
+  example *Learned Publishing*, *Digital Communications and Networks* and the *Journal of
+  Visualized Surgery*.
+
+**The discontinued journals (D3).** The 3 titles SJR marks "(discontinued)" stay included.
+
+**Title searches for the 17 unmatched journals (D4).** One OpenAlex source search per journal
+was run, 170 credits in all, on 2026-11-11. A match needed the name, an ISSN and the publisher
+to agree, and **none did**, so all 17 stay excluded.
+- **Same-name candidates without ISSNs.** Five candidates have the exact name but are OpenAlex
+  sources with no ISSN, so the ISSN check cannot pass. Taking any of them would need a harvest
+  by source id, which is for the maintainer to decide:
+  - *ZTE Communications*, a telecom engineering journal
+  - *Comunicazione Politica*
+  - *Reti, saperi, linguaggi*, whose publisher agrees
+  - the SNAMS conference, which is computer science
+  - *Visual Ethnography*
+- **The evidence:** `results/title_search_unmatched.csv`.
+
+**The data-quality pass (D2).** `commatlas quality` checks every included journal.
+- **JMLE.** The Journal of Media Literacy Education's source holds 4,066 works.
+  - 3,509 of them are flagged in `data/exclusions.csv`: 587 dated before 2009, and 2,922 with
+    neither JMLE's DOI prefix 10.23860 nor a page on the journal's own site. These are other
+    items of the University of Rhode Island's DigitalCommons repository, in 186 collections
+    (honors projects, dissertations…). The other 557 are kept.
+  - A report for OpenAlex is drafted in [openalex-report-jmle.md](openalex-report-jmle.md).
+- **The review signals.** `results/quality_review.csv` gives four signals per journal, for
+  review only:
+  - works before the SJR coverage start that lack the journal's main DOI prefix (46 journals)
+  - a DOI-prefix mix, with the main prefix under 80% (57)
+  - yearly volume outliers, above 3 × the median and 50 above it (43)
+  - DOI-less copies on repository hosts (3)
+- **Why the signals do not exclude.** SJR coverage often starts years after a journal's
+  founding. Across 265 journals, 50,713 works predate their Scopus coverage, and nearly all are
+  genuine: *Rhetoric & Public Affairs*, for example, has 700 such works, and all but one carry
+  its own DOI prefix. A publisher change also produces a prefix mix. JMLE is the only clear
+  misattribution found.
+- **How exclusions are applied.** All exclusions go through `data/exclusions.csv`, and
+  `normalize` flags the matching works.
+
+## 5. The dropped topic-share rule (D2) and its evidence
 In S1 a journal was proposed when it had at least 200 works since 2000 and more than 50% of
 its topic-classified works were in OpenAlex's Communication subfield (3315). It is dropped
 for two reasons.
@@ -265,12 +325,14 @@ Some core journals, measured in the S1 pool:
   `data/evidence/topic_share_candidates_2026-11-11.csv`.
 - `data/evidence/topic_share_pool_2026-11-11.csv` holds the 709 sources that were checked.
 
-## 5. Reproducing the list
+## 6. Reproducing the list
 ```bash
 uv run commatlas journals verify --write --report verify.csv     # free lookups (S1)
 uv run commatlas journals sjr --csv data/external/sjr_communication_2025.csv \
   --report sjr_match.csv --write                                  # free lookups (S2)
+uv run commatlas journals search-unmatched --report search.csv   # title searches (S3)
 uv run commatlas journals validate
+uv run commatlas quality --write     # exclusions and review lists, from the normalized table
 ```
 - **What is logged.** Every call is logged in `data/usage_log.csv`.
 - **What a re-run changes.** `journals sjr` is idempotent: a second run changes nothing.

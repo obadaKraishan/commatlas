@@ -20,6 +20,12 @@ All notable changes to this project are recorded here. The format follows
   not the best open-access location's (P15 D5). Both license columns stay. The summary gives
   the best-location split as `license_group_by_best_oa_location`.
 
+- **Docs (S3):**
+  - The data card: the S3 contents; the license split by primary location (D5); SJR membership
+    and edition only, with quartile and rank internal (D6); the language check (D7).
+  - `docs/licenses.md`, `docs/journal-list.md`, the roadmap, the README and CLAUDE.md.
+  - New: `docs/codebook.md` and `docs/openalex-report-jmle.md`.
+
 ### Added (S3)
 - `data/exclusions.csv` and `commatlas.exclusions`.
   - **The file:** one row per excluded work (`work_id`) or source (`source_id`), with the
