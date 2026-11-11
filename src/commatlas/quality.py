@@ -4,7 +4,8 @@
 
 - ``results/low_share_review.csv`` (decision D1 of prompt P15). It lists the included journals
   with the lowest share of works in OpenAlex's Communication subfield (3315), with their top
-  three subfields and an empty decision column for the maintainer.
+  three subfields and an empty decision column for the maintainer. A journal with a typed
+  decision stays on the list after the decision is applied (S3c).
 - ``results/quality_review.csv`` (D2). For each journal it gives the signals that can point to
   works attributed to the wrong source:
   - works dated before the journal's SJR coverage starts
@@ -28,7 +29,7 @@ import csv
 import re
 import statistics
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -96,8 +97,6 @@ LOW_SHARE_COLUMNS = [
     "subfield_3",
     "share_3",
     "gold_population",
-    "in_gold_v0",
-    "in_pilot_v0",
     "decision",
     "note",
 ]
@@ -237,6 +236,25 @@ def communication_shares(
     return per
 
 
+def low_share_columns(samples: Iterable[str] = ()) -> list[str]:
+    """The low-share review's columns: ``in_<sample>`` for each drawn sample (``gold_v0`` …),
+    placed before the decision and the note."""
+    return [*LOW_SHARE_COLUMNS[:-2], *(f"in_{s}" for s in samples), *LOW_SHARE_COLUMNS[-2:]]
+
+
+#: The numbers of a journal with no works left to count (for example, all excluded).
+NO_WORKS: dict[str, Any] = {
+    "works": 0,
+    "articles_reviews": 0,
+    "gold_population": 0,
+    "years": [],
+    "works_with_topic": 0,
+    "share": None,
+    "top": [],
+    "top_field": "",
+}
+
+
 def low_share_rows(
     journals: Sequence[Journal],
     shares: Mapping[str, Mapping[str, Any]],
@@ -245,14 +263,18 @@ def low_share_rows(
     below: float | None = None,
     sjr: Mapping[str, Any] | None = None,
     drawn: Mapping[str, Counter[str]] | None = None,
+    decided: Collection[str] = (),
 ) -> tuple[list[dict[str, Any]], list[Journal]]:
-    """The in-scope journals to review for a low Communication share, and the in-scope
-    journals with no works to compute a share from.
+    """The journals to review for a low Communication share, and the in-scope journals with no
+    works to compute a share from.
 
     With ``below``, every in-scope journal whose share is under it; otherwise the ``top`` with
-    the lowest share (ties: the larger journals first). Rows are then sorted by the OpenAlex
-    field of the journal's top subfield, and by size within a field. ``sjr`` maps an SJR rank
-    to its SJR entry (categories, areas); ``drawn`` maps a sample name to works per journal."""
+    the lowest share (ties: the larger journals first). Every included journal whose key is in
+    ``decided`` (a decision or a note is typed for it) is listed too, whatever its share or
+    scope is now, so that applying a decision never drops it from the file. Rows are then
+    sorted by the OpenAlex field of the journal's top subfield, and by size within a field.
+    ``sjr`` maps an SJR rank to its SJR entry (categories, areas); ``drawn`` maps a sample name
+    to works per journal."""
     in_scope = [j for j in journals if j.include == "yes" and j.tag_scope == "yes"]
     scored = [j for j in in_scope if shares.get(j.key, {}).get("share") is not None]
     no_works = [j for j in in_scope if j not in scored]
@@ -261,12 +283,15 @@ def low_share_rows(
         chosen = [j for j in scored if shares[j.key]["share"] < below]
     else:
         chosen = scored[: top if top is not None else len(scored)]
-    chosen.sort(key=lambda j: (shares[j.key]["top_field"] or "~", -shares[j.key]["works"]))
+    extra = set(decided) - {j.key for j in chosen}
+    chosen += [j for j in journals if j.include == "yes" and j.key in extra]
+    stats = {j.key: shares.get(j.key) or NO_WORKS for j in chosen}
+    chosen.sort(key=lambda j: (stats[j.key]["top_field"] or "~", -stats[j.key]["works"]))
     sjr = sjr or {}
     drawn = drawn or {}
     out = []
     for j in chosen:
-        s = shares[j.key]
+        s = stats[j.key]
         entry = sjr.get(j.sjr_rank) if j.sjr_rank else None
         row: dict[str, Any] = {
             "issn_l": j.key,
@@ -283,7 +308,7 @@ def low_share_rows(
             "first_year": min(s["years"]) if s["years"] else "",
             "last_year": max(s["years"]) if s["years"] else "",
             "works_with_topic": s["works_with_topic"],
-            "communication_share": f"{s['share']:.3f}",
+            "communication_share": f"{s['share']:.3f}" if s["share"] is not None else "",
         }
         for i in range(3):
             name, share = s["top"][i] if i < len(s["top"]) else ("", None)

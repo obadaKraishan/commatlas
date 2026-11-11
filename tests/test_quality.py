@@ -416,3 +416,63 @@ def test_cli_apply_review_is_a_dry_run_without_write(tmp_path, capsys):
         handle.write("2049-3630,Beta,bogus,\n")
     assert main(["--data-dir", str(data), "journals", "apply-review", "--write"]) == 2
     assert "nothing was changed" in capsys.readouterr().err
+
+
+# -- decided rows stay on the list (S3c) -----------------------------------------------------
+
+
+def test_a_decided_journal_stays_listed_after_its_decision_is_applied():
+    eng_out = ENG.updated(tag_scope="no", tag_scope_reason="maintainer review 2026-11-11")
+    rows = [work(f"We{i}", ENG, subfield=("2202", "Aerospace Engineering")) for i in range(4)]
+    rows += [work(f"Wc{i}", COMM) for i in range(5)]
+    shares = communication_shares(rows, excluded=set())
+    journals = [COMM, eng_out, EMPTY]
+    low, _ = low_share_rows(journals, shares, below=0.01)
+    assert low == []  # out of scope, so not listed without a decision
+    decided = {ENG.issn_l, EMPTY.issn_l, "9999-9999"}  # an unknown key is ignored
+    low, no_works = low_share_rows(journals, shares, below=0.01, decided=decided)
+    assert [r["name"] for r in low] == ["Engineering Journal", "Empty Journal"]
+    eng, empty = low
+    assert (eng["tag_scope"], eng["works"], eng["communication_share"]) == ("no", 4, "0.000")
+    assert (empty["works"], empty["communication_share"], empty["first_year"]) == (0, "", "")
+    assert empty["subfield_1"] == "" and no_works == [EMPTY]
+
+
+def test_low_share_columns_follow_the_samples():
+    from commatlas.quality import low_share_columns
+
+    columns = low_share_columns(["gold_v0", "gold_v1", "pilot_v0", "pilot_v1"])
+    assert columns[-6:] == [
+        "in_gold_v0",
+        "in_gold_v1",
+        "in_pilot_v0",
+        "in_pilot_v1",
+        "decision",
+        "note",
+    ]
+    assert low_share_columns()[-3:] == ["gold_population", "decision", "note"]
+
+
+def test_cli_quality_keeps_applied_decisions_and_a_new_sample(tmp_path, capsys):
+    data = tmp_path / "data"
+    eng_out = ENG.updated(tag_scope="no", tag_scope_reason="maintainer review 2026-11-11")
+    write_journals(data / "journals.csv", [COMM, eng_out])
+    (data / "interim").mkdir()
+    table(data / "interim", [work("W1", COMM), work("W2", ENG, subfield=("2202", "Aero"))])
+    review = tmp_path / "results" / "low_share_review.csv"
+    review.parent.mkdir()
+    review.write_text(
+        "issn_l,name,decision,note\n1050-3293,Engineering Journal,out_of_scope,engineering\n",
+        encoding="utf-8",
+    )
+    (data / "gold").mkdir()
+    for version, wid in (("v0", "W2"), ("v1", "W1")):
+        design = data / "gold" / f"samples_{version}.csv"
+        design.write_text(f"id,sample,seed\n{wid},gold,1\n", encoding="utf-8")
+    assert main(["--data-dir", str(data), "quality", "--write", "--below", "0.01"]) == 0
+    out = capsys.readouterr().out
+    assert "review list: 1 journals (0 in the tagging scope, 1 out of it)" in out
+    assert "(1 rows, 1 decisions kept)" in out
+    (row,) = list(csv.DictReader(review.open()))
+    assert (row["tag_scope"], row["decision"], row["note"]) == ("no", "out_of_scope", "engineering")
+    assert (row["in_gold_v0"], row["in_gold_v1"]) == ("1", "0")

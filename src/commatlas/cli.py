@@ -365,14 +365,15 @@ def cmd_quality(args: argparse.Namespace, paths: Paths) -> int:
     from commatlas.exclusions import load_exclusions, replace_rules, write_exclusions
     from commatlas.quality import (
         JMLE_RULES,
-        LOW_SHARE_COLUMNS,
         QUALITY_COLUMNS,
         QualityError,
         communication_shares,
         excluded_ids,
         jmle_exclusions,
         journal_diagnostics,
+        low_share_columns,
         low_share_rows,
+        read_decisions,
         read_rows,
         share_bands,
         write_review,
@@ -414,8 +415,20 @@ def cmd_quality(args: argparse.Namespace, paths: Paths) -> int:
             for d in csv.DictReader(handle):
                 key = f"{d['sample']}_{version}"
                 drawn.setdefault(key, Counter())[journal_of.get(d["id"], "")] += 1
+    review = paths.results / "low_share_review.csv"
+    decided = {
+        r.get("issn_l", "")
+        for r in (read_decisions(review) if review.is_file() else [])
+        if (r.get("decision") or "").strip() or (r.get("note") or "").strip()
+    }
     low, no_works = low_share_rows(
-        journals, shares, top=args.top, below=args.below, sjr=sjr_by_rank, drawn=drawn
+        journals,
+        shares,
+        top=args.top,
+        below=args.below,
+        sjr=sjr_by_rank,
+        drawn=drawn,
+        decided=decided,
     )
     diag = journal_diagnostics(rows, journals, coverage=coverage, excluded=excluded)
     rules = Counter(e.rule for e in merged)
@@ -425,10 +438,15 @@ def cmd_quality(args: argparse.Namespace, paths: Paths) -> int:
     flags = Counter(f for d in diag for f in d["flags"].split(";") if f)
     print(f"review flags (for a look, not exclusions): {dict(flags.most_common())}")
     if low:
-        shares_listed = sorted(float(r["communication_share"]) for r in low)
+        shares_listed = sorted(
+            float(r["communication_share"]) for r in low if r["communication_share"]
+        )
+        in_scope = sum(r["tag_scope"] == "yes" for r in low)
         print(
-            f"review list: {len(low)} in-scope journals, shares {shares_listed[0]:.3f} to "
-            f"{shares_listed[-1]:.3f}; {len(no_works)} in-scope journals have no works"
+            f"review list: {len(low)} journals ({in_scope} in the tagging scope, "
+            f"{len(low) - in_scope} out of it), shares "
+            + (f"{shares_listed[0]:.3f} to {shares_listed[-1]:.3f}" if shares_listed else "none")
+            + f"; {len(no_works)} in-scope journals have no works"
         )
     print(f"  {'share band':<12}{'journals':>9}{'works':>9}{'gold population':>17}")
     for band in share_bands(journals, shares):
@@ -444,11 +462,11 @@ def cmd_quality(args: argparse.Namespace, paths: Paths) -> int:
         )
     if args.write:
         write_exclusions(paths.exclusions, merged)
-        kept_low = write_review(paths.results / "low_share_review.csv", low, LOW_SHARE_COLUMNS)
+        kept_low = write_review(review, low, low_share_columns(sorted(drawn)))
         kept_q = write_review(paths.results / "quality_review.csv", diag, QUALITY_COLUMNS)
         print(
             f"wrote {paths.exclusions} ({len(merged)} rows), "
-            f"{paths.results / 'low_share_review.csv'} ({len(low)} rows, {kept_low} decisions "
+            f"{review} ({len(low)} rows, {kept_low} decisions "
             f"kept), {paths.results / 'quality_review.csv'} ({len(diag)} rows, {kept_q} kept)"
         )
     return 0
