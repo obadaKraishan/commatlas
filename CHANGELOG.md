@@ -6,6 +6,59 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed (S3c)
+- **The tagging scope after the maintainer's low-share review** (2026-11-11).
+  - **The decisions.** All 124 in-scope journals under 1% Communication share are decided: 40
+    keep and 84 out_of_scope, none excluded.
+  - **Applied.** `journals apply-review --write` set `tag_scope=no` for the 84, with the
+    reason "maintainer review 2026-11-11". They stay harvested.
+  - **Dialogue and Discourse** is kept by the maintainer's decision, where the planner
+    suggested out_of_scope, and its note says so.
+- **Comunicazione Politica and Visual Ethnography are included** by OpenAlex source id, on
+  the maintainer's decision on the identity evidence.
+  - **The gate.** Both fail it, with a DOI prefix under 80% and no OpenAlex publisher. The
+    gate itself is unchanged for other sources.
+  - **A merged row.** Comunicazione Politica's S1 topic-share row held the same source, so it
+    is merged into its SJR row with its evidence.
+- **The journal list:** 627 rows, 491 included (405 in the tagging scope, 86 out of it), 136
+  excluded. 485 of the 499 SJR 2025 Communication journals are included.
+- **Codebook v0.2** (`codebooks/commatlas_v0.yaml`, the file name kept; hash
+  `sha256:974d23ab…c1a3304`), before any coding:
+  - **`not_communication`,** a main-topic code for a work that is not communication research.
+    `other` is now only communication research that fits no category, and a
+    `not_communication` work has `none` for both secondary topics.
+  - **Two flags dropped,** `method_mixed_methods` and `method_theoretical`, leaving 16
+    variables. `primary_method` is `theoretical` if and only if the work is
+    `not_empirical`; `mixed_methods` needs two or more flags present and integrated
+    results; any other main method is a flag marked present.
+  - **`media_effects`** is "Media and message effects, and communication psychology", with
+    persuasion and message effects outside a listed domain.
+  - **Misinformation** gets a decision rule: its domain first.
+  - **No prompt numbers** in the YAML comments or `docs/codebook.md`.
+  - **The reliability plan** (`docs/codebook.md`): the secondary topics are analyzed as a set,
+    and every other variable gets its own alpha.
+  - **The provenance** stays `llm_drafted`.
+- **`coding check`** applies the v0.2 rules. The xlsx `about` sheet repeats the main-method
+  rules. The coder guide is regenerated from v0.2 on US Letter paper, 12 pages.
+- **The SCImago permission draft** says 485 of the 499 journals are in the list (483 before).
+
+### Added (S3c)
+- **`commatlas journals include-source SID... --decided-on DATE [--write]`** includes
+  ISSN-less sources that fail the identity gate, on the maintainer's decision.
+  - **What it reads:** the `decision=yes` rows of the title-search file and the identity
+    table. It makes no network call and is a dry run by default.
+  - **The merge.** An excluded S1 topic-share row that holds the same source id is merged in,
+    with its evidence, so each source is on one row.
+
+### Fixed (S3c)
+- **Applied decisions are kept.** `quality --write` no longer drops reviewed journals once
+  their decision is applied: every journal with a typed decision stays on the low-share list.
+- **No crash on a second design file.** `quality --write` no longer fails once a second
+  design file exists (`samples_v1.csv`): the `in_<sample>` columns follow the design files
+  present.
+- **`docs/journal-list.md`** described the old 60-journal low-share list. It now describes
+  the 124 journals and their decisions.
+
 ### Changed (S3b)
 - `normalize` adds `primary_field_id` and `primary_field`, the OpenAlex field of the primary
   topic. `commatlas.sjr` reads SJR's `Areas` column.
