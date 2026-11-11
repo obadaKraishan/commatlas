@@ -31,6 +31,7 @@ def data(tmp_path, monkeypatch):
                 "ICA",
                 "yes",
                 "ICA journal",
+                origin="seed",
             ),
             Journal(
                 "Pending Journal",
@@ -41,9 +42,18 @@ def data(tmp_path, monkeypatch):
                 "AEJMC division (Law)",
                 "pending",
                 "division journal",
+                origin="aejmc_division",
             ),
             Journal(
-                "Unresolved", "", ("1077-6990",), "", "", "NCA", "pending", "not looked up yet"
+                "Unresolved",
+                "",
+                ("1077-6990",),
+                "",
+                "",
+                "NCA",
+                "pending",
+                "not looked up yet",
+                origin="seed",
             ),
         ],
     )

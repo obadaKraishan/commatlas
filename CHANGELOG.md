@@ -6,6 +6,13 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- `data/journals.csv` has twelve columns. `origin` (seed, aejmc_division, former_title, sjr or
+  topic_share) and the journal's SJR edition, quartile and rank in the Communication category
+  join the eight S1 columns. `journals validate` checks them (an origin from the list, Q1 to
+  Q4, a positive rank, an edition year, no included topic_share row) and prints counts by
+  origin and include.
+
 ### Added
 - Project scaffold: uv and hatchling with a src layout, Python 3.10 or later, Apache-2.0, ruff
   and pytest. Runtime dependencies are pyalex (it builds the OpenAlex queries) and requests

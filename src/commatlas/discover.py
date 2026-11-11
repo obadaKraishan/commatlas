@@ -205,6 +205,7 @@ class Candidate:
             association="",
             include="pending",
             reason=reason,
+            origin="topic_share",
         )
 
 

@@ -33,6 +33,7 @@ from commatlas.harvest import (
     works_query,
 )
 from commatlas.journals import (
+    ORIGINS,
     JournalListError,
     find_journal,
     load_journals,
@@ -169,6 +170,11 @@ def cmd_journals_validate(args: argparse.Namespace, paths: Paths) -> int:
     journals = load_journals(paths.journals)
     counts = {v: sum(1 for j in journals if j.include == v) for v in ("yes", "pending", "no")}
     print(f"{paths.journals}: {len(journals)} journals OK ({counts})")
+    print(f"  {'origin':<15}{'yes':>6}{'pending':>9}{'no':>6}")
+    for origin in ORIGINS:
+        row = [sum(1 for j in journals if j.origin == origin and j.include == v) for v in counts]
+        if any(row):
+            print(f"  {origin:<15}{row[0]:>6}{row[1]:>9}{row[2]:>6}")
     return 0
 
 

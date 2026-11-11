@@ -26,7 +26,7 @@ WORKS = re.compile(r"https://api\.openalex\.org/works\?.*")
 
 
 def journal(name, issn_l, issns, sid="", include="yes"):
-    return Journal(name, issn_l, tuple(issns), sid, "", "ICA", include, "seed")
+    return Journal(name, issn_l, tuple(issns), sid, "", "ICA", include, "seed", origin="seed")
 
 
 def source(sid, name, issn_l, issns, publisher="Oxford University Press", societies=()):

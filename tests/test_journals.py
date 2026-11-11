@@ -24,6 +24,7 @@ def journal(**changes):
         "association": "ICA",
         "include": "yes",
         "reason": "ICA journal",
+        "origin": "seed",
     }
     base.update(changes)
     return Journal(**base)
@@ -128,3 +129,87 @@ def test_find_journal_by_any_issn():
     rows = [journal()]
     assert find_journal(rows, "14602466") == rows[0]
     assert find_journal(rows, "0000-0000") is None
+
+
+def test_the_header_has_the_origin_and_sjr_columns():
+    assert COLUMNS == [
+        "name",
+        "issn_l",
+        "issns",
+        "openalex_source_id",
+        "publisher",
+        "association",
+        "origin",
+        "sjr_edition",
+        "sjr_quartile",
+        "sjr_rank",
+        "include",
+        "reason",
+    ]
+
+
+def test_sjr_columns_round_trip(tmp_path):
+    path = tmp_path / "journals.csv"
+    row = journal(origin="sjr", sjr_edition="2025", sjr_quartile="Q1", sjr_rank="7")
+    write_journals(path, [row])
+    assert load_journals(path)[0] == row
+
+
+def test_lower_case_quartile_and_origin_are_normalized(tmp_path):
+    path = tmp_path / "journals.csv"
+    write_journals(
+        path, [journal(origin="SJR", sjr_edition="2025", sjr_quartile="q2", sjr_rank="3")]
+    )
+    loaded = load_journals(path)[0]
+    assert (loaded.origin, loaded.sjr_quartile) == ("sjr", "Q2")
+
+
+def test_origin_and_sjr_problems():
+    rows = [
+        journal(origin=""),
+        journal(
+            name="B",
+            issn_l="1050-3293",
+            issns=("1050-3293",),
+            openalex_source_id="S2",
+            origin="sjr",
+        ),
+        journal(
+            name="C",
+            issn_l="1077-6990",
+            issns=("1077-6990",),
+            openalex_source_id="S3",
+            origin="sjr",
+            sjr_edition="25",
+            sjr_quartile="Q5",
+            sjr_rank="0",
+        ),
+        journal(
+            name="D",
+            issn_l="1522-6379",
+            issns=("1522-6379",),
+            openalex_source_id="S4",
+            origin="seed",
+            sjr_quartile="Q1",
+        ),
+        journal(
+            name="E",
+            issn_l="0360-3989",
+            issns=("0360-3989",),
+            openalex_source_id="S5",
+            origin="topic_share",
+        ),
+    ]
+    text = "\n".join(check_journals(rows))
+    assert "line 2 (Journal of Communication): origin is ''" in text
+    assert "line 3 (B): an origin=sjr journal needs sjr_edition and sjr_rank" in text
+    assert "line 4 (C): sjr_edition '25' is not a year" in text
+    assert "line 4 (C): sjr_quartile 'Q5' is not Q1 to Q4" in text
+    assert "line 4 (C): sjr_rank '0' is not a positive whole number" in text
+    assert "line 5 (D): an SJR rank or quartile needs sjr_edition" in text
+    assert "line 6 (E): a topic_share journal cannot be include=yes" in text
+
+
+def test_a_retired_topic_share_row_is_valid_as_no():
+    row = journal(origin="topic_share", include="no", reason="replaced by the SJR rule")
+    assert check_journals([row]) == []

@@ -1,6 +1,6 @@
 """The journal list, ``data/journals.csv``: which OpenAlex sources CommAtlas harvests.
 
-One row per journal, with eight columns:
+One row per journal, with twelve columns:
 
 - ``name``
 - ``issn_l``: the linking ISSN
@@ -8,6 +8,10 @@ One row per journal, with eight columns:
 - ``openalex_source_id``: the short form, ``S123``
 - ``publisher``
 - ``association``
+- ``origin``: why the row is in the list, one of ``ORIGINS``
+- ``sjr_edition``, ``sjr_quartile``, ``sjr_rank``: the journal's place in the SCImago Journal
+  Rank (SJR) "Communication" category, when it is in it: the edition year, the quartile in
+  that category, and the rank in that category
 - ``include``: ``yes``, ``no`` or ``pending``
 - ``reason``
 
@@ -29,12 +33,25 @@ COLUMNS = [
     "openalex_source_id",
     "publisher",
     "association",
+    "origin",
+    "sjr_edition",
+    "sjr_quartile",
+    "sjr_rank",
     "include",
     "reason",
 ]
 INCLUDE_VALUES = ("yes", "no", "pending")
+#: Why a row is in the list:
+#: - ``seed``: a journal published by ICA, NCA or AEJMC
+#: - ``aejmc_division``: a journal of an AEJMC division or interest group
+#: - ``former_title``: a former title of a seed, kept for the run since 2000
+#: - ``sjr``: a journal in the SJR "Communication" subject category
+#: - ``topic_share``: an S1 proposal from the dropped topic-share rule, kept as include=no
+ORIGINS = ("seed", "aejmc_division", "former_title", "sjr", "topic_share")
+QUARTILES = ("Q1", "Q2", "Q3", "Q4")
 _ISSN = re.compile(r"^\d{4}-\d{3}[\dX]$")
 _SOURCE_ID = re.compile(r"^S\d+$")
+_EDITION = re.compile(r"^(19|20)\d\d$")
 
 
 class JournalListError(ValueError):
@@ -76,6 +93,10 @@ class Journal:
     association: str
     include: str
     reason: str
+    origin: str = ""
+    sjr_edition: str = ""
+    sjr_quartile: str = ""
+    sjr_rank: str = ""
 
     @property
     def harvest_issns(self) -> tuple[str, ...]:
@@ -91,6 +112,10 @@ class Journal:
             "openalex_source_id": self.openalex_source_id,
             "publisher": self.publisher,
             "association": self.association,
+            "origin": self.origin,
+            "sjr_edition": self.sjr_edition,
+            "sjr_quartile": self.sjr_quartile,
+            "sjr_rank": self.sjr_rank,
             "include": self.include,
             "reason": self.reason,
         }
@@ -110,6 +135,10 @@ def _journal_from_row(row: dict[str, str]) -> Journal:
         association=(row.get("association") or "").strip(),
         include=(row.get("include") or "").strip().lower(),
         reason=(row.get("reason") or "").strip(),
+        origin=(row.get("origin") or "").strip().lower(),
+        sjr_edition=(row.get("sjr_edition") or "").strip(),
+        sjr_quartile=(row.get("sjr_quartile") or "").strip().upper(),
+        sjr_rank=(row.get("sjr_rank") or "").strip(),
     )
 
 
@@ -157,6 +186,27 @@ def check_journals(journals: Sequence[Journal], *, first_line: int = 2) -> list[
             problems.append(f"{where}: an include=yes journal needs an ISSN-L and a source id")
         if j.include in ("no", "pending") and not j.reason:
             problems.append(f"{where}: a {j.include} journal needs a reason")
+        problems.extend(f"{where}: {p}" for p in _origin_problems(j))
+    return problems
+
+
+def _origin_problems(j: Journal) -> list[str]:
+    """Problems with the origin and SJR columns of one row."""
+    problems: list[str] = []
+    if j.origin not in ORIGINS:
+        problems.append(f"origin is {j.origin!r}; use one of {', '.join(ORIGINS)}")
+    if j.sjr_edition and not _EDITION.match(j.sjr_edition):
+        problems.append(f"sjr_edition {j.sjr_edition!r} is not a year")
+    if j.sjr_quartile and j.sjr_quartile not in QUARTILES:
+        problems.append(f"sjr_quartile {j.sjr_quartile!r} is not Q1 to Q4")
+    if j.sjr_rank and not (j.sjr_rank.isdigit() and int(j.sjr_rank) > 0):
+        problems.append(f"sjr_rank {j.sjr_rank!r} is not a positive whole number")
+    if (j.sjr_rank or j.sjr_quartile) and not j.sjr_edition:
+        problems.append("an SJR rank or quartile needs sjr_edition")
+    if j.origin == "sjr" and not (j.sjr_edition and j.sjr_rank):
+        problems.append("an origin=sjr journal needs sjr_edition and sjr_rank")
+    if j.origin == "topic_share" and j.include == "yes":
+        problems.append("a topic_share journal cannot be include=yes (the rule was dropped)")
     return problems
 
 
