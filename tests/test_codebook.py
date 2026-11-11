@@ -12,7 +12,7 @@ CODEBOOK = ROOT / DEFAULT_CODEBOOK
 
 def test_the_codebook_is_valid_reliacode():
     cb = load(CODEBOOK)
-    assert cb.name == "commatlas" and cb.version == "0.1" and len(cb.variables) == 18
+    assert cb.name == "commatlas" and cb.version == "0.2" and len(cb.variables) == 16
 
 
 def test_the_recorded_hash_matches_the_file():
@@ -26,12 +26,15 @@ def test_the_recorded_hash_matches_the_file():
 def test_topics_secondary_topics_and_methods_fit_together():
     cb = load(CODEBOOK)
     primary = cb.variable("primary_topic").codes
-    assert len(primary) == 23 and primary[-1] == "other" and "none" not in primary
+    assert len(primary) == 24 and primary[-2:] == ("other", "not_communication")
+    assert "none" not in primary
+    topics = tuple(c for c in primary if c != "not_communication")  # the main topic only
     for name in ("secondary_topic_1", "secondary_topic_2"):
-        assert cb.variable(name).codes == ("none", *primary)
+        assert cb.variable(name).codes == ("none", *topics)
     methods = cb.variable("primary_method").codes
     flags = [v.name.removeprefix("method_") for v in cb.variables if v.name.startswith("method_")]
-    assert sorted(methods) == sorted(flags) and len(flags) == 13
+    assert len(flags) == 11 and "mixed_methods" not in flags and "theoretical" not in flags
+    assert sorted(methods) == sorted([*flags, "mixed_methods", "theoretical"])
     for v in cb.variables:
         if v.name.startswith("method_"):
             assert v.codes == ("present", "absent")
@@ -82,7 +85,7 @@ def test_every_ica_2027_unit_maps_to_one_topic():
     where: dict[str, list[str]] = {}
     for c in cb.variable("primary_topic").categories:
         assert "verify against icahdq.org" not in c.definition, c.code
-        if c.code == "other":
+        if c.code in ("other", "not_communication"):
             continue
         assert "ICA unit" in c.definition, c.code  # "ICA unit(s): …" or "Not an ICA unit"
         named = c.definition.split("ICA unit", 1)[1]
@@ -97,7 +100,7 @@ def test_every_ica_2027_unit_maps_to_one_topic():
 def test_coding_columns_and_label():
     cb = load(CODEBOOK)
     assert coding_columns(cb)[:3] == ["primary_topic", "secondary_topic_1", "secondary_topic_2"]
-    assert label(cb) == f"commatlas v0.1 {cb.content_hash()}"
+    assert label(cb) == f"commatlas v0.2 {cb.content_hash()}"
 
 
 def test_cli_codebook(capsys, tmp_path, monkeypatch):
@@ -119,3 +122,12 @@ def test_a_bad_codebook_lists_its_problems(tmp_path):
         assert exc.problems
     else:  # pragma: no cover
         raise AssertionError("expected a CodebookError")
+
+
+def test_published_codebook_files_carry_no_internal_numbers():
+    """The YAML, its page and the coder guide are published with the dataset, so they name no
+    prompt, report or decision numbers of the development notes."""
+    files = [CODEBOOK, ROOT / "docs" / "codebook.md", ROOT / "docs" / "share" / "coder-guide.html"]
+    for path in files:
+        found = re.findall(r"\b[PRD]\d{1,2}\b", path.read_text(encoding="utf-8"))
+        assert not found, (path.name, found)

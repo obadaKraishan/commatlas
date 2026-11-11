@@ -40,6 +40,8 @@ WIDTHS = {"id": 13, "title": 45, "abstract": 90, "notes": 35}
 METHOD_PREFIX = "method_"
 #: The prefilled value of the method flags.
 FLAG_DEFAULT = "absent"
+#: Codes that the cross-variable rules name (codebook v0.2).
+NOT_COMMUNICATION, THEORETICAL, MIXED_METHODS = "not_communication", "theoretical", "mixed_methods"
 PROVENANCE = "human_written"
 SHEET_NAME, CODES_NAME, ABOUT_NAME = "coding", "codes", "about"
 CODER_RE = re.compile(r"^[A-Za-z]{2,4}$")
@@ -223,6 +225,11 @@ def write_xlsx(
             "method flags",
             f'They start as "{FLAG_DEFAULT}". Set each method the work uses to "present".',
         ),
+        (
+            "main method",
+            "theoretical only for a not_empirical work; mixed_methods only when two or more "
+            "method flags are present; otherwise a method whose flag is present.",
+        ),
         ("notes", "Remarks go in the notes column, never in a code cell."),
     ):
         about.append(list(line))
@@ -265,22 +272,42 @@ class CheckResult:
 
 def rule_problems(values: Mapping[str, str]) -> list[tuple[str, str]]:
     """The cross-variable rules reliacode cannot express yet (docs/codebook.md), over the valid
-    codes of one row. A rule whose variables are not coded yet is skipped."""
+    codes of one row. A rule is skipped while the variables it compares are not coded; the
+    mixed_methods rule counts the method flags marked present.
+
+    - The secondary topics differ from the primary topic and from each other, unless none, and
+      secondary_topic_2 is none when secondary_topic_1 is.
+    - A not_communication work has none for both secondary topics.
+    - primary_method is theoretical if and only if the work is not_empirical.
+    - mixed_methods needs at least two flags marked present; any other main method is a method
+      whose flag is present.
+    """
     out = []
     primary = values.get("primary_topic", "")
     s1, s2 = values.get("secondary_topic_1", ""), values.get("secondary_topic_2", "")
     for name, code in (("secondary_topic_1", s1), ("secondary_topic_2", s2)):
         if code and code != "none" and code == primary:
             out.append((name, f"repeats primary_topic ({code})"))
+        elif code and code != "none" and primary == NOT_COMMUNICATION:
+            out.append((name, f"is {code}, but a {NOT_COMMUNICATION} work has no secondary topic"))
     if s1 and s2 and s2 != "none" and s1 == s2:
         out.append(("secondary_topic_2", f"repeats secondary_topic_1 ({s2})"))
     if s1 == "none" and s2 and s2 != "none":
         out.append(("secondary_topic_2", "is a topic while secondary_topic_1 is none"))
-    method = values.get("primary_method", "")
-    if method and values.get(f"{METHOD_PREFIX}{method}") == "absent":
-        out.append(("primary_method", f"is {method}, but {METHOD_PREFIX}{method} is absent"))
-    if values.get("empirical") == "not_empirical" and method and method != "theoretical":
-        out.append(("primary_method", f"is {method}, but a not_empirical work is theoretical"))
+    method, empirical = values.get("primary_method", ""), values.get("empirical", "")
+    if method == THEORETICAL:
+        if empirical == "empirical":
+            out.append(("primary_method", "is theoretical, which is only for a not_empirical work"))
+    elif method:
+        if empirical == "not_empirical":
+            out.append(("primary_method", f"is {method}, but a not_empirical work is theoretical"))
+        if method == MIXED_METHODS:
+            n = sum(1 for v, c in values.items() if v.startswith(METHOD_PREFIX) and c == "present")
+            if n < 2:
+                message = f"is mixed_methods, which needs two or more flags present; present: {n}"
+                out.append(("primary_method", message))
+        elif values.get(f"{METHOD_PREFIX}{method}") == "absent":
+            out.append(("primary_method", f"is {method}, but {METHOD_PREFIX}{method} is absent"))
     return out
 
 
@@ -367,7 +394,7 @@ def check_rows(
 # -- the coder guide ---------------------------------------------------------------------------
 
 GUIDE_STYLE = """
-@page { size: A4; margin: 18mm 16mm; }
+@page { size: letter; margin: 0.7in 0.65in; }
 body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 10.5pt;
   line-height: 1.45; color: #111; background: #fff; max-width: 52em; margin: 0 auto;
   padding: 0 16px; }
@@ -397,8 +424,8 @@ GUIDE_INSTRUCTIONS = [
     "Code only what the title and the abstract say. Do not look up the full text, the journal "
     "or the authors, and never record or guess anything about the authors.",
     "Remarks go in the <b>notes</b> column, never in a code cell: for example "
-    "<i>not communication research</i>, <i>thin abstract</i>, the name of an "
-    "<code>other</code> method, or a doubt you want to discuss later.",
+    "<i>thin abstract</i>, the name of an <code>other</code> method, or a doubt you want to "
+    "discuss later.",
     "<b>Do not discuss codes with the other coder</b> until both of you have finished and sent "
     "your sheets. The gold set measures how well two independent coders agree.",
     "Do not edit the id, title or abstract cells, and do not add, delete, sort or reorder rows "
@@ -430,6 +457,21 @@ def _categories(categories: Sequence[Any]) -> str:
     return "<table><tr><th>Code</th><th>Meaning</th></tr>" + "".join(rows) + "</table>"
 
 
+def _base_of(
+    codes: Sequence[str], seen: Mapping[tuple[str, ...], str]
+) -> tuple[str, list[str]] | None:
+    """A variable already shown whose codes are ``codes`` plus at most two more, in the same
+    order: its name, and the codes that ``codes`` leaves out."""
+    for known, name in seen.items():
+        if (
+            codes
+            and [c for c in known if c in codes] == list(codes)
+            and len(known) - len(codes) <= 2
+        ):
+            return name, [c for c in known if c not in codes]
+    return None
+
+
 def _variable(v: Any, seen: dict[tuple[str, ...], str]) -> str:
     parts = [
         f"<h3><code>{_esc(v.name)}</code>: {_esc(v.label)}</h3>",
@@ -442,11 +484,15 @@ def _variable(v: Any, seen: dict[tuple[str, ...], str]) -> str:
     codes = tuple(v.codes)
     if codes in seen:
         parts.append(f"<p>Codes: the same as <code>{_esc(seen[codes])}</code>.</p>")
-    elif codes[1:] in seen:
+    elif (base := _base_of(codes[1:], seen)) is not None:
+        name, left_out = base
         first = v.categories[0]
+        but = (
+            ", except " + ", ".join(f"<code>{_esc(c)}</code>" for c in left_out) if left_out else ""
+        )
         parts.append(
             f"<p>Codes: <code>{_esc(first.code)}</code> ({_esc(first.definition)}), then the "
-            f"codes of <code>{_esc(seen[codes[1:]])}</code>.</p>"
+            f"codes of <code>{_esc(name)}</code>{but}.</p>"
         )
         seen[codes] = v.name
     else:
@@ -506,10 +552,14 @@ def guide_html(codebook: Any, *, codebook_label: str, generated_on: str) -> str:
         "from each other, unless they are <code>none</code></li>"
         "<li><code>secondary_topic_2</code> is <code>none</code> when "
         "<code>secondary_topic_1</code> is <code>none</code></li>"
-        "<li><code>primary_method</code> is one of the methods whose flag is "
-        "<code>present</code></li>"
-        "<li>a <code>not_empirical</code> work has <code>theoretical</code> as its main "
-        "method</li></ul>"
+        "<li>a <code>not_communication</code> work has <code>none</code> for both secondary "
+        "topics</li>"
+        "<li><code>primary_method</code> is <code>theoretical</code> if and only if the work is "
+        "<code>not_empirical</code></li>"
+        "<li><code>primary_method</code> is <code>mixed_methods</code> only when at least two "
+        "method flags are <code>present</code></li>"
+        "<li>any other <code>primary_method</code> is a method whose flag is "
+        "<code>present</code></li></ul>"
     )
     refs = "".join(f"<li>{_esc(r)}</li>" for r in codebook.references or ())
     if refs:

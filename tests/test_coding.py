@@ -154,7 +154,7 @@ def test_coding_sheet_writes_an_xlsx_with_range_dropdowns(tmp_path, monkeypatch,
     assert ws.freeze_panes == "B2" and ws["E2"].alignment.wrap_text  # E: abstract
     assert wb["codes"].sheet_state == "hidden"
     validations = ws.data_validations.dataValidation
-    assert len(validations) == len(variables) == 18
+    assert len(validations) == len(variables) == 16
     for dv, v in zip(validations, cb.variables, strict=True):
         col = get_column_letter(header.index(v.name) + 1)
         assert dv.type == "list" and str(dv.sqref) == f"{col}2:{col}7"
@@ -163,6 +163,7 @@ def test_coding_sheet_writes_an_xlsx_with_range_dropdowns(tmp_path, monkeypatch,
         cells = wb["codes"][first.replace("$", "") : last.replace("$", "")]
         assert [row[0].value for row in cells] == list(v.codes)
     assert label(cb) in [c.value for c in wb["about"]["B"]]
+    assert "main method" in [c.value for c in wb["about"]["A"]]
     assert main(args) == 2 and "pass --force" in capsys.readouterr().err
     assert main([*args, "--force"]) == 0
     ws["F2"] = "health"  # F: primary_topic
@@ -217,7 +218,23 @@ def test_rule_problems():
         ("primary_method", "is survey, but a not_empirical work is theoretical")
     ]
     theory = {"empirical": "not_empirical", "primary_method": "theoretical"}
-    assert rule_problems({**theory, "method_theoretical": "present"}) == []
+    assert rule_problems(theory) == []
+    assert rule_problems({**theory, "empirical": "empirical"}) == [
+        ("primary_method", "is theoretical, which is only for a not_empirical work")
+    ]
+    mixed = {**ok, "primary_method": "mixed_methods", "method_interviews_focus_groups": "present"}
+    assert rule_problems(mixed) == []
+    assert rule_problems({**mixed, "method_survey": "absent"}) == [
+        ("primary_method", "is mixed_methods, which needs two or more flags present; present: 1")
+    ]
+    assert rule_problems({**mixed, "empirical": "not_empirical"}) == [
+        ("primary_method", "is mixed_methods, but a not_empirical work is theoretical")
+    ]
+    off = {"primary_topic": "not_communication", "secondary_topic_1": "health"}
+    assert rule_problems({**off, "secondary_topic_2": "none"}) == [
+        ("secondary_topic_1", "is health, but a not_communication work has no secondary topic")
+    ]
+    assert rule_problems({**off, "secondary_topic_1": "none", "secondary_topic_2": "none"}) == []
 
 
 def test_coding_check_passes_a_blank_sheet_and_counts_what_is_not_coded(
@@ -232,7 +249,7 @@ def test_coding_check_passes_a_blank_sheet_and_counts_what_is_not_coded(
     assert main(args) == 0
     out = capsys.readouterr().out
     assert "pilot_v0_OK.xlsx: 2 rows, sample pilot (2 works in the design), coder OK" in out
-    assert "not coded: 10 of 36 cells" in out and "no problems" in out  # 5 per row; 13 flags set
+    assert "not coded: 10 of 32 cells" in out and "no problems" in out  # 5 per row; 11 flags set
     assert main([*args, "--complete"]) == 1
     out = capsys.readouterr().out
     assert "primary_topic: is not coded" in out and "Invented" not in out
@@ -325,6 +342,9 @@ def test_coding_guide_writes_the_html_and_prints_a_pdf(tmp_path, monkeypatch, ca
     assert all(f"<code>{v.name}</code>" in page for v in cb.variables)
     assert "Example (invented)" in page and "verify against" not in page
     assert "Codes: <code>none</code>" in page  # the secondary topics refer to the main topic
+    assert "the codes of <code>primary_topic</code>, except <code>not_communication</code>" in page
+    assert "size: letter" in page and "if and only if the work is" in page
+    assert "not communication research</i>" not in page  # a code now, not a note
     assert "https://" not in page.split("<h2>References</h2>")[0]  # no external resources
 
     def fake_run(cmd, **kwargs):

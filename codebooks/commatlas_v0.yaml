@@ -1,17 +1,25 @@
-# CommAtlas codebook v0.1: the topic and the method of a communication research work.
+# CommAtlas codebook v0.2: the topic and the method of a communication research work.
 #
 # Format: reliacode's codebook format (github.com/obadaKraishan/reliacode, commit 5fc23ba).
 # Validate it and print its content hash with `uv run commatlas codebook`.
 #
-# Provenance: llm_drafted (drafted with Claude Code, Claude Opus 5.5, on 2026-11-11 for prompt
-# P15). It has not yet been reviewed by the maintainer, so it is not yet llm_drafted_human_edited
-# or llm_drafted_human_validated.
+# Provenance: llm_drafted (drafted with Claude Code, Claude Opus 5.5, on 2026-11-11). It has not
+# yet been reviewed by the maintainer, so it is not yet llm_drafted_human_edited or
+# llm_drafted_human_validated.
 #
 # The topic categories collapse the divisions and interest groups of the International
 # Communication Association (ICA). The unit names are ICA's 34 units for ICA 2027 (28 divisions
 # and 6 interest groups), from https://www.icahdq.org/mpage/ICA27-calls-for-papers, read on
 # 2026-11-11 through search captures; the call-for-papers PDF itself was not read. All 34 are
-# mapped. v0.1 (P18) changed only these names; no code, category or decision rule changed.
+# mapped.
+#
+# Versions, all of 2026-11-11 and all before any coding:
+# - v0: the first draft.
+# - v0.1: ICA's 2027 unit names. No code, category or decision rule changed.
+# - v0.2: a not_communication code for the main topic, so that other is only communication
+#   research that fits no category; the method_mixed_methods and method_theoretical flags
+#   dropped, since primary_method and empirical already record them; media_effects covers
+#   persuasion and message effects; a decision rule for misinformation.
 #
 # Every example is invented. No title or abstract of a real work appears in this file.
 #
@@ -20,8 +28,8 @@
 # the same as if every category were written out in full.
 
 name: commatlas
-version: "0.1"
-title: CommAtlas topics and methods (codebook v0.1, draft)
+version: "0.2"
+title: CommAtlas topics and methods (codebook v0.2, draft)
 description: >
   The main topic, up to two secondary topics, whether the work is empirical, and the methods
   of one communication research work, coded from its title and abstract. The tags describe
@@ -35,9 +43,9 @@ instructions: >
   the journal or the authors, and never record or infer anything about the authors. Code what
   the work itself studies and does, not what it cites or reviews in passing. Code every
   variable. When a work is not communication research at all (for example an engineering paper
-  in a broad journal), code primary_topic as other and write "not communication research" in
-  the notes column. When the abstract is too short to decide, code your best reading and write
-  "thin abstract" in the notes column.
+  in a broad journal), code primary_topic as not_communication and both secondary topics as
+  none; its method variables are still coded. When the abstract is too short to decide, code
+  your best reading and write "thin abstract" in the notes column.
 authors:
   - Obada Kraishan
 references:
@@ -68,7 +76,15 @@ variables:
       - >-
         A work whose main contribution is a method, a measure or a dataset is methods, whatever
         its example topic.
-      - Use other only when no category fits, never to avoid choosing between two that fit.
+      - >-
+        Misinformation is coded by its domain: political, health, environment_science and so
+        on. When the work studies no domain, code media_effects for belief in misinformation
+        and its sharing, journalism for fact-checking, and technology for the systems platforms
+        use to detect and moderate it.
+      - >-
+        Use other only for communication research that no category fits, never to avoid
+        choosing between two that fit. A work that is not communication research at all is
+        not_communication.
       - Code the work, not the journal it appears in.
     categories:
       - &political
@@ -99,18 +115,20 @@ variables:
           - A content analysis of sourcing patterns in local newspapers.
       - &media_effects
         code: media_effects
-        label: Media use, effects and psychology
+        label: Media and message effects, and communication psychology
         definition: >
-          The selection, processing and effects of media outside any single domain listed
-          here. It covers media exposure and selection, entertainment effects, persuasion
-          processes, information processing, attention and emotion, and biological and
-          neuroscientific approaches to communication. ICA units:
-          Mass Communication; Information Systems; Communication Science & Biology. Not: the
-          effects of political, health, science or children's media, which go to those
-          categories.
+          The selection, processing and effects of media and messages outside any single domain
+          listed here. It covers media exposure and selection, entertainment effects,
+          persuasion and message effects, information processing, attention and emotion, and
+          biological and neuroscientific approaches to communication. Persuasion and message
+          effects outside a listed domain go here; persuasion studied as rhetoric goes to
+          rhetoric. ICA units: Mass Communication; Information Systems; Communication Science &
+          Biology. Not: the effects of political, health, science or children's media, which go
+          to those categories.
         examples:
           - An experiment on how suspense affects enjoyment of a drama series.
           - A physiological study of attention to fast-paced video clips.
+          - An experiment on whether a two-sided message persuades more than a one-sided one.
       - &health
         code: health
         label: Health communication
@@ -313,8 +331,15 @@ variables:
         code: other
         label: Other
         definition: >
-          Communication research outside every category above, or a work that is not
-          communication research (say so in the notes column).
+          Communication research that fits no category above.
+      - code: not_communication
+        label: Not communication research
+        definition: >
+          A work that is not communication research at all, for example an engineering,
+          clinical or geology paper in a broad journal. It is a code for the main topic only:
+          both secondary topics are none.
+        examples:
+          - A field test of a new antenna design for satellite receivers.
 
   - name: secondary_topic_1
     label: First secondary topic
@@ -324,6 +349,7 @@ variables:
         A secondary topic is a named part of the research question, or a second literature the
         work contributes to. A passing mention is not enough.
       - It must differ from primary_topic. Code none when there is no further topic.
+      - Code none when primary_topic is not_communication.
     categories:
       - &no_topic
         code: none
@@ -412,11 +438,14 @@ variables:
     label: Main method (method level 2)
     definition: The method that produces the work's main findings.
     decision_rules:
-      - It must be one of the methods marked present below.
+      - Code theoretical if and only if empirical is not_empirical.
       - >-
-        When two methods of different kinds (for example a survey and interviews) are equally
-        central and their results are integrated, code mixed_methods.
-      - For a work coded not_empirical, code theoretical.
+        Code mixed_methods only when at least two method flags are present and the work
+        integrates their results, for example a survey and interviews that answer one question
+        together.
+      - >-
+        Otherwise, code one of the methods whose flag is present: the one that produces the
+        main findings.
     categories:
       - code: survey
         label: Survey
@@ -478,7 +507,7 @@ variables:
         label: Theoretical
         definition: >
           A theoretical, conceptual or philosophical argument with no new analysis of data or
-          texts. The method of every not_empirical work.
+          texts. The method of every not_empirical work, and of no other.
       - code: other
         label: Other
         definition: A method not listed here; name it in the notes column.
@@ -540,16 +569,6 @@ variables:
   - name: method_secondary_archival
     label: Uses secondary or archival data
     definition: Whether the work analyzes data collected by others or archives.
-    decision_rules: *method_rules
-    categories: *present_absent
-  - name: method_mixed_methods
-    label: Uses mixed methods
-    definition: Whether the work deliberately combines and integrates quantitative and qualitative methods.
-    decision_rules: *method_rules
-    categories: *present_absent
-  - name: method_theoretical
-    label: Is theoretical
-    definition: Whether the work makes a theoretical or conceptual argument without new analysis of data.
     decision_rules: *method_rules
     categories: *present_absent
   - name: method_other
