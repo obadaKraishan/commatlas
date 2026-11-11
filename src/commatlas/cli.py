@@ -643,6 +643,40 @@ def cmd_journals_sjr(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def cmd_journals_search_unmatched(args: argparse.Namespace, paths: Paths) -> int:
+    """Search OpenAlex by title for the SJR journals no ISSN matched (P15 D4)."""
+    from commatlas.sjr import apply_search, search_unmatched, unmatched_rows
+
+    journals = load_journals(paths.journals)
+    todo = unmatched_rows(journals)
+    print(f"{len(todo)} unmatched SJR journals; one source search each (10 credits)")
+    results = search_unmatched(_client(args, paths, "search"), journals)
+    for r in results:
+        b = r.best or {}
+        state = "CONFIDENT" if r.confident else "no match"
+        print(
+            f"  {state:<9} {r.journal.name} -> {b.get('display_name', '-')!r} "
+            f"(name {r.name_similarity:.2f}, shared ISSN {','.join(r.shared_issns) or '-'}, "
+            f"publisher {'agrees' if r.publisher_agrees else 'differs or missing'})"
+        )
+    if args.report:
+        rows = [r.report_row() for r in results]
+        with Path(args.report).open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(rows[0]) if rows else ["name"])
+            writer.writeheader()
+            writer.writerows(rows)
+    merged, added = apply_search(journals, results, checked_on=f"{utc_now():%Y-%m-%d}")
+    problems = check_journals(merged)
+    if problems:
+        print("\n".join(problems), file=sys.stderr)
+        return EXIT_INPUT
+    print(f"{added} confident matches of {len(results)}")
+    if args.write and added:
+        write_journals(paths.journals, merged)
+        print(f"wrote {paths.journals}: {added} journals now included")
+    return 0
+
+
 # -- parser ----------------------------------------------------------------------------------
 
 
@@ -786,6 +820,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--report", help="write one row per SJR journal, with its match, here")
     p.add_argument("--cache", help="a JSON file of ISSN lookups to reuse and extend (for re-runs)")
     p.set_defaults(func=cmd_journals_sjr)
+    p = jsub.add_parser(
+        "search-unmatched", help="search OpenAlex by title for unmatched SJR journals"
+    )
+    p.add_argument("--write", action="store_true", help="include the confident matches")
+    p.add_argument("--report", help="write one row per search, with its best candidate, here")
+    p.set_defaults(func=cmd_journals_search_unmatched)
     return parser
 
 

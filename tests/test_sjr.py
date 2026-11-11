@@ -382,3 +382,97 @@ def test_cli_journals_sjr_rejects_a_bad_file(tmp_path, capsys):
     path = sjr_csv(tmp_path, ROWS, name="sjr_communication_2024.csv")
     assert main(["--data-dir", str(tmp_path), "journals", "sjr", "--csv", str(path)]) == 2
     assert "the file name says 2024" in capsys.readouterr().err
+
+
+# -- title searches for unmatched journals (P15 D4) ------------------------------------------
+
+SEARCH = "https://api.openalex.org/sources"
+
+
+def unmatched(name, issns, publisher):
+    return Journal(
+        name,
+        "",
+        tuple(issns),
+        "",
+        publisher,
+        "",
+        "no",
+        "SJR 2025 Communication category: Q4, rank 9 of 9; unmatched in OpenAlex (free lookups, "
+        "2026-11-11): no OpenAlex source for ISSN " + ", ".join(issns),
+        origin="sjr",
+        sjr_edition="2025",
+        sjr_quartile="Q4",
+        sjr_rank=str(len(name)),
+    )
+
+
+def test_publishers_agree():
+    from commatlas.sjr import publishers_agree
+
+    assert publishers_agree("Taylor and Francis Ltd.", "Taylor & Francis")
+    assert publishers_agree("Universidad de Navarra", "Universidad de Navarra, Servicio de Pub")
+    assert not publishers_agree("SAGE", "Elsevier BV")
+    assert not publishers_agree("SAGE", "")
+
+
+def test_search_includes_only_confident_matches(mocked, make_client):
+    from commatlas.sjr import apply_search, search_unmatched
+
+    good = unmatched("Literary Journalism Review", ["1944-897X"], "International Association")
+    near = unmatched("Visual Ethnography Notes", ["2499-9288"], "Edizioni X")
+    seed = journal("Seed", "S1", ["0021-9916"], "seed")
+    hit = {
+        "id": "https://openalex.org/S77",
+        "display_name": "Literary Journalism Review",
+        "issn_l": "1944-897X",
+        "issn": ["1944-897X", "1944-8988"],
+        "host_organization_name": "International Association",
+    }
+    other_issn = {
+        "id": "https://openalex.org/S88",
+        "display_name": "Visual Ethnography Notes",
+        "issn_l": "2281-1605",
+        "issn": ["2281-1605"],
+        "host_organization_name": "Edizioni X",
+    }
+    search_headers = dict(HEADERS_OK, **{"X-RateLimit-Credits-Used": "10"})
+    mocked.add(responses.GET, SEARCH, json={"results": [hit]}, headers=search_headers)
+    mocked.add(responses.GET, SEARCH, json={"results": [other_issn]}, headers=search_headers)
+    client = make_client()
+    results = search_unmatched(client, [seed, good, near])
+    assert [r.confident for r in results] == [True, False]
+    assert results[1].shared_issns == () and results[1].name_similarity == 1.0
+    assert "search=Literary+Journalism+Review" in mocked.calls[0].request.url
+    assert sum(int(r["credits_used"]) for r in client.usage.rows()) == 20
+    merged, added = apply_search([seed, good, near], results, checked_on="2026-11-11")
+    assert added == 1 and check_journals(merged) == []
+    rec = merged[1]
+    assert (rec.include, rec.tag_scope, rec.openalex_source_id, rec.issn_l) == (
+        "yes",
+        "yes",
+        "S77",
+        "1944-897X",
+    )
+    assert rec.issns == ("1944-897X", "1944-8988")
+    assert "recovered by an OpenAlex title search (2026-11-11)" in rec.reason
+    assert "unmatched in OpenAlex" not in rec.reason
+    assert merged[2] == near and merged[0] == seed
+
+
+def test_cli_search_unmatched_writes_a_report(tmp_path, mocked, monkeypatch, capsys):
+    monkeypatch.setenv("OPENALEX_API_KEY", FAKE_KEY)
+    data = tmp_path / "data"
+    write_journals(
+        data / "journals.csv",
+        [unmatched("Kodikas Code", ["0171-0834"], "Narr")],
+    )
+    mocked.add(responses.GET, SEARCH, json={"results": []}, headers=HEADERS_OK)
+    report = tmp_path / "search.csv"
+    args = ["--data-dir", str(data), "journals", "search-unmatched", "--report", str(report)]
+    assert main([*args, "--write"]) == 0
+    out = capsys.readouterr().out
+    assert "1 unmatched SJR journals" in out and "0 confident matches of 1" in out
+    (row,) = list(csv.DictReader(report.open()))
+    assert row["candidates"] == "0"
+    assert load_journals(data / "journals.csv")[0].include == "no"

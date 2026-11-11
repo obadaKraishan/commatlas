@@ -35,6 +35,11 @@ All notable changes to this project are recorded here. The format follows
     many lack the main DOI prefix, the DOI-prefix mix, yearly volume outliers and DOI-less
     repository copies, with flags for review (D2).
   - **Decisions are kept.** Typed decisions and notes survive a rewrite of either review file.
+- `commatlas journals search-unmatched [--write] [--report]` runs one OpenAlex source search per
+  SJR journal that no ISSN matched (10 credits each).
+  - **Confident** means the name (similarity of at least 0.9), an ISSN and the publisher all
+    agree. A confident match becomes included and in scope (P15 D4).
+  - **Other candidates** are reported with their evidence.
 - `data/journals.csv` has twelve columns. `origin` (seed, aejmc_division, former_title, sjr or
   topic_share) and the journal's SJR edition, quartile and rank in the Communication category
   join the eight S1 columns. `journals validate` checks them (an origin from the list, Q1 to

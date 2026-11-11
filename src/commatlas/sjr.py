@@ -448,3 +448,144 @@ def merge_sjr(
         return (order.get(row.origin, 9), 0, index)
 
     return [row for _, row in sorted(enumerate(rows), key=key)], stats
+
+
+# -- title searches for unmatched SJR journals (P15 D4) ----------------------------------------
+
+SEARCH_FIELDS = "id,display_name,issn_l,issn,host_organization_name,country_code,works_count,type"
+SEARCH_CREDITS = 10  # a search costs 10 credits; a list or group-by call costs 1
+_PUBLISHER_NOISE = re.compile(
+    r"\b(the|of|and|ltd|limited|inc|llc|gmbh|co|publishing|publishers?|press|group|"
+    r"editorial|ediciones|editora|verlag|srl|sa|bv)\b"
+)
+
+
+def _norm_publisher(value: str) -> str:
+    value = re.sub(r"[^a-z0-9 ]+", " ", (value or "").lower().replace("&", " and "))
+    return " ".join(_PUBLISHER_NOISE.sub(" ", value).split())
+
+
+def publishers_agree(a: str, b: str) -> bool:
+    """Loose agreement between two publisher names; a missing name never agrees."""
+    na, nb = _norm_publisher(a), _norm_publisher(b)
+    if not na or not nb:
+        return False
+    if na in nb or nb in na:
+        return True
+    return title_similarity(na, nb) >= 0.6
+
+
+@dataclass
+class SearchResult:
+    journal: Journal
+    candidates: list[dict[str, Any]] = field(default_factory=list)
+    best: dict[str, Any] | None = None
+    name_similarity: float = 0.0
+    shared_issns: tuple[str, ...] = ()
+    publisher_agrees: bool = False
+
+    @property
+    def confident(self) -> bool:
+        return bool(
+            self.best
+            and self.name_similarity >= 0.9
+            and self.shared_issns
+            and self.publisher_agrees
+        )
+
+    def report_row(self) -> dict[str, Any]:
+        b = self.best or {}
+        return {
+            "name": self.journal.name,
+            "sjr_issns": ";".join(self.journal.issns),
+            "sjr_publisher": self.journal.publisher,
+            "candidates": len(self.candidates),
+            "best_source_id": short_source_id(str(b.get("id", ""))),
+            "best_name": b.get("display_name", ""),
+            "best_issns": ";".join(b.get("issn") or []),
+            "best_publisher": b.get("host_organization_name") or "",
+            "best_works_count": b.get("works_count", ""),
+            "name_similarity": self.name_similarity,
+            "shared_issns": ";".join(self.shared_issns),
+            "publisher_agrees": self.publisher_agrees,
+            "confident": self.confident,
+        }
+
+
+def unmatched_rows(journals: Sequence[Journal]) -> list[Journal]:
+    """The SJR rows left out because no ISSN led to an OpenAlex source."""
+    return [
+        j
+        for j in journals
+        if j.origin == "sjr" and j.include == "no" and "unmatched in OpenAlex" in j.reason
+    ]
+
+
+def search_unmatched(client: OpenAlexClient, journals: Sequence[Journal]) -> list[SearchResult]:
+    """One OpenAlex source search per unmatched SJR journal, by its title (10 credits each)."""
+    from commatlas.config import API_BASE
+    from commatlas.harvest import add_params
+
+    out = []
+    for j in unmatched_rows(journals):
+        url = add_params(f"{API_BASE}/sources", search=j.name, select=SEARCH_FIELDS, per_page=10)
+        payload, _ = client.get_json(
+            url, purpose="sjr: title search", expected_credits=SEARCH_CREDITS
+        )
+        result = SearchResult(j, list(payload.get("results") or []))
+        scored = []
+        for cand in result.candidates:
+            issns = {normalize_issn(str(i)) for i in cand.get("issn") or []}
+            if cand.get("issn_l"):
+                issns.add(normalize_issn(str(cand["issn_l"])))
+            shared = tuple(sorted(issns & set(j.issns)))
+            sim = round(title_similarity(j.name, str(cand.get("display_name") or "")), 3)
+            agree = publishers_agree(j.publisher, str(cand.get("host_organization_name") or ""))
+            scored.append(((bool(shared), sim, agree), cand, sim, shared, agree))
+        if scored:
+            _, best, sim, shared, agree = max(scored, key=lambda s: s[0])
+            result.best, result.name_similarity = best, sim
+            result.shared_issns, result.publisher_agrees = shared, agree
+        out.append(result)
+    return out
+
+
+def apply_search(
+    journals: Sequence[Journal], results: Sequence[SearchResult], *, checked_on: str
+) -> tuple[list[Journal], int]:
+    """Include the confident matches (D4); every other row is unchanged."""
+    confident = {(r.journal.name, r.journal.issns): r for r in results if r.confident}
+    unmatched = {(j.name, j.issns) for j in unmatched_rows(journals)}
+    taken = {i for j in journals for i in j.issns}
+    out, added = [], 0
+    for j in journals:
+        key = (j.name, j.issns)
+        r = confident.get(key) if key in unmatched else None
+        if r is None:
+            out.append(j)
+            continue
+        b = r.best or {}
+        sid = short_source_id(str(b.get("id", "")))
+        issn_l = normalize_issn(str(b.get("issn_l") or "")) if b.get("issn_l") else ""
+        if not issn_is_valid(issn_l):
+            issn_l = r.shared_issns[0]
+        extra = [normalize_issn(str(i)) for i in b.get("issn") or []]
+        issns = [i for i in dict.fromkeys([issn_l, *j.issns, *extra]) if issn_is_valid(i)]
+        issns = [i for i in issns if i in j.issns or i not in taken]
+        note = j.reason.split("; unmatched in OpenAlex")[0]
+        out.append(
+            j.updated(
+                include="yes",
+                tag_scope="yes",
+                openalex_source_id=sid,
+                issn_l=issn_l,
+                issns=tuple(issns),
+                reason=(
+                    f"{note}; recovered by an OpenAlex title search ({checked_on}): the name, "
+                    f"ISSN {', '.join(r.shared_issns)} and the publisher agree with {sid} "
+                    f"({b.get('display_name')!r})"
+                ),
+            )
+        )
+        added += 1
+    return out, added
