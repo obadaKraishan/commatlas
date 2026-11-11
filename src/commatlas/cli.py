@@ -1091,6 +1091,54 @@ def cmd_journals_identify(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def cmd_journals_include_source(args: argparse.Namespace, paths: Paths) -> int:
+    """Include ISSN-less sources that fail the identity gate, on the maintainer's decision and
+    the identity table already written. No network call; a dry run unless --write."""
+    from commatlas.quality import read_decisions
+    from commatlas.sjr import include_by_decision
+
+    search = Path(args.search) if args.search else paths.results / "title_search_unmatched.csv"
+    identity = Path(args.identity) if args.identity else paths.results / "source_identity.csv"
+    for need, path in (("title-search file", search), ("identity table", identity)):
+        if not path.is_file():
+            print(f"error: no {need} at {path}", file=sys.stderr)
+            return EXIT_INPUT
+    try:
+        decided_on = date.fromisoformat(args.decided_on).isoformat()
+    except ValueError:
+        print(
+            f"error: --decided-on takes a date, YYYY-MM-DD, not {args.decided_on!r}",
+            file=sys.stderr,
+        )
+        return EXIT_INPUT
+    journals = load_journals(paths.journals)
+    merged, notes, problems = include_by_decision(
+        journals,
+        read_decisions(search),
+        read_decisions(identity),
+        args.source_id,
+        decided_on=decided_on,
+    )
+    if problems:
+        print("\n".join(problems), file=sys.stderr)
+        print("nothing was changed", file=sys.stderr)
+        return EXIT_INPUT
+    for note in notes:
+        print(f"  {note}")
+    list_problems = check_journals(merged)
+    if list_problems:
+        print("\n".join(list_problems), file=sys.stderr)
+        return EXIT_INPUT
+    counts = Counter(j.include for j in merged)
+    print(f"{len(merged)} journals ({dict(counts.most_common())})")
+    if args.write:
+        write_journals(paths.journals, merged)
+        print(f"wrote {paths.journals}")
+    else:
+        print("dry run: pass --write to save the changes")
+    return 0
+
+
 # -- parser ----------------------------------------------------------------------------------
 
 
@@ -1312,6 +1360,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--report", help="write the identity table here")
     p.add_argument("--write", action="store_true", help="include the sources that pass")
     p.set_defaults(func=cmd_journals_identify)
+    p = jsub.add_parser(
+        "include-source",
+        help="include ISSN-less sources that fail the gate, on the maintainer's decision",
+    )
+    p.add_argument("source_id", nargs="+", help="the OpenAlex source ids the maintainer included")
+    p.add_argument("--decided-on", required=True, help="the date of the decision, YYYY-MM-DD")
+    p.add_argument(
+        "--search", help="the title-search file (default results/title_search_unmatched.csv)"
+    )
+    p.add_argument("--identity", help="the identity table (default results/source_identity.csv)")
+    p.add_argument("--write", action="store_true", help="save the changes (default: a dry run)")
+    p.set_defaults(func=cmd_journals_include_source)
     return parser
 
 

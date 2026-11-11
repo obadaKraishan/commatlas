@@ -705,3 +705,139 @@ def test_cli_journals_identify(tmp_path, mocked, monkeypatch, capsys):
     search.write_text("name,sjr_issns,best_source_id,decision\nX,1,S1,perhaps\n", encoding="utf-8")
     assert main(args) == 2
     assert "unknown decision 'perhaps'" in capsys.readouterr().err
+
+
+# -- the maintainer's decision on sources that fail the gate -----------------------------------
+
+
+def identity_row(sid, name, **kw):
+    row = {
+        "name": name,
+        "source_id": sid,
+        "source_name": name.lower(),
+        "openalex_publisher": "",
+        "works_listed": "10",
+        "works_in_sjr_coverage": "4",
+        "top_doi_prefix": "10.3270",
+        "top_doi_prefix_share": "0.78",
+        "landing_hosts": "rivisteweb.it 71.1%; francoangeli.it 18.4%",
+        "prefix_ok": "False",
+        "years_ok": "True",
+        "publisher_ok": "False",
+        "passes": "False",
+        "checked_on": "2026-11-11",
+    }
+    return {**row, **kw}
+
+
+def decision_fixture():
+    a = unmatched("Rivista A", ["1972-5094"], "Il Mulino")
+    b = unmatched("Rivista B", ["2279-7777"], "Altrimedia")
+    old = journal("Rivista a", "S1", [], "topic_share", include="no")
+    old = old.updated(
+        reason="replaced by the SJR rule (not in the SJR 2025 Communication category); "
+        "S1 evidence: 51% of 302 topic-classified works are in the Communication subfield"
+    )
+    search = [
+        {"name": "Rivista A", "sjr_issns": "1972-5094", "best_source_id": "S1", "decision": "yes"},
+        {"name": "Rivista B", "sjr_issns": "2279-7777", "best_source_id": "S2", "decision": "yes"},
+    ]
+    identity = [identity_row("S1", "Rivista A"), identity_row("S2", "Rivista B")]
+    return [a, b, old], search, identity
+
+
+def test_include_by_decision_merges_the_s1_row_and_is_idempotent():
+    from commatlas.sjr import include_by_decision
+
+    journals, search, identity = decision_fixture()
+    out, notes, problems = include_by_decision(
+        journals, search, identity, ["S1", "https://openalex.org/S2"], decided_on="2026-11-11"
+    )
+    assert problems == [] and check_journals(out) == []
+    assert [j.name for j in out] == ["Rivista A", "Rivista B"]  # the S1 row is merged away
+    a, b = out
+    assert (a.include, a.tag_scope, a.harvest_by, a.openalex_source_id) == (
+        "yes",
+        "yes",
+        "source_id",
+        "S1",
+    )
+    assert a.reason.startswith("SJR 2025 Communication category: Q4, rank 9 of 9; harvested")
+    assert "maintainer's decision (2026-11-11)" in a.reason
+    assert "fails the identity gate on the DOI prefix and the publisher" in a.reason
+    assert "78% of its 10 works share the DOI prefix 10.3270" in a.reason
+    assert "top landing-page host is rivisteweb.it (71.1%)" in a.reason
+    assert "OpenAlex lists no publisher (SJR: Il Mulino)" in a.reason
+    assert a.reason.endswith(
+        "merged from its own row: 51% of 302 topic-classified works are in the Communication "
+        "subfield"
+    )
+    assert "unmatched in OpenAlex" not in a.reason and "S1 topic-share" not in b.reason
+    assert notes[0].endswith("its S1 topic-share row is merged into it")
+    again, notes2, problems2 = include_by_decision(
+        out, search, identity, ["S1", "S2"], decided_on="2026-11-12"
+    )
+    assert again == out and problems2 == []
+    assert notes2 == [
+        "Rivista A: already included by source id S1; unchanged",
+        "Rivista B: already included by source id S2; unchanged",
+    ]
+
+
+def test_include_by_decision_refuses_and_then_changes_nothing():
+    from commatlas.sjr import include_by_decision
+
+    journals, search, identity = decision_fixture()
+
+    def problems(js=journals, s=search, i=identity, sids=("S1",)):
+        out, notes, found = include_by_decision(js, s, i, list(sids), decided_on="2026-11-11")
+        assert out == list(js) and notes == []  # nothing changes on a problem
+        return found
+
+    assert problems(sids=["S9"]) == ["S9: no title-search row names it as its candidate"]
+    assert problems(s=search + search[:1]) == [
+        "S1: more than one title-search row names it as its candidate"
+    ]
+    assert problems(s=[{**search[0], "decision": "no"}]) == [
+        "S1: the title-search row of 'Rivista A' is not decision=yes"
+    ]
+    assert problems(s=[{**search[0], "sjr_issns": "0000-0000"}]) == [
+        "S1: no row of the journal list is 'Rivista A' with these ISSNs"
+    ]
+    assert problems(i=identity[1:]) == [
+        "S1: not in the identity table (run `journals identify` first)"
+    ]
+    passing = identity_row("S1", "Rivista A", prefix_ok="True", publisher_ok="True")
+    assert problems(i=[passing]) == ["S1: it passes the gate; include it with `journals identify`"]
+    included = [journals[0].updated(include="yes", tag_scope="yes"), *journals[1:]]
+    assert problems(js=included) == ["S1: 'Rivista A' is include=yes, not an excluded row"]
+    taken = [*journals[:2], journals[2].updated(origin="seed", include="yes", tag_scope="yes")]
+    assert problems(js=taken) == ["S1 is already on 'Rivista a' (origin seed, include yes)"]
+
+
+def test_cli_journals_include_source(tmp_path, capsys):
+    data = tmp_path / "data"
+    journals, search, identity = decision_fixture()
+    write_journals(data / "journals.csv", journals)
+    results = tmp_path / "results"
+    results.mkdir()
+    for name, rows in (("title_search_unmatched.csv", search), ("source_identity.csv", identity)):
+        with (results / name).open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+            writer.writeheader()
+            writer.writerows(rows)
+    before = (data / "journals.csv").read_text()
+    args = ["--data-dir", str(data), "journals", "include-source", "S1", "S2"]
+    assert main([*args, "--decided-on", "11/11/2026"]) == 2
+    assert "takes a date" in capsys.readouterr().err
+    assert main([*args, "--decided-on", "2026-11-11"]) == 0
+    out = capsys.readouterr().out
+    assert "Rivista A: included by source id S1" in out and "dry run" in out
+    assert "2 journals ({'yes': 2})" in out and (data / "journals.csv").read_text() == before
+    assert main([*args, "--decided-on", "2026-11-11", "--write"]) == 0
+    assert [j.include for j in load_journals(data / "journals.csv")] == ["yes", "yes"]
+    assert main([*args[:-1], "S9", "--decided-on", "2026-11-11"]) == 2
+    assert "nothing was changed" in capsys.readouterr().err
+    (results / "source_identity.csv").unlink()
+    assert main([*args, "--decided-on", "2026-11-11"]) == 2
+    assert "no identity table" in capsys.readouterr().err

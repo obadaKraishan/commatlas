@@ -35,7 +35,7 @@ from __future__ import annotations
 import csv
 import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -835,3 +835,130 @@ def apply_identity(
         )
         added += 1
     return out, added
+
+
+# -- the maintainer's decision on a source that fails the gate --------------------------------
+
+#: Where an S1 topic-share row's reason starts its evidence.
+S1_EVIDENCE = "S1 evidence: "
+_GATE_PARTS = (("DOI prefix", "prefix_ok"), ("years", "years_ok"), ("publisher", "publisher_ok"))
+
+
+def _evidence_text(sid: str, ev: Mapping[str, str], sjr_publisher: str) -> str:
+    """What the identity table recorded about a source, in one clause."""
+    try:
+        share = f"{float(ev.get('top_doi_prefix_share') or 0):.0%}"
+    except ValueError:
+        share = "?"
+    host, _, pct = (ev.get("landing_hosts") or "").split("; ")[0].rpartition(" ")
+    hosts = f", its top landing-page host is {host} ({pct})" if host else ""
+    publisher = ev.get("openalex_publisher") or ""
+    pub = f"its OpenAlex publisher is {publisher!r}" if publisher else "OpenAlex lists no publisher"
+    return (
+        f"{sid} ({ev.get('source_name', '')!r}) lists no ISSN; {share} of its "
+        f"{ev.get('works_listed', '?')} works share the DOI prefix "
+        f"{ev.get('top_doi_prefix') or '(none)'}, {ev.get('works_in_sjr_coverage', '?')} are in "
+        f"SJR's coverage years{hosts}, and {pub} (SJR: {sjr_publisher or 'none'})"
+    )
+
+
+def include_by_decision(
+    journals: Sequence[Journal],
+    search_rows: Sequence[Mapping[str, str]],
+    identity_rows: Sequence[Mapping[str, str]],
+    source_ids: Sequence[str],
+    *,
+    decided_on: str,
+) -> tuple[list[Journal], list[str], list[str]]:
+    """Include ISSN-less sources that fail the identity gate, on the maintainer's decision and
+    the identity evidence already recorded. No network call is made.
+
+    The gate (``SourceIdentity``) is unchanged and still decides for every other source: this
+    path is only for the source ids the maintainer names. Each one needs three things:
+    - a ``decision=yes`` row of the title-search file whose candidate it is
+    - its row of the identity table (the evidence), which must show a gate failure
+    - the journal row of that search, which must be include=no
+
+    The journal row gets the source id, include=yes, tag_scope=yes and harvest_by=source_id.
+    Its reason names the decision, the evidence and the parts of the gate that fail. An
+    excluded S1 topic-share row that holds the same source id is merged into it: the S1
+    evidence moves into the reason and the old row goes, so that each source is on one row.
+
+    Returns the new list, one line per journal handled, and the problems. Nothing changes when
+    there is a problem. A source already included this way is left as it is, so a re-run
+    changes nothing.
+    """
+    problems: list[str] = []
+    notes: list[str] = []
+    searches: dict[str, list[Mapping[str, str]]] = {}
+    for row in search_rows:
+        sid = short_source_id(row.get("best_source_id") or "")
+        if sid:
+            searches.setdefault(sid, []).append(row)
+    evidence = {short_source_id(r.get("source_id") or ""): r for r in identity_rows}
+    by_name = {(j.name, ";".join(j.issns)): i for i, j in enumerate(journals)}
+    rows = list(journals)
+    drop: set[int] = set()
+    for sid in dict.fromkeys(short_source_id(s) for s in source_ids):
+        found = searches.get(sid, [])
+        if len(found) != 1:
+            many = "more than one title-search row names" if found else "no title-search row names"
+            problems.append(f"{sid}: {many} it as its candidate")
+            continue
+        search = found[0]
+        name = search.get("name", "")
+        if (search.get("decision") or "").strip().lower() != "yes":
+            problems.append(f"{sid}: the title-search row of {name!r} is not decision=yes")
+            continue
+        at = by_name.get((name, search.get("sjr_issns", "")))
+        if at is None:
+            problems.append(f"{sid}: no row of the journal list is {name!r} with these ISSNs")
+            continue
+        j = rows[at]
+        if j.include == "yes" and j.by_source and j.openalex_source_id == sid:
+            notes.append(f"{j.name}: already included by source id {sid}; unchanged")
+            continue
+        if j.include != "no":
+            problems.append(f"{sid}: {j.name!r} is include={j.include}, not an excluded row")
+            continue
+        ev = evidence.get(sid)
+        if ev is None:
+            problems.append(f"{sid}: not in the identity table (run `journals identify` first)")
+            continue
+        failed = [part for part, key in _GATE_PARTS if str(ev.get(key, "")).lower() != "true"]
+        if not failed:
+            problems.append(f"{sid}: it passes the gate; include it with `journals identify`")
+            continue
+        merged = ""
+        for i, other in enumerate(rows):
+            if i == at or other.openalex_source_id != sid:
+                continue
+            if other.origin == "topic_share" and other.include == "no":
+                drop.add(i)
+                merged = other.reason.split(S1_EVIDENCE, 1)[-1]
+            else:
+                problems.append(
+                    f"{sid} is already on {other.name!r} (origin {other.origin}, include "
+                    f"{other.include})"
+                )
+        note = j.reason.split("; unmatched in OpenAlex")[0]
+        reason = (
+            f"{note}; harvested by OpenAlex source id on the maintainer's decision ({decided_on}) "
+            f"on the identity evidence (results/source_identity.csv, checked "
+            f"{ev.get('checked_on', '?')}), although it fails the identity gate on the "
+            f"{' and the '.join(failed)}: {_evidence_text(sid, ev, j.publisher)}"
+        )
+        if merged:
+            reason += f"; also an S1 topic-share proposal, merged from its own row: {merged}"
+        rows[at] = j.updated(
+            include="yes",
+            tag_scope="yes",
+            openalex_source_id=sid,
+            harvest_by="source_id",
+            reason=reason,
+        )
+        tail = "; its S1 topic-share row is merged into it" if merged else ""
+        notes.append(f"{j.name}: included by source id {sid} ({', '.join(failed)} fail){tail}")
+    if problems:
+        return list(journals), [], problems
+    return [r for i, r in enumerate(rows) if i not in drop], notes, problems
