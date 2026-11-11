@@ -55,4 +55,11 @@ All notable changes to this project are recorded here. The format follows
   shares, the proposals, and the share thresholds to choose from.
 - `journals propose` writes `--pool`, every checked source with its share, and
   `--from-evidence` re-merges without API calls.
+- `docs/backfill-estimate.md`: the seed backfill from 2000-01-01 to 2026-11-11 is 19,535 works,
+  208 pages and $0.0208, and the JoC 2024 smoke run's numbers are recorded.
+- `docs/data-card-draft.md`, which covers:
+  - the record fields
+  - licenses (OpenAlex metadata CC0, CommAtlas tags CC BY 4.0, abstracts not ours)
+  - the abstract options: store abstracts, IDs and tags only, a rebuild script, or a hybrid
+  - the rule that authors' race, gender or other personal attributes are never inferred
 
