@@ -97,17 +97,21 @@ def build_record(
 ) -> UsageRecord:
     """Turn one HTTP response (or a failed attempt, with status None) into a usage row.
 
-    The cost comes from the ``X-RateLimit-Credits-Used`` header when present. Without it, a
-    successful list response (one with a ``meta`` block) is assumed to cost 1 credit, and
-    anything else 0, so that a missing header never lets spending go unlogged.
+    The cost comes from the ``X-RateLimit-Credits-Used`` header when present, else from
+    ``meta.cost_usd`` (OpenAlex reports both). Without either, a successful list response (one
+    with a ``meta`` block) is assumed to cost 1 credit, and anything else 0, so that a missing
+    header never lets spending go unlogged.
     """
     meta: Mapping[str, Any] = {}
     if isinstance(payload, Mapping) and isinstance(payload.get("meta"), Mapping):
         meta = payload["meta"]
 
     header_credits = _int_or_none(headers.get("X-RateLimit-Credits-Used"))
+    meta_usd = meta.get("cost_usd")
     if header_credits is not None:
         credits, source = header_credits, "header"
+    elif isinstance(meta_usd, (int, float)) and not isinstance(meta_usd, bool):
+        credits, source = usd_to_credits(float(meta_usd)), "meta"
     elif status == 200 and meta:
         credits, source = 1, "assumed"
     else:

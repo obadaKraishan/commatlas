@@ -104,3 +104,8 @@ def test_empty_log(tmp_path):
     log = UsageLog(tmp_path / "none.csv")
     assert log.credits_on("2026-11-11") == 0
     assert log.rows() == []
+
+
+def test_meta_cost_usd_is_the_fallback_when_the_header_is_missing():
+    rec = record(credits=None, payload={"meta": {"count": 0, "cost_usd": 0.001}, "results": []})
+    assert (rec.credits_used, rec.cost_usd, rec.cost_source) == (10, "0.0010", "meta")
