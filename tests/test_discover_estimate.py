@@ -16,6 +16,7 @@ from commatlas.estimate import (
     count,
     estimate_backfill,
     group_counts,
+    journal_batches,
     seconds_per_page_from_log,
 )
 from commatlas.journals import Journal
@@ -178,14 +179,19 @@ def test_estimate_backfill_pages_cost_and_time(mocked, make_client):
     )
     pages = {j.name: (j.works, j.pages) for j in est.journals}
     assert pages == {"A": (250, 3), "B": (100, 1), "C": (0, 1)}
-    assert (est.works, est.pages, est.credits, est.cost_usd, est.seconds) == (
-        350,
-        5,
-        5,
-        0.0005,
-        2.5,
+    # the 7 works under S99 share a listed ISSN, so the ISSN harvest collects them too
+    assert (est.works, est.unmatched_works, est.pages, est.credits, est.cost_usd, est.seconds) == (
+        357,
+        7,
+        6,
+        6,
+        0.0006,
+        3.0,
     )
+    assert est.seconds_high == 12.0
     assert est.unmatched_sources == [{"source_id": "S99", "name": "A (dup)", "works": 7}]
+    assert est.gb_uncompressed == round(357 * 17_614 / 1e9, 2)
+    assert est.gb_gzip == round(357 * 17_614 / 5.71 / 1e9, 2)
     url = mocked.calls[0].request.url
     assert "primary_location.source.issn:0021-9916%7C1460-2466%7C1050-3293%7C1077-6990" in url or (
         "0021-9916|1460-2466|1050-3293|1077-6990" in parse_qs(urlsplit(url).query)["filter"][0]
@@ -358,3 +364,44 @@ def test_evidence_csv_round_trip(tmp_path):
     back = candidates_from_csv(path)
     assert back[0] == cands[0]
     assert back[1].issns == () and back[1].is_in_doaj is None
+
+
+def test_journal_batches_never_split_a_journal():
+    def j(name, n):
+        return journal(name, "", [f"0000-{i:04d}" for i in range(n)])
+
+    batches = journal_batches([j("a", 60), j("b", 50), j("c", 30), j("d", 20)])
+    assert [[x.name for x in b] for b in batches] == [["a"], ["b", "c", "d"]]
+    with pytest.raises(ValueError, match="more than one filter allows"):
+        journal_batches([j("e", 101)])
+
+
+def test_estimate_groups_by_origin_and_quartile_and_counts_a_shared_source_once(
+    mocked, make_client, monkeypatch
+):
+    monkeypatch.setattr("commatlas.estimate.journal_batches", lambda js: [[js[0]], [js[1], js[2]]])
+    rows = [
+        journal("A", "0021-9916", ["0021-9916"], sid="S1").updated(origin="seed"),
+        journal("B", "1050-3293", ["1050-3293"], sid="S2").updated(
+            origin="sjr", sjr_edition="2025", sjr_quartile="Q1", sjr_rank="1"
+        ),
+        journal("C", "1077-6990", ["1077-6990"], sid="S3").updated(
+            origin="sjr", sjr_edition="2025", sjr_quartile="Q1", sjr_rank="2"
+        ),
+    ]
+    mocked.add(responses.GET, WORKS, json=group_page([("S1", "A", 150)]), headers=HEADERS_OK)
+    mocked.add(
+        responses.GET,
+        WORKS,
+        json=group_page([("S1", "A", 150), ("S2", "B", 1000), ("S3", "C", 50)]),
+        headers=HEADERS_OK,
+    )
+    est = estimate_backfill(
+        make_client(), rows, from_date="2000-01-01", to_date="2026-11-11", seconds_per_page=1.0
+    )
+    assert est.shared_sources == ["S1"] and est.works == 1200
+    assert set(est.by_origin) == {"seed", "sjr"} and set(est.by_sjr_quartile) == {"Q1", "none"}
+    sjr = est.by_origin["sjr"]
+    assert (sjr.journals, sjr.works, sjr.pages, sjr.cost_usd) == (2, 1050, 11, 0.0011)
+    assert (sjr.minutes_low, sjr.minutes_high) == (0.2, 0.4)
+    assert est.by_sjr_quartile["none"].works == 150

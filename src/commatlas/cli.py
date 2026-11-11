@@ -1,7 +1,8 @@
 """Command line: ``commatlas usage | count | harvest | check | estimate | normalize |
 sample-language | journals ...``.
 
-Exit codes: 0 success, 1 an error, 2 bad input or a list that fails validation, 3 a budget stop.
+Exit codes: 0 success, 1 an error, 2 bad input or a list that fails validation, 3 a budget stop,
+4 an estimate over a limit set with --limit-works or --limit-gzip-gb.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ import sys
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
 
 from commatlas import __version__
 from commatlas.client import OpenAlexClient, OpenAlexError, StopHarvest
@@ -25,7 +27,14 @@ from commatlas.discover import (
     propose_journals,
     verify_journal,
 )
-from commatlas.estimate import count, estimate_backfill, seconds_per_page_from_log
+from commatlas.estimate import (
+    DEFAULT_BYTES_PER_WORK,
+    DEFAULT_GZIP_RATIO,
+    DEFAULT_SECONDS_PER_PAGE_HIGH,
+    count,
+    estimate_backfill,
+    seconds_per_page_from_log,
+)
 from commatlas.harvest import (
     DEFAULT_PER_PAGE,
     MAX_PER_PAGE,
@@ -51,7 +60,7 @@ from commatlas.journals import (
 )
 from commatlas.usage import DEFAULT_DAILY_CAP_USD, UsageLog, credits_to_usd, utc_now
 
-EXIT_ERROR, EXIT_INPUT, EXIT_BUDGET = 1, 2, 3
+EXIT_ERROR, EXIT_INPUT, EXIT_BUDGET, EXIT_LIMIT = 1, 2, 3, 4
 
 
 def _run_id(command: str) -> str:
@@ -353,6 +362,20 @@ def cmd_sample_language(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def _group_table(title: str, groups: dict[str, Any]) -> None:
+    print(f"by {title}:")
+    print(
+        f"  {'':<15}{'journals':>9}{'works':>10}{'pages':>8}{'cost':>9}"
+        f"{'minutes':>14}{'GB raw':>8}{'GB gzip':>8}"
+    )
+    for name, g in groups.items():
+        print(
+            f"  {name:<15}{g.journals:>9}{g.works:>10,}{g.pages:>8,}{g.cost_usd:>9.4f}"
+            f"{f'{g.minutes_low:.0f} to {g.minutes_high:.0f}':>14}"
+            f"{g.gb_uncompressed:>8.2f}{g.gb_gzip:>8.2f}"
+        )
+
+
 def cmd_estimate(args: argparse.Namespace, paths: Paths) -> int:
     journals = [j for j in load_journals(paths.journals) if j.include == "yes"]
     log = UsageLog(paths.usage_log)
@@ -364,17 +387,37 @@ def cmd_estimate(args: argparse.Namespace, paths: Paths) -> int:
         to_date=args.to_date,
         per_page=args.per_page,
         seconds_per_page=spp,
+        seconds_per_page_high=max(spp, args.seconds_per_page_high),
+        bytes_per_work=args.bytes_per_work,
+        gzip_ratio=args.gzip_ratio,
     )
-    for j in sorted(est.journals, key=lambda j: -j.works):
-        print(f"{j.works:>7} works {j.pages:>5} pages  {j.name} [{j.issn_l}]")
+    for j in sorted(est.journals, key=lambda j: -j.works)[: args.top]:
+        print(f"{j.works:>7} works {j.pages:>5} pages  {j.name} [{j.issn_l}] {j.origin}")
     for u in est.unmatched_sources:
         print(f"  note: {u['works']} works under {u['source_id']} ({u['name']}), not in the list")
+    for sid in est.shared_sources:
+        print(f"  note: {sid} came back for two batches (a shared ISSN); counted once")
+    _group_table("origin", est.by_origin)
+    _group_table("SJR quartile (Communication)", est.by_sjr_quartile)
     print(
-        f"total: {est.works} works, {est.pages} pages, {est.credits} credits = "
-        f"${est.cost_usd:.4f}, about {est.seconds / 60:.1f} min at {spp} s/page"
+        f"total: {len(est.journals)} journals, {est.works:,} works "
+        f"({est.unmatched_works:,} under other source ids), {est.pages:,} pages, "
+        f"{est.credits:,} credits = ${est.cost_usd:.4f}, about {est.seconds / 60:.0f} to "
+        f"{est.seconds_high / 60:.0f} min at {spp} to {est.seconds_per_page_high} s/page; "
+        f"raw about {est.gb_uncompressed:.2f} GB, {est.gb_gzip:.2f} GB gzip"
     )
     if args.json:
         Path(args.json).write_text(json.dumps(est.to_dict(), indent=2) + "\n", encoding="utf-8")
+    over = []
+    if args.limit_works is not None and est.works > args.limit_works:
+        over.append(f"{est.works:,} works > {args.limit_works:,}")
+    if args.limit_gzip_gb is not None and est.bytes_gzip > args.limit_gzip_gb * 1e9:
+        over.append(f"{est.gb_gzip:.2f} GB gzip > {args.limit_gzip_gb:g} GB")
+    if over:
+        print(f"OVER THE LIMIT: {'; '.join(over)}. Do not harvest before review.")
+        return EXIT_LIMIT
+    if args.limit_works is not None or args.limit_gzip_gb is not None:
+        print("within the limits")
     return 0
 
 
@@ -578,6 +621,27 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("estimate", help="estimate a backfill of the include=yes journals")
     p.add_argument("--per-page", type=int, default=DEFAULT_PER_PAGE)
     p.add_argument("--seconds-per-page", type=float, help="default: the median from the usage log")
+    p.add_argument(
+        "--seconds-per-page-high",
+        type=float,
+        default=DEFAULT_SECONDS_PER_PAGE_HIGH,
+        help=f"the slow end of the time range (default {DEFAULT_SECONDS_PER_PAGE_HIGH})",
+    )
+    p.add_argument(
+        "--bytes-per-work",
+        type=int,
+        default=DEFAULT_BYTES_PER_WORK,
+        help=f"uncompressed JSONL bytes per work (default {DEFAULT_BYTES_PER_WORK}, S1 smoke run)",
+    )
+    p.add_argument(
+        "--gzip-ratio",
+        type=float,
+        default=DEFAULT_GZIP_RATIO,
+        help=f"uncompressed / gzip size (default {DEFAULT_GZIP_RATIO}, S1 smoke run)",
+    )
+    p.add_argument("--top", type=int, default=25, help="list this many largest journals")
+    p.add_argument("--limit-works", type=int, help="exit 4 if the estimate has more works")
+    p.add_argument("--limit-gzip-gb", type=float, help="exit 4 if the gzip estimate is larger")
     p.add_argument("--json", help="write the estimate as JSON here")
     _add_dates(p, year=False)
     p.set_defaults(func=cmd_estimate)

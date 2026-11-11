@@ -70,6 +70,14 @@ All notable changes to this project are recorded here. The format follows
     S1 evidence kept in the reason). Two SJR entries on one source become one row. A re-run
     changes nothing.
   - `--report` writes one row per SJR journal with its match; `--write` saves the list.
+- `estimate` reports by origin and by SJR quartile: journals, works, pages, cost, a time range
+  (`--seconds-per-page-high`, default 2 s) and raw size, uncompressed and gzip. The size uses
+  `--bytes-per-work` and `--gzip-ratio`, whose defaults (17,614 bytes, 5.71) come from the S1
+  smoke run. `--limit-works` and `--limit-gzip-gb` make it exit 4 when the estimate is over.
+- `estimate` batches the group-by calls by journal, so a journal's ISSNs are never split
+  between two calls, which would count its works twice. A listed source seen in two batches is
+  counted once and named. Works under other source ids that share a listed ISSN now count in
+  the total, since the ISSN harvest collects them.
 - `docs/licenses.md`: the license of each part; the abstract policy (D4: text only under CC BY,
   CC BY-SA, CC0 or public domain, a rebuild script for the rest); the tagging-model decision
   (D6), pending until S4; and the SJR columns, whose terms must be checked before release.

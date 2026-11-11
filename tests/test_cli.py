@@ -181,7 +181,16 @@ def test_estimate_writes_json(data, mocked, tmp_path, capsys):
     assert cli(data, "estimate", "--seconds-per-page", "0.5", "--json", str(out)) == 0
     est = json.loads(out.read_text())
     assert (est["works"], est["pages"], est["cost_usd"]) == (250, 3, 0.0003)
-    assert "total: 250 works, 3 pages" in capsys.readouterr().out
+    assert est["by_origin"]["seed"]["works"] == 250
+    printed = capsys.readouterr().out
+    assert "total: 1 journals, 250 works (0 under other source ids), 3 pages" in printed
+    assert "by origin:" in printed and "by SJR quartile (Communication):" in printed
+    args = ["estimate", "--seconds-per-page", "0.5"]
+    assert cli(data, *args, "--limit-works", "600000", "--limit-gzip-gb", "12") == 0
+    assert "within the limits" in capsys.readouterr().out
+    assert cli(data, *args, "--limit-works", "100") == 4
+    assert "OVER THE LIMIT: 250 works > 100" in capsys.readouterr().out
+    assert cli(data, *args, "--limit-gzip-gb", "0.000001") == 4
 
 
 def test_estimate_needs_timing_from_the_log(data, capsys):
