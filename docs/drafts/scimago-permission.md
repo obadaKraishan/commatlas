@@ -22,7 +22,7 @@ publish it on Hugging Face and Zenodo, with a DOI, for researchers who study the
 
 We define the journal list with SJR: it includes every journal in the 2025 "Communication"
 subject category. We downloaded the category's export from scimagojr.com by hand on 11 November
-2026, and 483 of its 499 journals are in our list today. We use the quartiles internally to
+2026, and 485 of its 499 journals are in our list today. We use the quartiles internally to
 draw a stratified sample for human coding.
 
 Your website says that its information can be used for non-commercial purposes as long as it
