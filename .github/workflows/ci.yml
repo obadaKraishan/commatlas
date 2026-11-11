@@ -45,3 +45,6 @@ jobs:
 
       - name: Test (pytest)
         run: uv run pytest --cov=commatlas --cov-report=term-missing
+
+      - name: Validate the journal list (no network)
+        run: uv run commatlas journals validate

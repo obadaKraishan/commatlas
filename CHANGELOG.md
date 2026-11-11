@@ -17,8 +17,9 @@ All notable changes to this project are recorded here. The format follows
 - Project scaffold: uv and hatchling with a src layout, Python 3.10 or later, Apache-2.0, ruff
   and pytest. Runtime dependencies are pyalex (it builds the OpenAlex queries) and requests
   (it carries them).
-- CI on GitHub Actions: ruff, the ruff format check and pytest with coverage on Python 3.10 to
-  3.13. Every action is pinned to a full commit SHA, and Dependabot proposes updates monthly.
+- CI on GitHub Actions: ruff, the ruff format check, pytest with coverage and (since S2)
+  `commatlas journals validate` on Python 3.10 to 3.13. Every action is pinned to a full
+  commit SHA, and Dependabot proposes updates monthly.
 - `commatlas.config`: reads only `OPENALEX_API_KEY`, from the environment or by name from a
   KEY=VALUE secrets file (`COMMATLAS_SECRETS_FILE`), and never loads other names. The
   User-Agent names the client and its libraries; a contact is added only if
