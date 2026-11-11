@@ -1,0 +1,130 @@
+import pytest
+
+from commatlas.journals import (
+    COLUMNS,
+    Journal,
+    JournalListError,
+    check_journals,
+    find_journal,
+    issn_is_valid,
+    load_journals,
+    normalize_issn,
+    short_source_id,
+    write_journals,
+)
+
+
+def journal(**changes):
+    base = {
+        "name": "Journal of Communication",
+        "issn_l": "0021-9916",
+        "issns": ("0021-9916", "1460-2466"),
+        "openalex_source_id": "S123",
+        "publisher": "Oxford University Press",
+        "association": "ICA",
+        "include": "yes",
+        "reason": "ICA journal",
+    }
+    base.update(changes)
+    return Journal(**base)
+
+
+@pytest.mark.parametrize(
+    ("issn", "ok"),
+    [
+        ("0021-9916", True),
+        ("1460-2466", True),
+        ("2161-430X", True),
+        ("0021-9917", False),  # wrong check digit
+        ("00219916", False),  # no hyphen
+        ("0021-991x", False),  # lower-case x is normalized elsewhere, not accepted here
+    ],
+)
+def test_issn_check_digit(issn, ok):
+    assert issn_is_valid(issn) is ok
+
+
+def test_normalize_issn_and_source_id():
+    assert normalize_issn("2161430x") == "2161-430X"
+    assert normalize_issn(" 0021-9916 ") == "0021-9916"
+    assert short_source_id("https://openalex.org/S4210179129") == "S4210179129"
+    assert short_source_id("") == ""
+
+
+def test_harvest_issns_put_the_issn_l_first():
+    j = journal(issns=("1460-2466", "0021-9916"))
+    assert j.harvest_issns == ("0021-9916", "1460-2466")
+
+
+def test_round_trip(tmp_path):
+    path = tmp_path / "journals.csv"
+    write_journals(
+        path,
+        [
+            journal(),
+            journal(
+                name="B",
+                issn_l="",
+                issns=(),
+                openalex_source_id="",
+                include="pending",
+                reason="no ISSN",
+            ),
+        ],
+    )
+    assert path.read_text().splitlines()[0] == ",".join(COLUMNS)
+    loaded = load_journals(path)
+    assert loaded[0] == journal()
+    assert loaded[1].include == "pending"
+
+
+def test_wrong_columns_are_refused(tmp_path):
+    path = tmp_path / "journals.csv"
+    path.write_text("name,issn\nX,0021-9916\n")
+    with pytest.raises(JournalListError, match="expected exactly"):
+        load_journals(path)
+
+
+def test_problems_are_listed_with_line_numbers():
+    rows = [
+        journal(),
+        journal(name="Dup", issn_l="0021-9916", issns=("0021-9916",), openalex_source_id="S123"),
+        journal(name="Bad", issn_l="0021-9917", issns=("0021-9917",), openalex_source_id="X1"),
+        journal(name="Gap", issn_l="1077-6990", issns=("2161-430X",), openalex_source_id="S9"),
+        journal(
+            name="Maybe", issn_l="", issns=(), openalex_source_id="", include="pending", reason=""
+        ),
+        journal(
+            name="Hmm",
+            include="perhaps",
+            issn_l="1522-6379",
+            issns=("1522-6379",),
+            openalex_source_id="S10",
+        ),
+        journal(name="Unresolved", issn_l="", issns=("0090-4392",), openalex_source_id=""),
+    ]
+    problems = check_journals(rows)
+    text = "\n".join(problems)
+    assert "line 3 (Dup): ISSN 0021-9916 is also on line 2" in text
+    assert "line 3 (Dup): the ISSN-L 0021-9916 is also on line 2" in text
+    assert "line 3 (Dup): source S123 is also on line 2" in text
+    assert "line 4 (Bad): '0021-9917' is not a valid ISSN" in text
+    assert "openalex_source_id 'X1' is not like S123" in text
+    assert "line 5 (Gap): the ISSN-L 1077-6990 is missing from issns" in text
+    assert "line 6 (Maybe): a pending journal needs a reason" in text
+    assert "line 7 (Hmm): include is 'perhaps'" in text
+    assert "line 8 (Unresolved): an include=yes journal needs an ISSN-L and a source id" in text
+
+
+def test_strict_load_raises_and_lenient_load_returns(tmp_path):
+    path = tmp_path / "journals.csv"
+    write_journals(path, [journal(include="maybe")])
+    with pytest.raises(JournalListError):
+        load_journals(path)
+    assert load_journals(path, strict=False)[0].include == "maybe"
+
+
+def test_find_journal_by_any_issn():
+    rows = [journal()]
+    assert find_journal(rows, "14602466") == rows[0]
+    assert find_journal(rows, "0000-0000") is None

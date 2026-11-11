@@ -1,0 +1,198 @@
+"""The journal list, ``data/journals.csv``: which OpenAlex sources CommAtlas harvests.
+
+One row per journal, with eight columns:
+
+- ``name``
+- ``issn_l``: the linking ISSN
+- ``issns``: every ISSN, separated by ``;``
+- ``openalex_source_id``: the short form, ``S123``
+- ``publisher``
+- ``association``
+- ``include``: ``yes``, ``no`` or ``pending``
+- ``reason``
+
+Only ``include=yes`` rows are harvested. ``pending`` rows wait for the maintainer's decision.
+"""
+
+from __future__ import annotations
+
+import csv
+import re
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+COLUMNS = [
+    "name",
+    "issn_l",
+    "issns",
+    "openalex_source_id",
+    "publisher",
+    "association",
+    "include",
+    "reason",
+]
+INCLUDE_VALUES = ("yes", "no", "pending")
+_ISSN = re.compile(r"^\d{4}-\d{3}[\dX]$")
+_SOURCE_ID = re.compile(r"^S\d+$")
+
+
+class JournalListError(ValueError):
+    """The journal list has problems; ``problems`` lists each one with its line number."""
+
+    def __init__(self, problems: Sequence[str]):
+        super().__init__("\n".join(problems))
+        self.problems = list(problems)
+
+
+def normalize_issn(value: str) -> str:
+    """'00219916' or '0021-9916 ' -> '0021-9916' (upper-case X). Does not check validity."""
+    compact = re.sub(r"[^0-9Xx]", "", value).upper()
+    return f"{compact[:4]}-{compact[4:]}" if len(compact) == 8 else value.strip().upper()
+
+
+def issn_is_valid(issn: str) -> bool:
+    """Format NNNN-NNNC with a correct ISO 3297 check digit."""
+    if not _ISSN.match(issn):
+        return False
+    digits = issn.replace("-", "")
+    total = sum(int(d) * w for d, w in zip(digits[:7], range(8, 1, -1), strict=True))
+    check = (11 - total % 11) % 11
+    return digits[7] == ("X" if check == 10 else str(check))
+
+
+def short_source_id(value: str) -> str:
+    """'https://openalex.org/S123' -> 'S123'."""
+    return value.rstrip("/").rsplit("/", 1)[-1] if value else ""
+
+
+@dataclass(frozen=True)
+class Journal:
+    name: str
+    issn_l: str
+    issns: tuple[str, ...]
+    openalex_source_id: str
+    publisher: str
+    association: str
+    include: str
+    reason: str
+
+    @property
+    def harvest_issns(self) -> tuple[str, ...]:
+        """The ISSNs a harvest filters on: the ISSN-L first, then the others."""
+        rest = [i for i in self.issns if i != self.issn_l]
+        return tuple([self.issn_l, *rest] if self.issn_l else rest)
+
+    def to_row(self) -> dict[str, str]:
+        return {
+            "name": self.name,
+            "issn_l": self.issn_l,
+            "issns": ";".join(self.issns),
+            "openalex_source_id": self.openalex_source_id,
+            "publisher": self.publisher,
+            "association": self.association,
+            "include": self.include,
+            "reason": self.reason,
+        }
+
+    def updated(self, **changes: object) -> Journal:
+        return replace(self, **changes)
+
+
+def _journal_from_row(row: dict[str, str]) -> Journal:
+    issns = tuple(normalize_issn(i) for i in (row.get("issns") or "").split(";") if i.strip())
+    return Journal(
+        name=(row.get("name") or "").strip(),
+        issn_l=normalize_issn(row.get("issn_l") or "") if (row.get("issn_l") or "").strip() else "",
+        issns=issns,
+        openalex_source_id=short_source_id((row.get("openalex_source_id") or "").strip()),
+        publisher=(row.get("publisher") or "").strip(),
+        association=(row.get("association") or "").strip(),
+        include=(row.get("include") or "").strip().lower(),
+        reason=(row.get("reason") or "").strip(),
+    )
+
+
+def check_journals(journals: Sequence[Journal], *, first_line: int = 2) -> list[str]:
+    """Every problem in the list, one message per problem, with the CSV line number."""
+    problems: list[str] = []
+    seen_issn_l: dict[str, int] = {}
+    seen_source: dict[str, int] = {}
+    seen_issn: dict[str, int] = {}
+    for offset, j in enumerate(journals):
+        line = first_line + offset
+        where = f"line {line} ({j.name or 'no name'})"
+        if not j.name:
+            problems.append(f"{where}: the name is empty")
+        if j.include not in INCLUDE_VALUES:
+            problems.append(f"{where}: include is {j.include!r}; use yes, no or pending")
+        for issn in j.issns:
+            if not issn_is_valid(issn):
+                problems.append(f"{where}: {issn!r} is not a valid ISSN (format or check digit)")
+            if issn in seen_issn and seen_issn[issn] != line:
+                problems.append(f"{where}: ISSN {issn} is also on line {seen_issn[issn]}")
+            seen_issn.setdefault(issn, line)
+        if j.issn_l:
+            if not issn_is_valid(j.issn_l):
+                problems.append(f"{where}: the ISSN-L {j.issn_l!r} is not a valid ISSN")
+            if j.issn_l not in j.issns:
+                problems.append(f"{where}: the ISSN-L {j.issn_l} is missing from issns")
+            if j.issn_l in seen_issn_l:
+                problems.append(
+                    f"{where}: the ISSN-L {j.issn_l} is also on line {seen_issn_l[j.issn_l]}"
+                )
+            seen_issn_l.setdefault(j.issn_l, line)
+        if j.openalex_source_id:
+            if not _SOURCE_ID.match(j.openalex_source_id):
+                problems.append(
+                    f"{where}: openalex_source_id {j.openalex_source_id!r} is not like S123"
+                )
+            if j.openalex_source_id in seen_source:
+                problems.append(
+                    f"{where}: source {j.openalex_source_id} is also on line "
+                    f"{seen_source[j.openalex_source_id]}"
+                )
+            seen_source.setdefault(j.openalex_source_id, line)
+        if j.include == "yes" and not (j.issn_l and j.openalex_source_id):
+            problems.append(f"{where}: an include=yes journal needs an ISSN-L and a source id")
+        if j.include in ("no", "pending") and not j.reason:
+            problems.append(f"{where}: a {j.include} journal needs a reason")
+    return problems
+
+
+def load_journals(path: Path, *, strict: bool = True) -> list[Journal]:
+    """Read the journal list. With ``strict`` (the default), any problem raises JournalListError."""
+    with Path(path).open(newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        header = reader.fieldnames or []
+        if header != COLUMNS:
+            raise JournalListError(
+                [f"line 1: the columns are {header}; expected exactly {COLUMNS}"]
+            )
+        journals = [_journal_from_row(row) for row in reader]
+    if strict:
+        problems = check_journals(journals)
+        if problems:
+            raise JournalListError(problems)
+    return journals
+
+
+def write_journals(path: Path, journals: Iterable[Journal]) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with tmp.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=COLUMNS, lineterminator="\n")
+        writer.writeheader()
+        for journal in journals:
+            writer.writerow(journal.to_row())
+    tmp.replace(path)
+
+
+def find_journal(journals: Sequence[Journal], issn: str) -> Journal | None:
+    """The journal whose ISSN-L or any ISSN matches ``issn``."""
+    issn = normalize_issn(issn)
+    for journal in journals:
+        if issn == journal.issn_l or issn in journal.issns:
+            return journal
+    return None
