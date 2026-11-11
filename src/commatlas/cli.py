@@ -352,7 +352,7 @@ def cmd_normalize(args: argparse.Namespace, paths: Paths) -> int:
     print(f"  origins: {d['by_origin']}")
     print(f"  abstracts: {with_abstract} of {d['rows_in_dataset']}")
     print(f"  gold-set population: {d['gold_population']}")
-    print(f"  license group (D4, best OA location): {d['license_group']}")
+    print(f"  license group (D4, primary location since D5): {d['license_group']}")
     print(f"  summary -> {summary_path}")
     return 0
 

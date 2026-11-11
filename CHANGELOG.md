@@ -16,6 +16,9 @@ All notable changes to this project are recorded here. The format follows
   summary counts them per rule, and its other counts leave them out. It also counts the
   tagging scope and the gold-set population (articles and reviews in scope, in English, with
   an abstract) by quartile group and decade.
+- `license_group` now follows the **primary** location's license (the version of record),
+  not the best open-access location's (P15 D5). Both license columns stay. The summary gives
+  the best-location split as `license_group_by_best_oa_location`.
 
 ### Added (S3)
 - `data/exclusions.csv` and `commatlas.exclusions`.

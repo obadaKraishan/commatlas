@@ -192,7 +192,7 @@ def test_the_summary_counts(harvested, tmp_path):
     assert d["abstract_coverage_by_year"]["2024"] == {"works": 2, "with_abstract": 1, "share": 0.5}
     assert d["license_group"] == {"open": 1, "not_open": 2}
     assert d["best_oa_license"] == {"cc-by": 1, "cc-by-nc": 1, "none": 1}
-    assert d["license_group_by_primary_location"] == {"open": 1, "not_open": 2}
+    assert d["license_group_by_best_oa_location"] == {"open": 1, "not_open": 2}
     scope = d["tagging_scope_article_review"]
     assert scope["works"] == 2 and scope["with_abstract"] == 1
     assert scope["license_open"] == 1 and scope["with_abstract_open"] == 1
@@ -297,3 +297,25 @@ def test_cli_normalize_reads_the_exclusions_file(harvested, tmp_path, monkeypatc
     assert "excluded: 1 works ({'test_rule': 1}) by 1 rows of exclusions.csv" in out
     (data / "exclusions.csv").write_text("bad,header\n")
     assert main(["--data-dir", str(data), "normalize", *span]) == 2
+
+
+def test_the_license_group_follows_the_primary_location(mocked, make_client, tmp_path):
+    raw = tmp_path / "raw"
+    w = work("W9", abstract=ABSTRACT, best="cc-by", primary="cc-by-nc")
+    v = work("W8", best=None, primary="cc-by-sa")
+    mocked.add(responses.GET, BASE, json=page([w, v], None, 2), headers=HEADERS_OK)
+    harvest_issns(
+        make_client(),
+        issn_l=A.issn_l,
+        name=A.name,
+        issns=A.harvest_issns,
+        raw_dir=raw,
+        run_id="run1",
+        **DATES,
+    )
+    out = tmp_path / "w.parquet"
+    d = normalize([A], raw, out, dates=DATES).to_dict()
+    rows = {r["id"]: r for r in pq.read_table(out).to_pylist()}
+    assert (rows["W9"]["license_group"], rows["W8"]["license_group"]) == ("not_open", "open")
+    assert d["license_group"] == {"not_open": 1, "open": 1}
+    assert d["license_group_by_best_oa_location"] == {"open": 1, "not_open": 1}

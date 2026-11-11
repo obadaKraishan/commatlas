@@ -9,8 +9,10 @@ and ``institution_countries`` are the countries OpenAlex lists for the authors' 
 (``authorships[].countries``): places of work, not nationalities.
 
 The abstract is rebuilt from OpenAlex's ``abstract_inverted_index`` (word -> positions). The
-license group follows the maintainer's abstract policy (D4): ``open`` when the best open-access
-location's license is CC BY, CC BY-SA, CC0 or public domain; ``not_open`` otherwise.
+license group follows the maintainer's abstract policy (D4): ``open`` when the license is CC BY,
+CC BY-SA, CC0 or public domain, ``not_open`` otherwise. Since P15 (D5) the license is the
+primary location's: the version of record, whose abstract OpenAlex usually holds. Both license
+columns are kept.
 """
 
 from __future__ import annotations
@@ -179,7 +181,7 @@ def work_row(work: Mapping[str, Any], journal: Journal, run_id: str) -> dict[str
         "best_oa_license": best_license,
         "primary_license": primary.get("license"),
         "landing_page_url": primary.get("landing_page_url"),
-        "license_group": license_group(best_license),
+        "license_group": license_group(primary.get("license")),
         "has_abstract": abstract is not None,
         "abstract": abstract,
         "abstract_sha256": hashlib.sha256(abstract.encode()).hexdigest() if abstract else None,
@@ -211,7 +213,7 @@ class Summary:
     best_oa_license: Counter[str] = field(default_factory=Counter)
     primary_license: Counter[str] = field(default_factory=Counter)
     license_group: Counter[str] = field(default_factory=Counter)
-    license_group_by_primary: Counter[str] = field(default_factory=Counter)
+    license_group_by_best: Counter[str] = field(default_factory=Counter)
     tagging_scope: Counter[str] = field(default_factory=Counter)
     gold_population: Counter[str] = field(default_factory=Counter)
 
@@ -234,7 +236,7 @@ class Summary:
         self.best_oa_license[str(row["best_oa_license"] or "none")] += 1
         self.primary_license[str(row["primary_license"] or "none")] += 1
         self.license_group[row["license_group"]] += 1
-        self.license_group_by_primary[license_group(row["primary_license"])] += 1
+        self.license_group_by_best[license_group(row["best_oa_license"])] += 1
         if row["type"] in ("article", "review") and row["journal_tag_scope"] == "yes":
             if row["language"] == "en" and row["has_abstract"]:
                 quartile = row["journal_sjr_quartile"] or "none"
@@ -274,7 +276,7 @@ class Summary:
             "best_oa_license": dict(self.best_oa_license.most_common()),
             "primary_license": dict(self.primary_license.most_common()),
             "license_group": dict(self.license_group.most_common()),
-            "license_group_by_primary_location": dict(self.license_group_by_primary.most_common()),
+            "license_group_by_best_oa_location": dict(self.license_group_by_best.most_common()),
             "tagging_scope_article_review": dict(sorted(self.tagging_scope.items())),
             "gold_population_by_cell": ordered(self.gold_population),
             "gold_population": sum(self.gold_population.values()),
