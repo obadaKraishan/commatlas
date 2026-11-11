@@ -47,4 +47,12 @@ All notable changes to this project are recorded here. The format follows
     start date, and more than half of their topic-classified works in Communication.
 - The `commatlas` CLI: `usage`, `count`, `harvest`, `estimate`, and
   `journals validate|verify|propose`. Exit code 3 means a budget stop.
+- `data/journals.csv` holds 187 journals:
+  - 22 seeds (7 ICA, 12 NCA, 3 AEJMC), each verified with free OpenAlex lookups.
+  - 165 pending rows: 147 OpenAlex proposals from the Communication subfield, 16 AEJMC
+    division and interest-group journals, and 2 former titles of seed journals.
+- `docs/journal-list.md`: the method, the verification findings, the seeds' Communication
+  shares, the proposals, and the share thresholds to choose from.
+- `journals propose` writes `--pool`, every checked source with its share, and
+  `--from-evidence` re-merges without API calls.
 
