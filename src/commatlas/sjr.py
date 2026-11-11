@@ -72,6 +72,7 @@ class SjrJournal:
     coverage: str
     categories: str
     discontinued: bool = False
+    areas: str = ""
 
 
 @dataclass
@@ -190,6 +191,7 @@ def read_sjr_csv(path: Path) -> tuple[str, list[SjrJournal], Counter[str]]:
                 coverage=cell(row, "Coverage"),
                 categories=categories,
                 discontinued=bool(_DISCONTINUED.search(title)),
+                areas=cell(row, "Areas"),
             )
         )
     if not journals:

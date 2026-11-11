@@ -105,6 +105,7 @@ def test_read_sjr_csv(tmp_path):
     assert nms.quartile == "Q2"  # the Communication quartile, not the best one
     assert (bad.issns, bad.invalid_issns) == ((), ("0021-9917",))
     assert (comunicar.title, comunicar.discontinued) == ("Comunicar", True)
+    assert joc.areas == "Social Sciences"
     assert (comunicar.quartile, comunicar.quartile_column) == ("", "")
 
 

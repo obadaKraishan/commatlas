@@ -82,6 +82,7 @@ def work(wid, *, year=2024, kind="article", language="en", abstract=None, best=N
                 "id": "https://openalex.org/subfields/3315",
                 "display_name": "Communication",
             },
+            "field": {"id": "https://openalex.org/fields/33", "display_name": "Social Sciences"},
         },
         "authorships": [
             {
@@ -165,6 +166,7 @@ def test_one_row_per_work_with_the_fields(harvested, tmp_path):
     assert w1["institution_countries"] == ["US", "DE"]
     assert (w1["primary_topic_id"], w1["primary_subfield_id"]) == ("T10001", "3315")
     assert w1["primary_subfield"] == "Communication"
+    assert (w1["primary_field_id"], w1["primary_field"]) == ("33", "Social Sciences")
     assert w1["abstract"] == "Communication research matters research" and w1["has_abstract"]
     assert w1["abstract_sha256"] == hashlib.sha256(w1["abstract"].encode()).hexdigest()
     assert (w1["best_oa_license"], w1["primary_license"], w1["license_group"]) == (

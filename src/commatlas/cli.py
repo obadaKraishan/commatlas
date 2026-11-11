@@ -371,6 +371,7 @@ def cmd_quality(args: argparse.Namespace, paths: Paths) -> int:
         journal_diagnostics,
         low_share_rows,
         read_rows,
+        share_bands,
         write_review,
     )
     from commatlas.sjr import read_sjr_csv
@@ -390,6 +391,7 @@ def cmd_quality(args: argparse.Namespace, paths: Paths) -> int:
         found = sorted(paths.external.glob("sjr_communication_*.csv"))
         sjr_csv = found[-1] if found else None
     coverage: dict[str, str] = {}
+    sjr_by_rank: dict[str, Any] = {}
     if sjr_csv and sjr_csv.is_file():
         edition, sjr_journals, _ = read_sjr_csv(sjr_csv)
         editions = {j.sjr_edition for j in journals if j.sjr_edition}
@@ -397,10 +399,21 @@ def cmd_quality(args: argparse.Namespace, paths: Paths) -> int:
             print(f"error: {sjr_csv.name} is the {edition} edition; the list uses {editions}")
             return EXIT_INPUT
         coverage = {str(j.rank): j.coverage for j in sjr_journals}
+        sjr_by_rank = {str(j.rank): j for j in sjr_journals}
     else:
         print("note: no SJR export found, so the coverage checks are left blank")
     shares = communication_shares(rows, excluded)
-    low, no_works = low_share_rows(journals, shares, top=args.top)
+    journal_of = {r["id"]: r["journal_issn_l"] for r in rows}
+    drawn: dict[str, Counter[str]] = {}
+    for design in sorted((paths.data / "gold").glob("samples_*.csv")):
+        version = design.stem.removeprefix("samples_")
+        with design.open(newline="", encoding="utf-8") as handle:
+            for d in csv.DictReader(handle):
+                key = f"{d['sample']}_{version}"
+                drawn.setdefault(key, Counter())[journal_of.get(d["id"], "")] += 1
+    low, no_works = low_share_rows(
+        journals, shares, top=args.top, below=args.below, sjr=sjr_by_rank, drawn=drawn
+    )
     diag = journal_diagnostics(rows, journals, coverage=coverage, excluded=excluded)
     rules = Counter(e.rule for e in merged)
     print(
@@ -409,10 +422,22 @@ def cmd_quality(args: argparse.Namespace, paths: Paths) -> int:
     flags = Counter(f for d in diag for f in d["flags"].split(";") if f)
     print(f"review flags (for a look, not exclusions): {dict(flags.most_common())}")
     if low:
+        shares_listed = sorted(float(r["communication_share"]) for r in low)
         print(
-            f"lowest Communication shares: {low[0]['communication_share']} to "
-            f"{low[-1]['communication_share']} over {len(low)} journals; "
-            f"{len(no_works)} included journals have no works"
+            f"review list: {len(low)} in-scope journals, shares {shares_listed[0]:.3f} to "
+            f"{shares_listed[-1]:.3f}; {len(no_works)} in-scope journals have no works"
+        )
+    print(f"  {'share band':<12}{'journals':>9}{'works':>9}{'gold population':>17}")
+    for band in share_bands(journals, shares):
+        print(
+            f"  {band['band']:<12}{band['journals']:>9}{band['works']:>9,}"
+            f"{band['gold_population']:>17,}"
+        )
+    listed = {r["issn_l"] for r in low}
+    for key, counts in drawn.items():
+        print(
+            f"  {key}: {sum(counts[i] for i in listed)} of {sum(counts.values())} works "
+            "come from journals on the review list"
         )
     if args.write:
         write_exclusions(paths.exclusions, merged)
@@ -750,6 +775,35 @@ def cmd_journals_sjr(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def cmd_journals_apply_review(args: argparse.Namespace, paths: Paths) -> int:
+    """Apply the maintainer's decisions in a review file (P18 task 1)."""
+    from commatlas.exclusions import load_exclusions, write_exclusions
+    from commatlas.quality import apply_review, read_decisions
+
+    review = Path(args.review) if args.review else paths.results / "low_share_review.csv"
+    journals = load_journals(paths.journals)
+    exclusions = load_exclusions(paths.exclusions)
+    new_journals, new_exclusions, counts, problems = apply_review(
+        journals, exclusions, read_decisions(review), on=f"{utc_now():%Y-%m-%d}"
+    )
+    if problems:
+        print("\n".join(problems), file=sys.stderr)
+        print("nothing was changed", file=sys.stderr)
+        return EXIT_INPUT
+    print(f"{review}: {dict(sorted(counts.items()))}")
+    list_problems = check_journals(new_journals)
+    if list_problems:
+        print("\n".join(list_problems), file=sys.stderr)
+        return EXIT_INPUT
+    if args.write:
+        write_journals(paths.journals, new_journals)
+        write_exclusions(paths.exclusions, new_exclusions)
+        print(f"wrote {paths.journals} and {paths.exclusions}")
+    else:
+        print("dry run: pass --write to save the changes")
+    return 0
+
+
 def cmd_journals_search_unmatched(args: argparse.Namespace, paths: Paths) -> int:
     """Search OpenAlex by title for the SJR journals no ISSN matched (P15 D4)."""
     from commatlas.sjr import apply_search, search_unmatched, unmatched_rows
@@ -888,6 +942,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sjr-csv", help="the SJR export (default: the newest in data/external/)")
     p.add_argument("--top", type=int, default=60, help="journals on the low-share list")
     p.add_argument(
+        "--below",
+        type=float,
+        help="list every in-scope journal under this share instead (for example 0.01)",
+    )
+    p.add_argument(
         "--write", action="store_true", help="write data/exclusions.csv and results/*.csv"
     )
     p.set_defaults(func=cmd_quality)
@@ -947,6 +1006,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--report", help="write one row per SJR journal, with its match, here")
     p.add_argument("--cache", help="a JSON file of ISSN lookups to reuse and extend (for re-runs)")
     p.set_defaults(func=cmd_journals_sjr)
+    p = jsub.add_parser("apply-review", help="apply the decisions of a review file")
+    p.add_argument("--review", help="the review CSV (default results/low_share_review.csv)")
+    p.add_argument("--write", action="store_true", help="save the changes (default: a dry run)")
+    p.set_defaults(func=cmd_journals_apply_review)
     p = jsub.add_parser(
         "search-unmatched", help="search OpenAlex by title for unmatched SJR journals"
     )

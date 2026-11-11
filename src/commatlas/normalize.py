@@ -61,6 +61,8 @@ SCHEMA = pa.schema(
         ("primary_topic", pa.string()),
         ("primary_subfield_id", pa.string()),
         ("primary_subfield", pa.string()),
+        ("primary_field_id", pa.string()),
+        ("primary_field", pa.string()),
         ("cited_by_count", pa.int32()),
         ("is_oa", pa.bool_()),
         ("oa_status", pa.string()),
@@ -141,6 +143,7 @@ def work_row(work: Mapping[str, Any], journal: Journal, run_id: str) -> dict[str
     best = _dict(work.get("best_oa_location"))
     topic = _dict(work.get("primary_topic"))
     subfield = _dict(topic.get("subfield"))
+    topic_field = _dict(topic.get("field"))
     oa = _dict(work.get("open_access"))
     authorships = [a for a in work.get("authorships") or [] if isinstance(a, Mapping)]
     authors = [_dict(a.get("author")) for a in authorships]
@@ -175,6 +178,8 @@ def work_row(work: Mapping[str, Any], journal: Journal, run_id: str) -> dict[str
         "primary_topic": topic.get("display_name"),
         "primary_subfield_id": short_id(subfield.get("id")),
         "primary_subfield": subfield.get("display_name"),
+        "primary_field_id": short_id(topic_field.get("id")),
+        "primary_field": topic_field.get("display_name"),
         "cited_by_count": work.get("cited_by_count"),
         "is_oa": oa.get("is_oa"),
         "oa_status": oa.get("oa_status"),

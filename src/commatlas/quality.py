@@ -35,7 +35,7 @@ from urllib.parse import urlsplit
 
 import pyarrow.parquet as pq
 
-from commatlas.exclusions import Exclusion, ExclusionIndex
+from commatlas.exclusions import Exclusion, ExclusionIndex, replace_rules
 from commatlas.journals import Journal
 
 COMMUNICATION_SUBFIELD = "3315"
@@ -67,6 +67,10 @@ COLUMNS_READ = [
     "landing_page_url",
     "primary_subfield_id",
     "primary_subfield",
+    "primary_field",
+    "language",
+    "has_abstract",
+    "journal_tag_scope",
 ]
 LOW_SHARE_COLUMNS = [
     "issn_l",
@@ -74,6 +78,10 @@ LOW_SHARE_COLUMNS = [
     "origin",
     "sjr_quartile",
     "tag_scope",
+    "publisher",
+    "top_field",
+    "sjr_categories",
+    "sjr_areas",
     "works",
     "articles_reviews",
     "first_year",
@@ -86,9 +94,13 @@ LOW_SHARE_COLUMNS = [
     "share_2",
     "subfield_3",
     "share_3",
+    "gold_population",
+    "in_gold_v0",
+    "in_pilot_v0",
     "decision",
     "note",
 ]
+REVIEW_DECISIONS = ("keep", "out_of_scope", "exclude")
 QUALITY_COLUMNS = [
     "issn_l",
     "name",
@@ -173,54 +185,98 @@ def _excluded(
     return out
 
 
+def in_gold_population(r: Mapping[str, Any]) -> bool:
+    """The gold-set population (P15 D10): articles and reviews, English, with an abstract, in a
+    journal in the tagging scope. Exclusions are checked separately."""
+    return (
+        r.get("type") in ("article", "review")
+        and r.get("language") == "en"
+        and bool(r.get("has_abstract"))
+        and r.get("journal_tag_scope") == "yes"
+    )
+
+
 def communication_shares(
     rows: Iterable[Mapping[str, Any]], excluded: set[str]
 ) -> dict[str, dict[str, Any]]:
-    """Per journal (ISSN-L): works, years and subfield counts, over works not excluded."""
+    """Per journal (ISSN-L): works, years, subfield and field counts, and the gold-population
+    size, over works not excluded."""
     per: dict[str, dict[str, Any]] = defaultdict(
-        lambda: {"works": 0, "articles_reviews": 0, "years": [], "subfields": Counter()}
+        lambda: {
+            "works": 0,
+            "articles_reviews": 0,
+            "gold_population": 0,
+            "years": [],
+            "subfields": Counter(),
+        }
     )
     names: dict[str, str] = {}
+    fields: dict[str, str] = {}
     for r in rows:
         if r["id"] in excluded:
             continue
         s = per[r["journal_issn_l"]]
         s["works"] += 1
         s["articles_reviews"] += r["type"] in ("article", "review")
+        s["gold_population"] += in_gold_population(r)
         if r["publication_year"]:
             s["years"].append(r["publication_year"])
         if r["primary_subfield_id"]:
             s["subfields"][r["primary_subfield_id"]] += 1
             names[r["primary_subfield_id"]] = r["primary_subfield"] or r["primary_subfield_id"]
+            if r.get("primary_field"):
+                fields[r["primary_subfield_id"]] = r["primary_field"]
     for s in per.values():
         total = sum(s["subfields"].values())
         s["works_with_topic"] = total
         s["share"] = s["subfields"][COMMUNICATION_SUBFIELD] / total if total else None
-        s["top"] = (
-            [(names[k], n / total) for k, n in s["subfields"].most_common(3)] if total else []
-        )
+        common = s["subfields"].most_common(3)
+        s["top"] = [(names[k], n / total) for k, n in common] if total else []
+        s["top_field"] = fields.get(common[0][0], "") if common else ""
     return per
 
 
 def low_share_rows(
-    journals: Sequence[Journal], shares: Mapping[str, Mapping[str, Any]], *, top: int = 60
+    journals: Sequence[Journal],
+    shares: Mapping[str, Mapping[str, Any]],
+    *,
+    top: int | None = 60,
+    below: float | None = None,
+    sjr: Mapping[str, Any] | None = None,
+    drawn: Mapping[str, Counter[str]] | None = None,
 ) -> tuple[list[dict[str, Any]], list[Journal]]:
-    """The ``top`` included journals with the lowest Communication share (ties: the larger
-    journals first), and those with no works to compute it from."""
-    included = [j for j in journals if j.include == "yes"]
-    scored = [j for j in included if shares.get(j.issn_l, {}).get("share") is not None]
-    no_works = [j for j in included if j not in scored]
-    # Lowest share first; among equal shares, the journals with the most works first.
+    """The in-scope journals to review for a low Communication share, and the in-scope
+    journals with no works to compute a share from.
+
+    With ``below``, every in-scope journal whose share is under it; otherwise the ``top`` with
+    the lowest share (ties: the larger journals first). Rows are then sorted by the OpenAlex
+    field of the journal's top subfield, and by size within a field. ``sjr`` maps an SJR rank
+    to its SJR entry (categories, areas); ``drawn`` maps a sample name to works per journal."""
+    in_scope = [j for j in journals if j.include == "yes" and j.tag_scope == "yes"]
+    scored = [j for j in in_scope if shares.get(j.issn_l, {}).get("share") is not None]
+    no_works = [j for j in in_scope if j not in scored]
     scored.sort(key=lambda j: (shares[j.issn_l]["share"], -shares[j.issn_l]["works"], j.name))
+    if below is not None:
+        chosen = [j for j in scored if shares[j.issn_l]["share"] < below]
+    else:
+        chosen = scored[: top if top is not None else len(scored)]
+    chosen.sort(key=lambda j: (shares[j.issn_l]["top_field"] or "~", -shares[j.issn_l]["works"]))
+    sjr = sjr or {}
+    drawn = drawn or {}
     out = []
-    for j in scored[:top]:
+    for j in chosen:
         s = shares[j.issn_l]
+        entry = sjr.get(j.sjr_rank) if j.sjr_rank else None
         row: dict[str, Any] = {
             "issn_l": j.issn_l,
             "name": j.name,
             "origin": j.origin,
             "sjr_quartile": j.sjr_quartile,
             "tag_scope": j.tag_scope,
+            "publisher": j.publisher,
+            "top_field": s["top_field"],
+            "sjr_categories": getattr(entry, "categories", ""),
+            "sjr_areas": getattr(entry, "areas", ""),
             "works": s["works"],
             "articles_reviews": s["articles_reviews"],
             "first_year": min(s["years"]) if s["years"] else "",
@@ -232,8 +288,37 @@ def low_share_rows(
             name, share = s["top"][i] if i < len(s["top"]) else ("", None)
             row[f"subfield_{i + 1}"] = name
             row[f"share_{i + 1}"] = f"{share:.3f}" if share is not None else ""
+        row["gold_population"] = s["gold_population"]
+        for sample, counts in drawn.items():
+            row[f"in_{sample}"] = counts.get(j.issn_l, 0)
         out.append(row)
     return out, no_works
+
+
+def share_bands(
+    journals: Sequence[Journal], shares: Mapping[str, Mapping[str, Any]]
+) -> list[dict[str, Any]]:
+    """In-scope journals and their works per Communication-share band."""
+    bands = [("under 1%", 0.0, 0.01), ("1 to 5%", 0.01, 0.05), ("5 to 25%", 0.05, 0.25)]
+    bands.append(("25% and up", 0.25, 2.0))
+    out = []
+    in_scope = [j for j in journals if j.include == "yes" and j.tag_scope == "yes"]
+    for label, low, high in bands:
+        members = [
+            j
+            for j in in_scope
+            if shares.get(j.issn_l, {}).get("share") is not None
+            and low <= shares[j.issn_l]["share"] < high
+        ]
+        out.append(
+            {
+                "band": label,
+                "journals": len(members),
+                "works": sum(shares[j.issn_l]["works"] for j in members),
+                "gold_population": sum(shares[j.issn_l]["gold_population"] for j in members),
+            }
+        )
+    return out
 
 
 def journal_diagnostics(
@@ -340,3 +425,79 @@ def excluded_ids(
 ) -> set[str]:
     """The work ids that a set of exclusions flags."""
     return _excluded(rows, ExclusionIndex(exclusions), {j.issn_l: j for j in journals})
+
+
+# -- applying the maintainer's review decisions (P18 task 1) --------------------------------
+
+REVIEW_RULE = "maintainer_review"
+REVIEW_REASON = "maintainer review"
+
+
+def read_decisions(path: Path) -> list[dict[str, str]]:
+    """The rows of a review file, with their ``decision`` and ``note`` as typed."""
+    with Path(path).open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
+
+
+def apply_review(
+    journals: Sequence[Journal],
+    exclusions: Sequence[Exclusion],
+    decisions: Sequence[Mapping[str, str]],
+    *,
+    on: str,
+) -> tuple[list[Journal], list[Exclusion], Counter[str], list[str]]:
+    """Apply review decisions to the journal list and the exclusions.
+
+    - ``keep``: in the tagging scope. Undoes an earlier review's out_of_scope.
+    - ``out_of_scope``: tag_scope=no, with the reason "maintainer review <date>".
+    - ``exclude``: a ``source_id`` row under the rule ``maintainer_review``, so that normalize
+      flags every work of the source. It also undoes an earlier review's out_of_scope.
+    - blank: undecided; the journal keeps its current state.
+
+    Rows of earlier reviews keep their date, so applying the same decisions again changes
+    nothing. Decisions made outside a review (such as P15 D1) are never undone here. Unknown
+    values or journals are reported as problems, and then nothing is changed.
+    """
+    problems: list[str] = []
+    counts: Counter[str] = Counter()
+    by_issn = {j.issn_l: j for j in journals}
+    wanted: dict[str, str] = {}
+    for line, d in enumerate(decisions, start=2):
+        decision = (d.get("decision") or "").strip().lower()
+        if not decision:
+            counts["undecided"] += 1
+            continue
+        if decision not in REVIEW_DECISIONS:
+            problems.append(
+                f"line {line} ({d.get('name', '')}): decision {decision!r}; "
+                f"use {', '.join(REVIEW_DECISIONS)} or leave it blank"
+            )
+            continue
+        if d.get("issn_l") not in by_issn:
+            problems.append(f"line {line}: ISSN-L {d.get('issn_l')!r} is not in the journal list")
+            continue
+        wanted[d["issn_l"]] = decision
+        counts[decision] += 1
+    if problems:
+        return list(journals), list(exclusions), counts, problems
+    earlier = {e.source_id: e for e in exclusions if e.rule == REVIEW_RULE}
+    rows: list[Exclusion] = []
+    out: list[Journal] = []
+    for j in journals:
+        decision = wanted.get(j.issn_l)
+        by_review = j.tag_scope == "no" and j.tag_scope_reason.startswith(REVIEW_REASON)
+        new = j
+        if decision == "out_of_scope" and j.include == "yes" and j.tag_scope != "no":
+            new = j.updated(tag_scope="no", tag_scope_reason=f"{REVIEW_REASON} {on}")
+        elif decision in ("keep", "exclude") and by_review:
+            new = j.updated(tag_scope="yes", tag_scope_reason="")
+        source = j.openalex_source_id
+        if source and (decision == "exclude" or (decision is None and source in earlier)):
+            old = earlier.get(source)
+            reason = old.reason if old else f"excluded by {REVIEW_REASON} {on}"
+            rows.append(Exclusion("", source, REVIEW_RULE, reason))
+        counts["journal rows changed"] += new != j
+        out.append(new)
+    merged = replace_rules(exclusions, rows, {REVIEW_RULE})
+    counts["exclusion rows"] = len(rows)
+    return out, merged, counts, problems

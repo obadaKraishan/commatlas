@@ -6,6 +6,30 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed (S3b)
+- `normalize` adds `primary_field_id` and `primary_field`, the OpenAlex field of the primary
+  topic. `commatlas.sjr` reads SJR's `Areas` column.
+- `commatlas quality`:
+  - **`--below 0.01`** lists every in-scope journal under that Communication share;
+    `--top N` still lists the N lowest.
+  - **The low-share review gains columns:** the journal's SJR categories and areas, the
+    OpenAlex field of its top subfield, its publisher, its works in the gold-set population,
+    and its works drawn into each gold-set sample (`in_gold_v0`, `in_pilot_v0`).
+  - **Order and decisions.** Rows are sorted by field, then by size. `decision` takes keep,
+    out_of_scope or exclude.
+  - **Share bands.** It prints journals, works and gold-population works per share band.
+
+### Added (S3b)
+- `commatlas journals apply-review [--review FILE] [--write]` applies a review file's
+  decisions. It is a dry run by default.
+  - **The decisions:**
+    - `out_of_scope` sets tag_scope=no ("maintainer review <date>")
+    - `exclude` adds a `source_id` row under the rule `maintainer_review`
+    - `keep` undoes an earlier review's out_of_scope
+    - blank leaves the journal as it is
+  - **Safety.** Unknown values or journals change nothing. Re-applying the same decisions
+    changes nothing, and decisions made outside a review are never undone.
+
 ### Changed
 - `data/journals.csv` has `tag_scope` (yes or no for every included journal) and
   `tag_scope_reason`, so 14 columns. A `no` journal is still harvested but its works are not
