@@ -12,7 +12,7 @@ CODEBOOK = ROOT / DEFAULT_CODEBOOK
 
 def test_the_codebook_is_valid_reliacode():
     cb = load(CODEBOOK)
-    assert cb.name == "commatlas" and cb.version == "0" and len(cb.variables) == 18
+    assert cb.name == "commatlas" and cb.version == "0.1" and len(cb.variables) == 18
 
 
 def test_the_recorded_hash_matches_the_file():
@@ -38,19 +38,66 @@ def test_topics_secondary_topics_and_methods_fit_together():
     assert cb.variable("empirical").codes == ("empirical", "not_empirical")
 
 
-def test_every_ica_mapping_is_marked_for_verification():
+#: ICA's 34 units for ICA 2027 (P18 task 5): 28 divisions, then 6 interest groups.
+ICA_2027 = [
+    "Activism, Communication & Social Justice",
+    "Children, Adolescents & the Media",
+    "Communication & Technology",
+    "Communication History",
+    "Communication Law & Policy",
+    "Computational Methods",
+    "Environmental Communication",
+    "Ethnicity & Race in Communication",
+    "Feminist Scholarship",
+    "Game Studies",
+    "Global Communication / Social Change",
+    "Health Communication",
+    "Human-Machine Communication",
+    "Information Systems",
+    "Instructional & Developmental Communication",
+    "Intercultural Communication",
+    "Interpersonal Communication",
+    "Journalism Studies",
+    "Language & Social Interaction",
+    "Lesbian, Gay, Bisexual, Transgender & Queer (LGBTQ Studies)",
+    "Mass Communication",
+    "Mobile Communication",
+    "Organizational Communication",
+    "Philosophy, Theory & Critique",
+    "Political Communication",
+    "Popular Media & Culture",
+    "Public Relations",
+    "Visual Communication Studies",
+    "Communication Science & Biology",
+    "Intergroup Communication",
+    "Media Industry Studies",
+    "Public Diplomacy & International Relations",
+    "Science Communication",
+    "Sport Communication",
+]
+
+
+def test_every_ica_2027_unit_maps_to_one_topic():
     cb = load(CODEBOOK)
+    where: dict[str, list[str]] = {}
     for c in cb.variable("primary_topic").categories:
+        assert "verify against icahdq.org" not in c.definition, c.code
         if c.code == "other":
             continue
-        marked = "verify against icahdq.org" in c.definition
-        assert marked or "Not an ICA unit" in c.definition, c.code
+        assert "ICA unit" in c.definition, c.code  # "ICA unit(s): …" or "Not an ICA unit"
+        named = c.definition.split("ICA unit", 1)[1]
+        for unit in ICA_2027:
+            if unit in named:
+                where.setdefault(unit, []).append(c.code)
+    assert len(ICA_2027) == 34 and sorted(where) == sorted(ICA_2027)
+    assert all(len(codes) == 1 for codes in where.values()), where
+    assert where["Science Communication"] == ["environment_science"]
 
 
 def test_coding_columns_and_label():
     cb = load(CODEBOOK)
     assert coding_columns(cb)[:3] == ["primary_topic", "secondary_topic_1", "secondary_topic_2"]
-    assert label(cb) == f"commatlas v0 {cb.content_hash()}"
+    assert label(cb) == f"commatlas v0.1 {cb.content_hash()}"
 
 
 def test_cli_codebook(capsys, tmp_path, monkeypatch):

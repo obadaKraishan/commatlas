@@ -27,6 +27,16 @@ All notable changes to this project are recorded here. The format follows
   - `check --deep` passes for all 489. The table has 351,999 works, 348,490 of them not
     excluded.
 
+- **Codebook v0.1** (`codebooks/commatlas_v0.yaml`; hash `sha256:998f1f6e…52e6654`).
+  - **The ICA names.** ICA's unit names follow its 34 units for ICA 2027, from the 2027 calls
+    for papers, read on 2026-11-11. Every "verify against icahdq.org" flag is gone.
+  - **Science Communication,** an interest group new in 2025, maps to `environment_science`.
+  - **Nothing else changed:** no code, category or decision rule.
+  - **`docs/codebook.md`** lists the units per topic, with the "and" spellings and former names
+    as aliases.
+  - **The sheets.** The blank v0 coding sheets were rewritten with the new hash: the same
+    works, in the same order.
+
 ### Added (S3b)
 - `docs/openalex-report.md` replaces the JMLE draft. It is a ticket for openalex.org/contact,
   with a copy to support@openalex.org.
@@ -40,6 +50,9 @@ All notable changes to this project are recorded here. The format follows
   and match no JMLE-like pattern. *Communication Sciences and Disorders* has its own pre-DOI
   articles on KCI, and JTAS has its own items on eScholarship, with no duplicates. So no rule
   was added.
+- `commatlas coding csv [--sample pilot|gold] [--force]` rewrites blank CSV coding sheets from
+  `data/gold/samples_v0.csv` with the current codebook. It keeps the same works in the same
+  seeded order, and it never replaces a sheet that holds a code.
 - **Harvesting by OpenAlex source id.** A journal with no ISSN in OpenAlex can be harvested
   by its source id.
   - **`data/journals.csv`** gains a 15th column, `harvest_by`: blank (by ISSN, the default)

@@ -478,6 +478,7 @@ def cmd_sample_gold(args: argparse.Namespace, paths: Paths) -> int:
     import reliacode
 
     from commatlas.codebook import DEFAULT_CODEBOOK, coding_columns, label, load
+    from commatlas.coding import sheet_columns
     from commatlas.sample import (
         DESIGN_COLUMNS,
         coding_sheet,
@@ -498,8 +499,7 @@ def cmd_sample_gold(args: argparse.Namespace, paths: Paths) -> int:
     )
     names = {j.key: j.name for j in load_journals(paths.journals)}
     variables = coding_columns(codebook)
-    columns = ["id", "journal", "year", "title", "abstract", *variables]
-    columns += ["coder", "provenance", "codebook", "notes"]
+    columns = sheet_columns(variables)
     coding = paths.interim / "coding"
     sheets = {
         name: coding_sheet(
@@ -532,6 +532,57 @@ def cmd_sample_gold(args: argparse.Namespace, paths: Paths) -> int:
         f"({len(sheets['pilot'])}) and gold_{args.version}.csv ({len(sheets['gold'])}); "
         f"codebook {label(codebook)}"
     )
+    return 0
+
+
+def _codebook(args: argparse.Namespace) -> Any:
+    from commatlas.codebook import DEFAULT_CODEBOOK, load
+
+    return load(Path(args.codebook) if getattr(args, "codebook", None) else DEFAULT_CODEBOOK)
+
+
+def cmd_coding_csv(args: argparse.Namespace, paths: Paths) -> int:
+    """Rewrite blank CSV coding sheets from the design file, with the current codebook (P18):
+    the same works in the same order. A sheet that holds any code is never replaced."""
+    import reliacode
+
+    from commatlas.codebook import coding_columns, label
+    from commatlas.coding import CodingError, coded_cells, design_seed, read_design, sheet_columns
+    from commatlas.sample import coding_sheet, write_rows
+
+    table = Path(args.table) if args.table else paths.interim / "works.parquet"
+    design_path = paths.data / "gold" / f"samples_{args.version}.csv"
+    try:
+        codebook = _codebook(args)
+        design = read_design(design_path)
+        seed = design_seed(design)
+    except (reliacode.CodebookError, CodingError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    variables = coding_columns(codebook)
+    names = {j.key: j.name for j in load_journals(paths.journals)}
+    samples = [args.sample] if args.sample else ["pilot", "gold"]
+    for name in samples:
+        path = paths.interim / "coding" / f"{name}_{args.version}.csv"
+        if path.exists():
+            filled = coded_cells(path, variables)
+            if filled:
+                print(f"error: {path} holds {filled} codes; move it away first", file=sys.stderr)
+                return EXIT_INPUT
+            if not args.force:
+                print(f"error: {path} exists; pass --force to rewrite it", file=sys.stderr)
+                return EXIT_INPUT
+        rows = coding_sheet(
+            table,
+            design,
+            sample=name,
+            variables=variables,
+            codebook_label=label(codebook),
+            journal_names=names,
+            seed=seed,
+        )
+        write_rows(path, rows, sheet_columns(variables), overwrite=True)
+        print(f"wrote {path}: {len(rows)} works, codebook {label(codebook)}")
     return 0
 
 
@@ -1034,6 +1085,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--version", default="v0", help="file suffix, after the codebook (v0)")
     p.add_argument("--force", action="store_true", help="replace existing sheets (lose coding)")
     p.set_defaults(func=cmd_sample_gold)
+
+    coding = sub.add_parser("coding", help="the coding kit: sheets for the coders, and checks")
+    csub = coding.add_subparsers(dest="coding_command", required=True)
+    p = csub.add_parser("csv", help="rewrite blank CSV coding sheets with the current codebook")
+    p.add_argument("--sample", choices=["pilot", "gold"], help="one sample (default: both)")
+    p.add_argument("--version", default="v0", help="the design version (default v0)")
+    p.add_argument("--table", help="the works table (default data/interim/works.parquet)")
+    p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
+    p.add_argument("--force", action="store_true", help="rewrite an existing blank sheet")
+    p.set_defaults(func=cmd_coding_csv)
 
     p = sub.add_parser("language-check", help="weighted error rate of declared languages")
     p.add_argument("--sample", help="the filled CSV (default data/interim/language_check.csv)")
