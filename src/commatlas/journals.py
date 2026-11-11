@@ -1,6 +1,6 @@
 """The journal list, ``data/journals.csv``: which OpenAlex sources CommAtlas harvests.
 
-One row per journal, with twelve columns:
+One row per journal, with fourteen columns:
 
 - ``name``
 - ``issn_l``: the linking ISSN
@@ -13,6 +13,9 @@ One row per journal, with twelve columns:
   Rank (SJR) "Communication" category, when it is in it: the edition year, the quartile in
   that category, and the rank in that category
 - ``include``: ``yes``, ``no`` or ``pending``
+- ``tag_scope``: ``yes`` or ``no`` for an included journal (blank otherwise): whether its works
+  are tagged; a ``no`` journal is still harvested (decision D1 of prompt P15)
+- ``tag_scope_reason``: why a journal is out of the tagging scope
 - ``reason``
 
 Only ``include=yes`` rows are harvested. ``pending`` rows wait for the maintainer's decision.
@@ -38,6 +41,8 @@ COLUMNS = [
     "sjr_quartile",
     "sjr_rank",
     "include",
+    "tag_scope",
+    "tag_scope_reason",
     "reason",
 ]
 INCLUDE_VALUES = ("yes", "no", "pending")
@@ -49,6 +54,7 @@ INCLUDE_VALUES = ("yes", "no", "pending")
 #: - ``topic_share``: an S1 proposal from the dropped topic-share rule, kept as include=no
 ORIGINS = ("seed", "aejmc_division", "former_title", "sjr", "topic_share")
 QUARTILES = ("Q1", "Q2", "Q3", "Q4")
+TAG_SCOPE_VALUES = ("yes", "no")
 _ISSN = re.compile(r"^\d{4}-\d{3}[\dX]$")
 _SOURCE_ID = re.compile(r"^S\d+$")
 _EDITION = re.compile(r"^(19|20)\d\d$")
@@ -97,6 +103,8 @@ class Journal:
     sjr_edition: str = ""
     sjr_quartile: str = ""
     sjr_rank: str = ""
+    tag_scope: str = ""
+    tag_scope_reason: str = ""
 
     @property
     def harvest_issns(self) -> tuple[str, ...]:
@@ -116,6 +124,8 @@ class Journal:
             "sjr_edition": self.sjr_edition,
             "sjr_quartile": self.sjr_quartile,
             "sjr_rank": self.sjr_rank,
+            "tag_scope": self.tag_scope,
+            "tag_scope_reason": self.tag_scope_reason,
             "include": self.include,
             "reason": self.reason,
         }
@@ -139,6 +149,8 @@ def _journal_from_row(row: dict[str, str]) -> Journal:
         sjr_edition=(row.get("sjr_edition") or "").strip(),
         sjr_quartile=(row.get("sjr_quartile") or "").strip().upper(),
         sjr_rank=(row.get("sjr_rank") or "").strip(),
+        tag_scope=(row.get("tag_scope") or "").strip().lower(),
+        tag_scope_reason=(row.get("tag_scope_reason") or "").strip(),
     )
 
 
@@ -187,6 +199,21 @@ def check_journals(journals: Sequence[Journal], *, first_line: int = 2) -> list[
         if j.include in ("no", "pending") and not j.reason:
             problems.append(f"{where}: a {j.include} journal needs a reason")
         problems.extend(f"{where}: {p}" for p in _origin_problems(j))
+        problems.extend(f"{where}: {p}" for p in _scope_problems(j))
+    return problems
+
+
+def _scope_problems(j: Journal) -> list[str]:
+    """Problems with tag_scope: set for every included journal, and only for them."""
+    problems: list[str] = []
+    if j.include == "yes" and j.tag_scope not in TAG_SCOPE_VALUES:
+        problems.append(f"tag_scope is {j.tag_scope!r}; an include=yes journal needs yes or no")
+    if j.include != "yes" and j.tag_scope:
+        problems.append("tag_scope is only set for include=yes journals")
+    if j.tag_scope == "no" and not j.tag_scope_reason:
+        problems.append("a tag_scope=no journal needs a tag_scope_reason")
+    if j.tag_scope_reason and j.tag_scope != "no":
+        problems.append("tag_scope_reason is only for tag_scope=no journals")
     return problems
 
 

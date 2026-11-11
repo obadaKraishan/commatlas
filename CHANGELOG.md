@@ -7,6 +7,10 @@ All notable changes to this project are recorded here. The format follows
 ## [Unreleased]
 
 ### Changed
+- `data/journals.csv` has `tag_scope` (yes or no for every included journal) and
+  `tag_scope_reason`, so 14 columns. A `no` journal is still harvested but its works are not
+  tagged (P15 D1). `validate` checks them and prints the counts. ION GNSS+ and Speech
+  Communication are out of the tagging scope; the other 486 included journals are in it.
 - `data/journals.csv` has twelve columns. `origin` (seed, aejmc_division, former_title, sjr or
   topic_share) and the journal's SJR edition, quartile and rank in the Communication category
   join the eight S1 columns. `journals validate` checks them (an origin from the list, Q1 to

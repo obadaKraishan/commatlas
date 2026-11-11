@@ -430,6 +430,10 @@ def cmd_journals_validate(args: argparse.Namespace, paths: Paths) -> int:
         row = [sum(1 for j in journals if j.origin == origin and j.include == v) for v in counts]
         if any(row):
             print(f"  {origin:<15}{row[0]:>6}{row[1]:>9}{row[2]:>6}")
+    included = [j for j in journals if j.include == "yes"]
+    in_scope = sum(1 for j in included if j.tag_scope == "yes")
+    out_of_scope = len(included) - in_scope
+    print(f"  tag_scope of the {len(included)} included: yes {in_scope}, no {out_of_scope}")
     return 0
 
 

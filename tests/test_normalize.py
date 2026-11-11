@@ -21,7 +21,9 @@ from conftest import FAKE_KEY, HEADERS_OK, page
 
 BASE = "https://api.openalex.org/works"
 DATES = {"from_date": "2000-01-01", "to_date": "2026-11-11"}
-A = Journal("A", "0021-9916", ("0021-9916",), "S1", "", "ICA", "yes", "", origin="seed")
+A = Journal(
+    "A", "0021-9916", ("0021-9916",), "S1", "", "ICA", "yes", "", origin="seed", tag_scope="yes"
+)
 B = Journal(
     "B",
     "1050-3293",
@@ -35,6 +37,7 @@ B = Journal(
     sjr_edition="2025",
     sjr_quartile="Q2",
     sjr_rank="40",
+    tag_scope="yes",
 )
 C = Journal(
     "C",
@@ -190,7 +193,9 @@ def test_the_summary_counts(harvested, tmp_path):
 
 
 def test_a_journal_without_a_complete_harvest_stops_normalization(harvested, tmp_path):
-    D = Journal("D", "1522-6379", ("1522-6379",), "S4", "", "", "yes", "", origin="seed")
+    D = Journal(
+        "D", "1522-6379", ("1522-6379",), "S4", "", "", "yes", "", origin="seed", tag_scope="yes"
+    )
     with pytest.raises(NormalizeError, match=r"1 include=yes journals .* D \[1522-6379\]"):
         normalize([A, D], harvested, tmp_path / "w.parquet", dates=DATES)
     assert not (tmp_path / "w.parquet").exists()

@@ -27,6 +27,8 @@ def journal(**changes):
         "origin": "seed",
     }
     base.update(changes)
+    if "tag_scope" not in changes:
+        base["tag_scope"] = "yes" if base["include"] == "yes" else ""
     return Journal(**base)
 
 
@@ -144,6 +146,8 @@ def test_the_header_has_the_origin_and_sjr_columns():
         "sjr_quartile",
         "sjr_rank",
         "include",
+        "tag_scope",
+        "tag_scope_reason",
         "reason",
     ]
 
@@ -213,3 +217,54 @@ def test_origin_and_sjr_problems():
 def test_a_retired_topic_share_row_is_valid_as_no():
     row = journal(origin="topic_share", include="no", reason="replaced by the SJR rule")
     assert check_journals([row]) == []
+
+
+def test_tag_scope_problems():
+    rows = [
+        journal(tag_scope=""),
+        journal(
+            name="B",
+            issn_l="1050-3293",
+            issns=("1050-3293",),
+            openalex_source_id="S2",
+            tag_scope="no",
+        ),
+        journal(
+            name="C",
+            issn_l="",
+            issns=(),
+            openalex_source_id="",
+            include="no",
+            reason="not in OpenAlex",
+            tag_scope="yes",
+        ),
+        journal(
+            name="D",
+            issn_l="1077-6990",
+            issns=("1077-6990",),
+            openalex_source_id="S3",
+            tag_scope="yes",
+            tag_scope_reason="why",
+        ),
+        journal(
+            name="E",
+            issn_l="1522-6379",
+            issns=("1522-6379",),
+            openalex_source_id="S4",
+            tag_scope="maybe",
+        ),
+    ]
+    text = "\n".join(check_journals(rows))
+    assert "line 2 (Journal of Communication): tag_scope is ''" in text
+    assert "line 3 (B): a tag_scope=no journal needs a tag_scope_reason" in text
+    assert "line 4 (C): tag_scope is only set for include=yes journals" in text
+    assert "line 5 (D): tag_scope_reason is only for tag_scope=no journals" in text
+    assert "line 6 (E): tag_scope is 'maybe'" in text
+
+
+def test_a_journal_out_of_the_tagging_scope_is_valid_and_round_trips(tmp_path):
+    row = journal(tag_scope="no", tag_scope_reason="not communication research")
+    assert check_journals([row]) == []
+    path = tmp_path / "journals.csv"
+    write_journals(path, [row])
+    assert load_journals(path)[0] == row

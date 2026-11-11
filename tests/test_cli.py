@@ -35,6 +35,7 @@ def data(tmp_path, monkeypatch):
                 "yes",
                 "ICA journal",
                 origin="seed",
+                tag_scope="yes",
             ),
             Journal(
                 "Pending Journal",
@@ -88,7 +89,9 @@ def test_usage_reports_the_day(data, capsys):
 
 def test_validate(data, capsys):
     assert cli(data, "journals", "validate") == 0
-    assert "3 journals OK ({'yes': 1, 'pending': 2, 'no': 0})" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "3 journals OK ({'yes': 1, 'pending': 2, 'no': 0})" in out
+    assert "tag_scope of the 1 included: yes 1, no 0" in out
 
 
 def test_validate_fails_on_a_bad_list(data, capsys):
@@ -302,8 +305,30 @@ def two(data):
     write_journals(
         data / "journals.csv",
         [
-            Journal("A", "0021-9916", ("0021-9916",), "S1", "", "ICA", "yes", "", origin="seed"),
-            Journal("B", "1050-3293", ("1050-3293",), "S2", "", "ICA", "yes", "", origin="seed"),
+            Journal(
+                "A",
+                "0021-9916",
+                ("0021-9916",),
+                "S1",
+                "",
+                "ICA",
+                "yes",
+                "",
+                origin="seed",
+                tag_scope="yes",
+            ),
+            Journal(
+                "B",
+                "1050-3293",
+                ("1050-3293",),
+                "S2",
+                "",
+                "ICA",
+                "yes",
+                "",
+                origin="seed",
+                tag_scope="yes",
+            ),
         ],
     )
     return data

@@ -366,6 +366,7 @@ def merge_sjr(
                 rows[at] = row.updated(
                     origin="sjr",
                     include="yes",
+                    tag_scope=row.tag_scope or "yes",
                     issn_l=issn_l,
                     issns=issns,
                     publisher=row.publisher or sjr.publisher,
@@ -394,6 +395,7 @@ def merge_sjr(
                         include="yes",
                         reason=f"{note}; {found}",
                         origin="sjr",
+                        tag_scope="yes",
                         **sjr_fields,
                     )
                 )

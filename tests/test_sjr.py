@@ -219,6 +219,7 @@ def test_match_states(mocked, make_client):
 
 
 def journal(name, sid, issns, origin, include="yes", reason="r", **kw):
+    kw.setdefault("tag_scope", "yes" if include == "yes" else "")
     return Journal(
         name,
         issns[0] if issns else "",
