@@ -13,10 +13,12 @@ cheap group-by queries:
 
 from __future__ import annotations
 
+import csv
 import difflib
 import re
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any
 
 from pyalex import Works
@@ -25,7 +27,7 @@ from commatlas.client import HTTPStatusError, OpenAlexClient
 from commatlas.config import API_BASE
 from commatlas.estimate import group_counts
 from commatlas.harvest import add_params, date_filter
-from commatlas.journals import Journal, normalize_issn, short_source_id
+from commatlas.journals import Journal, issn_is_valid, normalize_issn, short_source_id
 
 COMMUNICATION_SUBFIELD = "3315"
 ALL_DOMAINS = "1|2|3|4"
@@ -179,19 +181,30 @@ class Candidate:
         return row
 
     def to_journal(self, since_year: int) -> Journal:
+        """A pending row. Invalid ISSNs from OpenAlex are left out and named in the reason."""
+        valid = tuple(i for i in self.issns if issn_is_valid(i))
+        invalid = [i for i in self.issns if not issn_is_valid(i)]
+        issn_l = self.issn_l if self.issn_l and issn_is_valid(self.issn_l) else ""
+        reason = (
+            f"OpenAlex proposal ({self.tier}): {self.share:.0%} of "
+            f"{self.works_with_topic:,} topic-classified works since {since_year} are in the "
+            f"Communication subfield (3315); {self.works:,} works since {since_year}"
+        )
+        if invalid:
+            reason += f"; OpenAlex lists invalid ISSN {', '.join(invalid)} (check digit), left out"
+        if self.issn_l and not issn_l:
+            reason += "; set the ISSN-L by hand"
+        if not valid:
+            reason += "; no ISSN in OpenAlex, so it cannot be harvested by ISSN"
         return Journal(
             name=self.name,
-            issn_l=self.issn_l,
-            issns=self.issns,
+            issn_l=issn_l,
+            issns=valid,
             openalex_source_id=self.source_id,
             publisher=self.publisher,
             association="",
             include="pending",
-            reason=(
-                f"OpenAlex proposal ({self.tier}): {self.share:.0%} of "
-                f"{self.works_with_topic:,} topic-classified works since {since_year} are in the "
-                f"Communication subfield (3315); {self.works:,} works since {since_year}"
-            ),
+            reason=reason,
         )
 
 
@@ -338,7 +351,32 @@ def merge_proposals(
         if cand.source_id in taken_ids or set(cand.issns) & taken_issns:
             skipped.append(cand)
             continue
-        out.append(cand.to_journal(since_year))
+        row = cand.to_journal(since_year)
+        out.append(row)
         taken_ids.add(cand.source_id)
-        taken_issns.update(cand.issns)
+        taken_issns.update(row.issns)
     return out, skipped
+
+
+def candidates_from_csv(path: Path) -> list[Candidate]:
+    """Read candidates back from an evidence CSV written by ``Candidate.to_dict``."""
+    out: list[Candidate] = []
+    with Path(path).open(newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            doaj = row.get("is_in_doaj", "")
+            out.append(
+                Candidate(
+                    source_id=row["source_id"],
+                    name=row["name"],
+                    communication_works=int(row["communication_works"]),
+                    works_with_topic=int(row["works_with_topic"]),
+                    works=int(row["works"]),
+                    share=float(row["share"]),
+                    issn_l=row.get("issn_l", ""),
+                    issns=tuple(i for i in row.get("issns", "").split(";") if i),
+                    publisher=row.get("publisher", ""),
+                    country_code=row.get("country_code", ""),
+                    is_in_doaj=None if doaj in ("", "None") else doaj == "True",
+                )
+            )
+    return out

@@ -18,6 +18,7 @@ from commatlas.client import OpenAlexClient, OpenAlexError, StopHarvest
 from commatlas.config import MissingKeyError, Paths, load_api_key
 from commatlas.discover import (
     apply_verification,
+    candidates_from_csv,
     merge_proposals,
     propose_journals,
     verify_journal,
@@ -214,18 +215,23 @@ def cmd_journals_verify(args: argparse.Namespace, paths: Paths) -> int:
 
 def cmd_journals_propose(args: argparse.Namespace, paths: Paths) -> int:
     journals = load_journals(paths.journals, strict=False)
-    proposals, stats = propose_journals(
-        _client(args, paths, "propose"),
-        journals,
-        from_date=args.from_date,
-        to_date=args.to_date,
-        min_works=args.min_works,
-        min_share=args.min_share,
-    )
+    if args.from_evidence:
+        known = {j.openalex_source_id for j in journals}
+        proposals = [c for c in candidates_from_csv(args.from_evidence) if c.source_id not in known]
+        stats = {"from_evidence": str(args.from_evidence), "proposed": len(proposals)}
+    else:
+        proposals, stats = propose_journals(
+            _client(args, paths, "propose"),
+            journals,
+            from_date=args.from_date,
+            to_date=args.to_date,
+            min_works=args.min_works,
+            min_share=args.min_share,
+        )
     since = int(args.from_date[:4])
     merged, skipped = merge_proposals(journals, proposals, since_year=since)
     print(json.dumps({**stats, "skipped_duplicates": len(skipped)}, indent=2))
-    if args.evidence:
+    if args.evidence and not args.from_evidence:
         rows = [c.to_dict() for c in proposals]
         with Path(args.evidence).open("w", newline="", encoding="utf-8") as handle:
             writer = csv.DictWriter(handle, fieldnames=list(rows[0]) if rows else ["source_id"])
@@ -309,6 +315,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--min-share", type=float, default=0.5)
     p.add_argument("--write", action="store_true", help="append proposals as include=pending")
     p.add_argument("--evidence", help="write the candidates' evidence CSV here")
+    p.add_argument(
+        "--from-evidence", type=Path, help="re-merge from a saved evidence CSV (no API calls)"
+    )
     _add_dates(p, year=False)
     p.set_defaults(func=cmd_journals_propose)
     return parser

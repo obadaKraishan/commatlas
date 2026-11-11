@@ -252,3 +252,18 @@ def test_propose_appends_pending_rows(data, mocked, tmp_path, capsys):
     assert "since 2000" in rows[-1].reason
     assert "S7" in evidence.read_text()
     assert '"proposed": 1' in capsys.readouterr().out
+
+
+def test_propose_can_re_merge_from_saved_evidence_without_calls(data, mocked, tmp_path, capsys):
+    evidence = tmp_path / "ev.csv"
+    evidence.write_text(
+        "source_id,name,communication_works,works_with_topic,works,share,issn_l,issns,publisher,"
+        "country_code,is_in_doaj,tier\n"
+        "S1,Journal of Communication,900,1000,1100,0.9,0021-9916,0021-9916,OUP,US,False,strong\n"
+        "S8,Press/Politics,500,600,650,0.8333,1040-1620,1040-1620;1940-1612,SAGE,US,False,strong\n"
+    )
+    assert cli(data, "journals", "propose", "--from-evidence", str(evidence), "--write") == 0
+    assert len(mocked.calls) == 0
+    rows = load_journals(data / "journals.csv")
+    assert [r.openalex_source_id for r in rows][-1] == "S8"  # S1 is already listed
+    assert rows[-1].issns == ("1940-1612",) and rows[-1].issn_l == ""

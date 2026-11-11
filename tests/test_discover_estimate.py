@@ -312,3 +312,46 @@ def test_merge_proposals_adds_pending_rows_and_skips_shared_issns():
     assert row.reason.startswith(
         "OpenAlex proposal (strong): 83% of 360 topic-classified works since 2000"
     )
+
+
+def test_invalid_openalex_issns_are_left_out_and_named():
+    cand = Candidate(
+        "S8",
+        "Press/Politics",
+        500,
+        600,
+        650,
+        500 / 600,
+        "1040-1620",
+        ("1040-1620", "1940-1612", "1940-1620"),
+        "SAGE",
+    )
+    row = cand.to_journal(2000)
+    assert row.issn_l == "" and row.issns == ("1940-1612", "1940-1620")
+    assert "invalid ISSN 1040-1620 (check digit), left out; set the ISSN-L by hand" in row.reason
+
+
+def test_a_proposal_without_issns_says_it_cannot_be_harvested_by_issn():
+    row = Candidate("S9", "No ISSN", 300, 320, 330, 300 / 320).to_journal(2000)
+    assert row.issns == () and "cannot be harvested by ISSN" in row.reason
+
+
+def test_evidence_csv_round_trip(tmp_path):
+    import csv as _csv
+
+    from commatlas.discover import candidates_from_csv
+
+    cands = [
+        Candidate(
+            "S2", "Comm J", 300, 360, 380, 300 / 360, "1050-3293", ("1050-3293",), "Pub", "GB", True
+        ),
+        Candidate("S9", "No ISSN", 300, 320, 330, 300 / 320),
+    ]
+    path = tmp_path / "ev.csv"
+    with path.open("w", newline="") as handle:
+        writer = _csv.DictWriter(handle, fieldnames=list(cands[0].to_dict()))
+        writer.writeheader()
+        writer.writerows(c.to_dict() for c in cands)
+    back = candidates_from_csv(path)
+    assert back[0] == cands[0]
+    assert back[1].issns == () and back[1].is_in_doaj is None
