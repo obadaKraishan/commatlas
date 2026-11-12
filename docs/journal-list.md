@@ -43,6 +43,8 @@ it), 136 excluded, 0 pending.**
 - **Harvested by OpenAlex source id:** three included journals whose sources list no ISSN,
   *Reti Saperi Linguaggi*, *Comunicazione Politica* and *Visual Ethnography* (section 4).
   **All three stop in 2021 in OpenAlex**, which attaches no later work to them.
+- **Waiting for the maintainer:** one row of the low-share review, *Visual Ethnography*, which
+  joined the list once it was included (section 4).
 - **Internal tables.** SJR quartiles and ranks are internal until SCImago's terms are checked
   (P15 D6); the quartile tables below are for internal use.
 
@@ -243,13 +245,16 @@ harvested.
 
 **The low-share review (P18; decided and applied on 2026-11-11).**
 `results/low_share_review.csv` lists every in-scope journal with under 1% of its works in
-OpenAlex's Communication subfield: 124 journals (`commatlas quality --write --below 0.01`;
-`--top N` lists the N lowest instead).
+OpenAlex's Communication subfield (`commatlas quality --write --below 0.01`; `--top N` lists
+the N lowest instead), and every journal with a typed decision. It listed 124 journals for the
+review. It now has 125 rows: the 84 taken out of the scope, the 40 kept, and *Visual
+Ethnography*.
 - **Columns:**
   - the share, and the journal's works, articles and reviews, and years
   - its top three subfields, and the OpenAlex field of the first
   - its SJR categories and areas, and its publisher
-  - its works in the gold-set population and in each drawn sample (`in_gold_v0` …)
+  - its works in the gold-set population and in each drawn sample (`in_gold_v0`,
+    `in_gold_v1` …)
   - `decision` and `note`
 - **Ordering:** by the field of the top subfield, then by size.
 - **What it held:** Scopus files some non-communication titles under Communication, for
@@ -264,6 +269,13 @@ OpenAlex's Communication subfield: 124 journals (`commatlas quality --write --be
   are neither tagged nor in the gold-set population.
 - **The decisions stay on record.** A later `quality --write` keeps every journal with a typed
   decision on the list, whatever its share or scope is now.
+- **A new row, undecided: *Visual Ethnography*.** It joined the list once it was included on
+  the maintainer's decision (below). None of its 126 topic-classified works is in the
+  Communication subfield. Its top subfields are Sociology and Political Science, Visual Arts
+  and Performing Arts, and Urban Studies.
+  - **For the maintainer:** its `decision` is blank.
+  - **The samples:** it has 85 works in the gold-set population, and none of them is in the
+    v1 samples.
 
 **The discontinued journals (D3).** The 3 titles SJR marks "(discontinued)" stay included.
 
@@ -314,6 +326,12 @@ and yes to the other three if an identity check passes. Both answers are recorde
     francoangeli.it.
   - **Visual Ethnography.** 93.5% of its landing pages are on vejournal.org. Every work with
     a DOI has the one prefix; the rest have no DOI.
+  - **Harvested** on 2026-11-12 (UTC), in 6 credits, with `uv run commatlas harvest
+    --source-id S4306506775 --source-id S4306534401 --from-date 2000-01-01 --to-date
+    2026-11-11`. Both harvests are complete:
+    - Comunicazione Politica: 303 works (the source's one work from before 2000 is outside
+      the range)
+    - Visual Ethnography: 138 works
 - **All three sources stop in 2021.** OpenAlex attaches no later work to them, so a journal
   harvested this way has no works after 2021 unless OpenAlex adds them.
 

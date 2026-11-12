@@ -30,11 +30,11 @@ The public release uses a hybrid of options A and C from the
   share-alike terms, so it is shipped under CC BY-SA, never relicensed under CC0 or CC BY.
 - **Kept locally either way.** Abstracts are kept locally for tagging, in
   `data/interim/works.parquet`, which is never committed.
-- **What D4 and D5 mean after S3b** (348,490 works, the 3,509 excluded works left out):
+- **What D4 and D5 mean after S3c** (348,931 works, the 3,509 excluded works left out):
   - **54,792 works (15.7%) are open** by the primary location: `cc-by` 50,881, `cc-by-sa`
     2,842 and `public-domain` 1,069. By the best open-access location, the S2 basis, 57,762
     would be.
-  - **46,244 works in the tagging scope** (articles and reviews in the 487 in-scope
+  - **36,211 works in the tagging scope** (articles and reviews in the 405 in-scope
     journals) have an abstract under an open license, so the release could ship that many
     abstracts.
   - OpenAlex uses no `cc0` string; CC0 appears as `public-domain`.
@@ -104,13 +104,13 @@ values, aggregate them, or rewrite the history.
 | `data/journals.csv` | `sjr_quartile` and `sjr_rank` for each SJR journal. The `reason` of an SJR row repeats them ("Q4, rank 401 of 499") | now and in history |
 | `docs/journal-list.md` | The quartile and rank of the seeds and of the 17 unmatched journals, and the included journals by quartile | now and in history |
 | `results/low_share_review.csv` | `sjr_quartile` for each journal, and `sjr_categories`, which gives the quartile in every SJR category | now and in history |
-| `data/gold/samples_v0.csv` | `quartile_group`, the gold-set cell label of each sampled work | now and in history |
+| `data/gold/samples_v0.csv`, `data/gold/samples_v1.csv` | `quartile_group`, the gold-set cell label of each sampled work | now and in history |
 | `docs/backfill-estimate.md` | Journals, works and credits by quartile (aggregates) | now and in history |
 | `reports/2026-11-11_R12_…md` | The export's journals by quartile, and the included journals and works by quartile (aggregates) | now and in history |
-| `reports/2026-11-11_R15_…md` | The gold-set allocation by quartile group and decade: the cell labels and sizes | now and in history |
+| `reports/2026-11-11_R15_…md`, `reports/2026-11-11_R21_…md` | The gold-set allocation by quartile group and decade: the cell labels and sizes. R21 also gives the included journals by quartile | now and in history |
 | `docs/data-card-draft.md` | Works by quartile, in its S2 version (aggregates) | history only; removed in `f1f3cac` |
 
-- **The hub repository** (`research-hub`, also private) holds copies of the R12 and R15
+- **The hub repository** (`research-hub`, also private) holds copies of the R12, R15 and R21
   reports, with the same aggregates.
 - **Other SJR-export fields,** which are not quartiles, ranks or SJR values:
   - `results/quality_review.csv`: `sjr_coverage_start`

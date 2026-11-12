@@ -21,30 +21,32 @@ The dataset will be published on Hugging Face and Zenodo with a DOI.
 Pre-release; the repository is private until v1. Sessions 1 to 3 (November 2026) built the
 following:
 
-- **The journal list** ([docs/journal-list.md](docs/journal-list.md)). It includes 489
+- **The journal list** ([docs/journal-list.md](docs/journal-list.md)). It includes 491
   journals:
   - the 22 journals of ICA, NCA and AEJMC
   - 13 AEJMC division journals
   - two former titles
-  - the SCImago (SJR) 2025 "Communication" category, matched to OpenAlex by ISSN, and one
-    journal by its OpenAlex source id
+  - the SCImago (SJR) 2025 "Communication" category, matched to OpenAlex by ISSN, and three
+    journals by their OpenAlex source ids
 - **An OpenAlex harvester.** It uses cursor paging and writes gzip JSONL. It logs the cost of
   every request, stops hard before the day's spending passes a set cap, and resumes the next
   day. `commatlas check` verifies every harvest.
-- **A backfill** of 351,999 works published from 2000 to November 2026. It is kept locally
+- **A backfill** of 352,440 works published from 2000 to November 2026. It is kept locally
   and is not released.
 - **Normalization** to one Parquet row per work, with abstracts rebuilt from OpenAlex's
   inverted index, and a seeded sample for checking declared languages by hand.
 - **Data quality and scope (S3).**
   - 3,509 works that OpenAlex misattributes to one journal are flagged through
     `data/exclusions.csv`.
-  - Two journals are out of the tagging scope.
+  - 86 journals are harvested but out of the tagging scope: two by decision, and 84 from the
+    maintainer's review of the journals with under 1% of their works in OpenAlex's
+    Communication subfield. 405 journals are in it.
   - Review lists for the maintainer are in `results/`.
-- **Codebook v0** ([docs/codebook.md](docs/codebook.md)), in
+- **Codebook v0.2** ([docs/codebook.md](docs/codebook.md)), in
   [reliacode](https://github.com/obadaKraishan/reliacode)'s format: topics collapsed from ICA's
   divisions, and methods. It is a draft.
-- **A gold set** of 300 works and a 30-work pilot, seeded and weighted, ready for two human
-  coders.
+- **A gold set** of 300 works and a 30-work pilot (v1), seeded and weighted and drawn from the
+  final tagging scope, ready for two human coders.
 - **A coding kit** for the coders (S3b): spreadsheet sheets with a dropdown per variable, a
   check for returned sheets, and a coder guide
   ([docs/share/coder-guide.pdf](docs/share/coder-guide.pdf)).

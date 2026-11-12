@@ -31,9 +31,10 @@ what communication research studies, how it studies it, and how both change over
   previous release. A full re-pull through the API runs once a year. No snapshot is
   downloaded ([roadmap](roadmap.md)).
 
-## Contents after S3b (2026-11-11)
+## Contents after S3c (2026-11-11)
 These are the local, unreleased numbers. They cover works published from 2000-01-01 to
-2026-11-11 in the 489 included journals, harvested on 2026-11-11.
+2026-11-11 in the 491 included journals. All were harvested on 2026-11-11, except
+*Comunicazione Politica* and *Visual Ethnography*, which were harvested on 2026-11-12 (UTC).
 
 **Exclusions.** 3,509 works are flagged in `data/exclusions.csv`. They are works that OpenAlex
 attributes to the source of the Journal of Media Literacy Education but that are other items
@@ -42,12 +43,12 @@ every count below leaves them out.
 
 | | Works |
 |---|---|
-| **The dataset** (one row per OpenAlex id, not excluded) | **348,490** |
-| From SJR journals / seeds / AEJMC division journals / former titles | 320,689 / 19,535 / 7,925 / 341 |
-| Articles / reviews | 288,386 / 1,518 |
-| Book reviews / paratext / editorials / conference papers / errata / other types | 33,244 / 10,150 / 9,240 / 3,150 / 1,137 / 1,665 |
-| **In the tagging scope** (articles and reviews in the 487 journals with `tag_scope=yes`) | **284,689** |
-| **The gold-set population** (in scope, English, with an abstract) | **212,176** |
+| **The dataset** (one row per OpenAlex id, not excluded) | **348,931** |
+| From SJR journals / seeds / AEJMC division journals / former titles | 321,130 / 19,535 / 7,925 / 341 |
+| Articles / reviews | 288,817 / 1,518 |
+| Book reviews / paratext / editorials / conference papers / errata / other types | 33,251 / 10,150 / 9,243 / 3,150 / 1,137 / 1,665 |
+| **In the tagging scope** (articles and reviews in the 405 journals with `tag_scope=yes`) | **243,454** |
+| **The gold-set population** (in scope, English, with an abstract) | **184,339** |
 
 **The tagging scope.** 86 included journals are harvested but out of the tagging scope:
 - the ION GNSS+ satellite-navigation proceedings and Speech Communication (P15 D1)
@@ -55,14 +56,14 @@ every count below leaves them out.
   works in OpenAlex's Communication subfield (`results/low_share_review.csv`, decided and
   applied on 2026-11-11). The other 40 stay in scope.
 
-**Abstracts.** 279,026 works (80.1%) have an abstract in OpenAlex. Coverage rises from 59%
+**Abstracts.** 279,189 works (80.0%) have an abstract in OpenAlex. Coverage rises from 59%
 (2000) to 89% (2025):
 
 | Years | 2000 | 2005 | 2010 | 2015 | 2020 | 2025 |
 |---|---|---|---|---|---|---|
 | Works with an abstract | 59% | 67% | 76% | 81% | 85% | 89% |
 
-248,839 works in the tagging scope (87.4%) have one.
+215,268 works in the tagging scope (88.4%) have one.
 
 **Licenses (D4), by the primary location's license** (the version of record, since P15 D5):
 
@@ -70,22 +71,22 @@ every count below leaves them out.
 |---|---|---|---|
 | Open: abstract text may ship | `cc-by` 50,881, `cc-by-sa` 2,842, `public-domain` 1,069 | 54,792 | 15.7% |
 | Not open: NC or ND licenses, or `other-oa` | `cc-by-nc-nd` 28,377, `cc-by-nc` 19,548, `cc-by-nc-sa` 5,128, `cc-by-nd` 1,693, `other-oa` 1,624 | 56,370 | 16.2% |
-| Not open: no license | (none) | 237,328 | 68.1% |
+| Not open: no license | (none) | 237,769 | 68.1% |
 
 - **By the best open-access location** (the S2 basis), 57,762 works would be open.
-- **In the tagging scope,** 46,244 works have an abstract under an open license, so the release
+- **In the tagging scope,** 36,211 works have an abstract under an open license, so the release
   could ship that many abstracts.
 - OpenAlex gives no `cc0` string; CC0 works appear as `public-domain`.
 
-**Declared languages.** There are 68 of them:
+**Declared languages.** OpenAlex declares 67 languages, and no language for 1,740 works:
 
 | Language | Works | Share |
 |---|---|---|
-| English | 298,567 | 85.7% |
-| Spanish | 23,259 | 6.7% |
+| English | 298,749 | 85.6% |
+| Spanish | 23,260 | 6.7% |
 | Portuguese | 9,351 | 2.7% |
-| French | 4,575 | |
-| German | 3,403 | |
+| French | 4,585 | |
+| German | 3,404 | |
 | None declared | 1,740 | |
 
 **The language check (P15 D7).**

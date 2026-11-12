@@ -42,7 +42,8 @@ sheets carry it in a column.
   - in an included journal with `tag_scope=yes`
   - not excluded in `data/exclusions.csv`
 
-  That is 212,176 works as of 2026-11-11, before the low-share review was applied.
+  That is 184,339 works, counted on 2026-11-12 (UTC) with the maintainer's low-share review
+  applied. The v1 samples are drawn from them.
 - **The tags describe works, never people.** Nothing about an author is recorded or inferred.
 
 ## Procedure
@@ -52,9 +53,13 @@ the pilot revises the codebook first.
 1. **Settle the scope.** The maintainer's decisions in `results/low_share_review.csv` are
    applied with `commatlas journals apply-review --write`. Any newly included journal is
    harvested, and `check --deep`, `normalize` and `quality --write` are run again.
+   - **Done** on 2026-11-11, with the last harvest on 2026-11-12 (UTC): 405 journals are in
+     the tagging scope.
 2. **Draw the v1 samples.** `commatlas sample-gold --version v1 --force` draws the 300 gold
    works and a 30-work pilot from the final population, with seed 20261111 and the same
    allocation rules as v0.
+   - **Done** on 2026-11-12 (UTC): 184,339 works in 15 cells. Each cell gets at least 10 gold
+     works and 2 pilot works.
    - **What it writes:** `data/gold/samples_v1.csv` (ids, cells and weights), and the blank
      sheets `pilot_v1.csv` and `gold_v1.csv` in `data/interim/coding/`.
    - **The v1 samples are final** unless the population changes.
