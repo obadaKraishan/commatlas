@@ -22,6 +22,19 @@ All notable changes to this project are recorded here. The format follows
     is merged into its SJR row with its evidence.
 - **The journal list:** 627 rows, 491 included (405 in the tagging scope, 86 out of it), 136
   excluded. 485 of the 499 SJR 2025 Communication journals are included.
+- **The two sources are harvested** (2026-11-12 UTC, 6 credits): 303 works for Comunicazione
+  Politica and 138 for Visual Ethnography.
+  - **The check.** `check --deep` passes all 491 included journals: 352,440 works.
+  - **The table.** `normalize` gives 348,931 works in the dataset after the 3,509 exclusions.
+    243,454 articles and reviews are in the tagging scope, and 184,339 works are in the
+    gold-set population.
+- **The low-share review list** has 125 rows: the 124 decided journals, and *Visual
+  Ethnography*, whose share is 0% and whose decision is open for the maintainer.
+- **The gold set and pilot are drawn again (v1)** from the final population: seed 20261111,
+  300 gold and 30 pilot works in 15 cells, written to `data/gold/samples_v1.csv`.
+  - **The v0 draw.** `samples_v0.csv` is kept. Its sheets were never coded, and they moved to
+    `data/interim/coding/obsolete/`.
+  - **The pilot sheet.** The maintainer's v1 pilot sheet is made and passes `coding check`.
 - **Codebook v0.2** (`codebooks/commatlas_v0.yaml`, the file name kept; hash
   `sha256:974d23ab…c1a3304`), before any coding:
   - **`not_communication`,** a main-topic code for a work that is not communication research.
@@ -58,6 +71,10 @@ All notable changes to this project are recorded here. The format follows
   present.
 - **`docs/journal-list.md`** described the old 60-journal low-share list. It now describes
   the 124 journals and their decisions.
+- **The docs' numbers** (README, data card, `docs/licenses.md`, `docs/codebook.md`) are
+  updated to the final population.
+- **The SJR-derived files** listed in `docs/licenses.md` now include `samples_v1.csv`, since
+  its cell labels are SJR quartile groups.
 
 ### Changed (S3b)
 - `normalize` adds `primary_field_id` and `primary_field`, the OpenAlex field of the primary
