@@ -43,8 +43,8 @@ it), 136 excluded, 0 pending.**
 - **Harvested by OpenAlex source id:** three included journals whose sources list no ISSN,
   *Reti Saperi Linguaggi*, *Comunicazione Politica* and *Visual Ethnography* (section 4).
   **All three stop in 2021 in OpenAlex**, which attaches no later work to them.
-- **Waiting for the maintainer:** one row of the low-share review, *Visual Ethnography*, which
-  joined the list once it was included (section 4).
+- **The low-share review is fully decided.** Its last row, *Visual Ethnography*, which joined
+  the list once it was included, is `keep` (the maintainer, 2026-11-19; section 4).
 - **Internal tables.** SJR quartiles and ranks are internal until SCImago's terms are checked
   (P15 D6); the quartile tables below are for internal use.
 
@@ -247,8 +247,8 @@ harvested.
 `results/low_share_review.csv` lists every in-scope journal with under 1% of its works in
 OpenAlex's Communication subfield (`commatlas quality --write --below 0.01`; `--top N` lists
 the N lowest instead), and every journal with a typed decision. It listed 124 journals for the
-review. It now has 125 rows: the 84 taken out of the scope, the 40 kept, and *Visual
-Ethnography*.
+review. It now has 125 rows: the 84 taken out of the scope and 41 kept, *Visual Ethnography*
+among them.
 - **Columns:**
   - the share, and the journal's works, articles and reviews, and years
   - its top three subfields, and the OpenAlex field of the first
@@ -269,11 +269,13 @@ Ethnography*.
   are neither tagged nor in the gold-set population.
 - **The decisions stay on record.** A later `quality --write` keeps every journal with a typed
   decision on the list, whatever its share or scope is now.
-- **A new row, undecided: *Visual Ethnography*.** It joined the list once it was included on
-  the maintainer's decision (below). None of its 126 topic-classified works is in the
+- **A later row: *Visual Ethnography*.** It joined the list once it was included on the
+  maintainer's decision (below). None of its 126 topic-classified works is in the
   Communication subfield. Its top subfields are Sociology and Political Science, Visual Arts
   and Performing Arts, and Urban Studies.
-  - **For the maintainer:** its `decision` is blank.
+  - **The decision:** `keep` (the maintainer, 2026-11-19). The journal works on visual
+    research methods, close to visual communication. It was already in the tagging scope, so
+    no data changed.
   - **The samples:** it has 85 works in the gold-set population, and none of them is in the
     v1 samples.
 
