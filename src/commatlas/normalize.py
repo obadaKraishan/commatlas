@@ -13,6 +13,12 @@ license group follows the maintainer's abstract policy (D4): ``open`` when the l
 CC BY-SA, CC0 or public domain, ``not_open`` otherwise. Since P15 (D5) the license is the
 primary location's: the version of record, whose abstract OpenAlex usually holds. Both license
 columns are kept.
+
+``language`` is the language OpenAlex declares. ``tag_language`` is the language the tagging
+scope and the gold set use: the declared one, unless the language check
+(``commatlas.language``) is sure that the abstract's English status differs from it, as listed
+in ``data/language_changes.csv``; ``language_source`` says which (``declared`` or
+``detected``). No work leaves the table for its language.
 """
 
 from __future__ import annotations
@@ -46,6 +52,8 @@ SCHEMA = pa.schema(
         ("publication_year", pa.int16()),
         ("type", pa.string()),
         ("language", pa.string()),
+        ("tag_language", pa.string()),
+        ("language_source", pa.string()),
         ("source_id", pa.string()),
         ("source_name", pa.string()),
         ("source_issn_l", pa.string()),
@@ -164,6 +172,8 @@ def work_row(work: Mapping[str, Any], journal: Journal, run_id: str) -> dict[str
         "publication_year": int(year) if isinstance(year, int) else None,
         "type": work.get("type"),
         "language": work.get("language"),
+        "tag_language": work.get("language"),
+        "language_source": "declared",
         "source_id": short_id(source.get("id")),
         "source_name": source.get("display_name"),
         "source_issn_l": source.get("issn_l"),
@@ -223,6 +233,7 @@ class Summary:
     license_group_by_best: Counter[str] = field(default_factory=Counter)
     tagging_scope: Counter[str] = field(default_factory=Counter)
     gold_population: Counter[str] = field(default_factory=Counter)
+    language_changes: Counter[str] = field(default_factory=Counter)
 
     def add(self, row: Mapping[str, Any]) -> None:
         """Count one row. An excluded row counts only under its rules."""
@@ -244,8 +255,13 @@ class Summary:
         self.primary_license[str(row["primary_license"] or "none")] += 1
         self.license_group[row["license_group"]] += 1
         self.license_group_by_best[license_group(row["best_oa_license"])] += 1
+        if row["language_source"] == "detected":
+            leaves = row["language"] == "en"
+            self.language_changes[
+                "declared_en_detected_not_en" if leaves else "declared_other_detected_en"
+            ] += 1
         if row["type"] in ("article", "review") and row["journal_tag_scope"] == "yes":
-            if row["language"] == "en" and row["has_abstract"]:
+            if row["tag_language"] == "en" and row["has_abstract"]:
                 quartile = row["journal_sjr_quartile"] or "none"
                 decade = f"{int(row['publication_year']) // 10 * 10}s"
                 self.gold_population[f"{quartile}/{decade}"] += 1
@@ -285,6 +301,7 @@ class Summary:
             "license_group": dict(self.license_group.most_common()),
             "license_group_by_best_oa_location": dict(self.license_group_by_best.most_common()),
             "tagging_scope_article_review": dict(sorted(self.tagging_scope.items())),
+            "language_check_changes": dict(sorted(self.language_changes.items())),
             "gold_population_by_cell": ordered(self.gold_population),
             "gold_population": sum(self.gold_population.values()),
         }
@@ -312,6 +329,7 @@ def normalize(
     *,
     dates: Mapping[str, Any],
     exclusions: Sequence[Exclusion] = (),
+    language_changes: Mapping[str, str] | None = None,
     allow_missing: bool = False,
     batch_rows: int = BATCH_ROWS,
 ) -> Summary:
@@ -320,9 +338,11 @@ def normalize(
     Raises NormalizeError when a journal has no complete harvest for the query, unless
     ``allow_missing``. The table is written to a temporary file and moved into place at the
     end, so a failed run leaves no half-written table. Works matched by ``exclusions`` (by work
-    id, by the work's source id or by the journal's source id) stay in the table, flagged.
+    id, by the work's source id or by the journal's source id) stay in the table, flagged. A
+    work in ``language_changes`` (work id -> language) gets that ``tag_language``.
     """
     index = ExclusionIndex(exclusions)
+    changes = language_changes or {}
     wanted = [j for j in journals if j.include == "yes"]
     runs, missing = runs_for(wanted, Path(raw), dates)
     if missing and not allow_missing:
@@ -345,6 +365,8 @@ def normalize(
                 row = work_row(work, journal, run_id)
                 rules = index.rules_for(row["id"], row["source_id"], journal.openalex_source_id)
                 row["excluded"], row["exclusion_rule"] = bool(rules), ";".join(rules) or None
+                if row["id"] in changes:
+                    row["tag_language"], row["language_source"] = changes[row["id"]], "detected"
                 if not row["id"] or row["id"] in seen:
                     summary.duplicates += 1
                     continue

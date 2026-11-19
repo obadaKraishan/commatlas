@@ -134,7 +134,8 @@ def read_rows(table: Path) -> list[dict[str, Any]]:
     missing = [c for c in COLUMNS_READ if c not in schema.names]
     if missing:
         raise QualityError(f"{table} lacks {missing}; run `commatlas normalize` again first")
-    return pq.read_table(table, columns=COLUMNS_READ).to_pylist()
+    extra = ["tag_language"] if "tag_language" in schema.names else []
+    return pq.read_table(table, columns=[*COLUMNS_READ, *extra]).to_pylist()
 
 
 def coverage_start(coverage: str) -> int | None:
@@ -186,11 +187,13 @@ def _excluded(
 
 
 def in_gold_population(r: Mapping[str, Any]) -> bool:
-    """The gold-set population (P15 D10): articles and reviews, English, with an abstract, in a
-    journal in the tagging scope. Exclusions are checked separately."""
+    """The gold-set population: articles and reviews, English, with an abstract, in a journal
+    in the tagging scope. English is ``tag_language`` (the declared language, corrected by the
+    language check) when the table has it. Exclusions are checked separately."""
+    language = r["tag_language"] if "tag_language" in r else r.get("language")
     return (
         r.get("type") in ("article", "review")
-        and r.get("language") == "en"
+        and language == "en"
         and bool(r.get("has_abstract"))
         and r.get("journal_tag_scope") == "yes"
     )

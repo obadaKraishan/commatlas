@@ -315,12 +315,15 @@ def cmd_check(args: argparse.Namespace, paths: Paths) -> int:
 
 def cmd_normalize(args: argparse.Namespace, paths: Paths) -> int:
     from commatlas.exclusions import load_exclusions
+    from commatlas.language import load_changes
     from commatlas.normalize import NormalizeError, normalize, write_summary  # pyarrow
 
     out = Path(args.out) if args.out else paths.interim / "works.parquet"
     summary_path = Path(args.summary) if args.summary else out.with_name(f"{out.stem}_summary.json")
     dates = _dates(args)
     exclusions = load_exclusions(paths.exclusions)
+    changes_path = paths.data / "language_changes.csv"
+    language_changes = load_changes(changes_path)
     try:
         summary = normalize(
             load_journals(paths.journals),
@@ -328,6 +331,7 @@ def cmd_normalize(args: argparse.Namespace, paths: Paths) -> int:
             out,
             dates=dates,
             exclusions=exclusions,
+            language_changes=language_changes,
             allow_missing=args.allow_missing,
         )
     except NormalizeError as exc:
@@ -354,6 +358,10 @@ def cmd_normalize(args: argparse.Namespace, paths: Paths) -> int:
     print(f"  types: {d['by_type']}")
     print(f"  origins: {d['by_origin']}")
     print(f"  abstracts: {with_abstract} of {d['rows_in_dataset']}")
+    print(
+        f"  language check: {len(language_changes)} rows of {changes_path.name}; "
+        f"{d['language_check_changes']}"
+    )
     print(f"  gold-set population: {d['gold_population']}")
     print(f"  license group (D4, primary location since D5): {d['license_group']}")
     print(f"  summary -> {summary_path}")
@@ -501,6 +509,7 @@ def cmd_sample_gold(args: argparse.Namespace, paths: Paths) -> int:
         DESIGN_COLUMNS,
         coding_sheet,
         gold_population,
+        language_column,
         sample_gold,
         write_rows,
     )
@@ -511,9 +520,30 @@ def cmd_sample_gold(args: argparse.Namespace, paths: Paths) -> int:
     except (reliacode.CodebookError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_INPUT
+    if (paths.data / "language_changes.csv").is_file() and language_column(table) != "tag_language":
+        print(
+            f"error: {table} predates the language check (it has no tag_language column); run "
+            "`commatlas normalize` again first, so the population uses the checked languages",
+            file=sys.stderr,
+        )
+        return EXIT_INPUT
+    kept_pilot = None
+    if args.keep_pilot:
+        from commatlas.coding import read_design
+
+        kept_pilot = [
+            r
+            for r in read_design(paths.data / "gold" / f"samples_{args.keep_pilot}.csv")
+            if r["sample"] == "pilot"
+        ]
     cells = gold_population(table)
     design, alloc = sample_gold(
-        cells, n=args.n, pilot=args.pilot, minimum=args.min_per_cell, seed=args.seed
+        cells,
+        n=args.n,
+        pilot=args.pilot,
+        minimum=args.min_per_cell,
+        seed=args.seed,
+        pilot_rows=kept_pilot,
     )
     names = {j.key: j.name for j in load_journals(paths.journals)}
     variables = coding_columns(codebook)
@@ -529,7 +559,7 @@ def cmd_sample_gold(args: argparse.Namespace, paths: Paths) -> int:
             journal_names=names,
             seed=args.seed,
         )
-        for name in ("pilot", "gold")
+        for name in (("gold",) if kept_pilot is not None else ("pilot", "gold"))
     }
     design_path = paths.data / "gold" / f"samples_{args.version}.csv"
     for path in (design_path, *(coding / f"{n}_{args.version}.csv" for n in sheets)):
@@ -543,11 +573,18 @@ def cmd_sample_gold(args: argparse.Namespace, paths: Paths) -> int:
     print(f"population: {population} works in {len(alloc)} cells (seed {args.seed})")
     print(f"  {'cell':<12}{'population':>11}{'gold':>6}{'weight':>9}{'pilot':>7}")
     for cell, a in alloc.items():
-        weight = a["population"] / a["gold"] if a["gold"] else 0
+        frame = a["population"] - a.get("pilot_in_population", 0)
+        weight = frame / a["gold"] if a["gold"] else 0
         print(f"  {cell:<12}{a['population']:>11}{a['gold']:>6}{weight:>9.1f}{a['pilot']:>7}")
+    if kept_pilot is not None:
+        inside = sum(a.get("pilot_in_population", 0) for a in alloc.values())
+        print(
+            f"  the pilot of {args.keep_pilot} is kept ({len(kept_pilot)} works, {inside} of them "
+            "still in the population) and left out of the gold draw"
+        )
+    written = ", ".join(f"{n}_{args.version}.csv ({len(rows)})" for n, rows in sheets.items())
     print(
-        f"wrote {design_path} (ids and weights), {coding}/pilot_{args.version}.csv "
-        f"({len(sheets['pilot'])}) and gold_{args.version}.csv ({len(sheets['gold'])}); "
+        f"wrote {design_path} (ids and weights) and {coding}/: {written}; "
         f"codebook {label(codebook)}"
     )
     return 0
@@ -1763,6 +1800,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=20261111, help="random seed (default 20261111)")
     p.add_argument("--version", default="v0", help="file suffix, after the codebook (v0)")
     p.add_argument("--force", action="store_true", help="replace existing sheets (lose coding)")
+    p.add_argument(
+        "--keep-pilot",
+        metavar="VERSION",
+        help="keep the pilot of this design (v1) and draw only the gold set, without it",
+    )
     p.set_defaults(func=cmd_sample_gold)
 
     coding = sub.add_parser("coding", help="the coding kit: sheets for the coders, and checks")

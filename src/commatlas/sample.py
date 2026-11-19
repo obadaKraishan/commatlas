@@ -8,6 +8,11 @@ called.
 - **The gold set:** proportional allocation with at least 10 per cell.
 - **The pilot:** 2 per cell, drawn from what the gold set leaves, so the two never overlap.
 - **Weights** (N_h / n_h) are recorded for prediction-powered inference at S4.
+- **A later draw that keeps the pilot** (``pilot_rows``): the pilot rows of an earlier design
+  are copied unchanged, and the gold set is drawn from the population without them. Its
+  ``cell_population`` and weights are then over the works that could be drawn.
+- **English** is ``tag_language`` (the declared language, corrected by the language check)
+  when the table has it, and the declared ``language`` otherwise.
 - **The coding sheets** (``coding_sheet``) hold titles and abstracts, so they stay in the
   gitignored ``data/interim/``. The design file (ids and weights only) is tracked.
 
@@ -149,19 +154,27 @@ DESIGN_COLUMNS = [
 ]
 
 
-def gold_population(table: Path) -> dict[str, list[str]]:
-    """Work ids per cell ("Q1/2000s" …) of the gold-set population (D10).
+def language_column(table: Path) -> str:
+    """``tag_language`` when the table has it (written by ``normalize`` since the language
+    check), else the declared ``language``."""
+    return "tag_language" if "tag_language" in pq.read_schema(table).names else "language"
 
-    Articles and reviews in English, with an abstract, in a journal with tag_scope=yes, and not
-    excluded. The cell is the journal's SJR quartile group crossed with the decade."""
+
+def gold_population(table: Path) -> dict[str, list[str]]:
+    """Work ids per cell ("Q1/2000s" …) of the gold-set population.
+
+    Articles and reviews in English (``language_column``), with an abstract, in a journal with
+    tag_scope=yes, and not excluded. The cell is the journal's SJR quartile group crossed with
+    the decade."""
     import pyarrow.compute as pc
 
+    lang = language_column(table)
     t = pq.read_table(
         table,
         columns=[
             "id",
             "type",
-            "language",
+            lang,
             "has_abstract",
             "journal_tag_scope",
             "excluded",
@@ -170,9 +183,7 @@ def gold_population(table: Path) -> dict[str, list[str]]:
         ],
     )
     keep = pc.and_(
-        pc.and_(
-            pc.is_in(t["type"], pa_strings(["article", "review"])), pc.equal(t["language"], "en")
-        ),
+        pc.and_(pc.is_in(t["type"], pa_strings(["article", "review"])), pc.equal(t[lang], "en")),
         pc.and_(
             pc.and_(pc.equal(t["has_abstract"], True), pc.equal(t["journal_tag_scope"], "yes")),
             pc.invert(pc.fill_null(t["excluded"], False)),
@@ -240,12 +251,19 @@ def sample_gold(
     pilot: int = 30,
     minimum: int = 10,
     seed: int = GOLD_SEED,
+    pilot_rows: Sequence[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, dict[str, int]]]:
     """Draw the gold set, then the pilot from the works the gold set left (no overlap).
 
     Returns the design rows (one per sampled work, with its weight) and, per cell, the
     population and the gold and pilot counts. Weights: N_h / n_h for the gold set, and
-    (N_h - n_h) / pilot_h for the pilot."""
+    (N_h - n_h) / pilot_h for the pilot.
+
+    With ``pilot_rows`` (the pilot of an earlier design), no pilot is drawn: those rows are
+    copied unchanged, and the gold set is drawn from each cell without them. N_h is then the
+    cell's works without the pilot ones, and the table counts the kept pilot by its cells."""
+    if pilot_rows is not None:
+        return _sample_gold_keeping(cells, pilot_rows, n=n, minimum=minimum, seed=seed)
     sizes = {c: len(ids) for c, ids in cells.items()}
     gold_alloc = allocate_proportional(sizes, n, minimum)
     rng = random.Random(seed)
@@ -268,6 +286,38 @@ def sample_gold(
     table = {
         c: {"population": sizes[c], "gold": gold_alloc.get(c, 0), "pilot": pilot_alloc.get(c, 0)}
         for c in sorted(cells)
+    }
+    return rows, table
+
+
+def _sample_gold_keeping(
+    cells: dict[str, list[str]],
+    pilot_rows: Sequence[dict[str, Any]],
+    *,
+    n: int,
+    minimum: int,
+    seed: int,
+) -> tuple[list[dict[str, Any]], dict[str, dict[str, int]]]:
+    kept = {r["id"] for r in pilot_rows}
+    members = {c: set(ids) for c, ids in cells.items()}
+    frame = {c: [i for i in ids if i not in kept] for c, ids in cells.items()}
+    sizes = {c: len(ids) for c, ids in frame.items()}
+    alloc = allocate_proportional(sizes, n, minimum)
+    rng = random.Random(seed)
+    rows: list[dict[str, Any]] = []
+    for c in sorted(alloc):
+        for wid in sorted(rng.sample(frame[c], alloc[c])):
+            rows.append(_design_row(wid, "gold", c, sizes[c], alloc[c], sizes[c] / alloc[c], seed))
+    rows.extend(dict(r) for r in pilot_rows)
+    pilots = Counter(f"{r['quartile_group']}/{r['decade']}" for r in pilot_rows)
+    table = {
+        c: {
+            "population": len(cells.get(c, [])),
+            "gold": alloc.get(c, 0),
+            "pilot": pilots.get(c, 0),
+            "pilot_in_population": len(kept & members.get(c, set())),
+        }
+        for c in sorted(set(cells) | set(pilots))
     }
     return rows, table
 

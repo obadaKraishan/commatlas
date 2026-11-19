@@ -135,6 +135,58 @@ def test_gold_and_pilot_do_not_overlap_and_carry_weights():
     assert again == rows and other != rows
 
 
+def test_a_redraw_keeps_the_pilot_and_draws_the_gold_set_without_it():
+    cells = cells_fixture()
+    first, _ = sample_gold(cells, n=30, pilot=6, minimum=5, seed=1)
+    pilot = [r for r in first if r["sample"] == "pilot"]
+    gone = pilot[0]["id"]  # a pilot work that has left the population since
+    smaller = {c: [i for i in ids if i != gone] for c, ids in cells.items()}
+    rows, table = sample_gold(smaller, n=30, minimum=5, seed=1, pilot_rows=pilot)
+    gold = [r for r in rows if r["sample"] == "gold"]
+    assert [r for r in rows if r["sample"] == "pilot"] == pilot  # copied unchanged
+    assert len(gold) == 30 and not {r["id"] for r in gold} & {r["id"] for r in pilot}
+    assert sum(a["pilot"] for a in table.values()) == 6
+    assert sum(a["pilot_in_population"] for a in table.values()) == 5
+    for cell, a in table.items():
+        frame = a["population"] - a["pilot_in_population"]
+        cell_gold = [r for r in gold if f"{r['quartile_group']}/{r['decade']}" == cell]
+        assert sum(r["weight"] for r in cell_gold) == pytest.approx(
+            frame if cell_gold else 0, rel=1e-3
+        )
+        assert all(r["cell_population"] == frame for r in cell_gold)
+    again, _ = sample_gold(smaller, n=30, minimum=5, seed=1, pilot_rows=pilot)
+    assert again == rows
+
+
+def test_the_gold_population_uses_tag_language_when_the_table_has_it(tmp_path):
+    from commatlas.sample import language_column
+
+    path = gold_table(tmp_path)
+    assert language_column(path) == "language"
+    t = pq.read_table(path).to_pylist()
+    for r in t:
+        r["tag_language"] = {"W1": "da", "W99": "en"}.get(r["id"], r["language"])
+    pq.write_table(pa.Table.from_pylist(t), path)
+    assert language_column(path) == "tag_language"
+    cells = gold_population(path)
+    assert "W1" not in cells["Q1/2000s"] and "W99" in cells["Q1/2000s"]
+
+
+def test_sample_gold_refuses_a_table_that_predates_the_language_check(
+    tmp_path, monkeypatch, capsys
+):
+    from commatlas.cli import main
+    from commatlas.language import write_changes
+
+    monkeypatch.chdir(ROOT)
+    data = tmp_path / "data"
+    (data / "interim").mkdir(parents=True)
+    path = gold_table(data / "interim")
+    write_changes(data / "language_changes.csv", [{"work_id": "W1", "detected_language": "da"}])
+    assert main(["--data-dir", str(data), "sample-gold", "--table", str(path)]) == 2
+    assert "predates the language check" in capsys.readouterr().err
+
+
 def gold_table(tmp_path):
     rows = []
     for i in range(12):

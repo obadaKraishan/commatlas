@@ -289,6 +289,41 @@ def test_the_gold_population_needs_scope_language_and_abstract(harvested, tmp_pa
     assert d["gold_population"] == 0
 
 
+def test_the_language_check_sets_tag_language_and_the_population(harvested, tmp_path):
+    out = tmp_path / "w.parquet"
+    d = normalize([A, B], harvested, out, dates=DATES).to_dict()
+    rows = {r["id"]: r for r in pq.read_table(out).to_pylist()}
+    assert {(r["tag_language"], r["language_source"]) for r in rows.values()} == {
+        ("en", "declared"),
+        ("de", "declared"),
+    }
+    assert d["gold_population"] == 1 and d["language_check_changes"] == {}
+    # W1, declared English, is found not English: it leaves the population, not the table.
+    d = normalize([A, B], harvested, out, dates=DATES, language_changes={"W1": "da"}).to_dict()
+    rows = {r["id"]: r for r in pq.read_table(out).to_pylist()}
+    assert (rows["W1"]["language"], rows["W1"]["tag_language"]) == ("en", "da")
+    assert rows["W1"]["language_source"] == "detected" and len(rows) == 3
+    assert d["gold_population"] == 0 and d["rows_in_dataset"] == 3
+    assert d["language_check_changes"] == {"declared_en_detected_not_en": 1}
+
+
+def test_cli_normalize_reads_the_language_changes(harvested, tmp_path, capsys):
+    from commatlas.language import write_changes
+
+    data = tmp_path / "data"
+    (data / "raw").symlink_to(harvested)
+    write_journals(data / "journals.csv", [A, B, C])
+    write_changes(
+        data / "language_changes.csv",
+        [{"work_id": "W1", "declared_language": "en", "detected_language": "da"}],
+    )
+    span = ["--from-date", DATES["from_date"], "--to-date", DATES["to_date"]]
+    assert main(["--data-dir", str(data), "normalize", *span]) == 0
+    out = capsys.readouterr().out
+    assert "language check: 1 rows of language_changes.csv" in out
+    assert "gold-set population: 0" in out
+
+
 def test_cli_normalize_reads_the_exclusions_file(harvested, tmp_path, monkeypatch, capsys):
     data = tmp_path / "data"
     (data / "raw").symlink_to(harvested)
