@@ -48,7 +48,7 @@ every count below leaves them out.
 | Articles / reviews | 288,817 / 1,518 |
 | Book reviews / paratext / editorials / conference papers / errata / other types | 33,251 / 10,150 / 9,243 / 3,150 / 1,137 / 1,665 |
 | **In the tagging scope** (articles and reviews in the 405 journals with `tag_scope=yes`) | **243,454** |
-| **The gold-set population** (in scope, English, with an abstract) | **184,339** |
+| **The gold-set population** (in scope, English, with an abstract): by the declared language / with the language check of 2026-11-19 | **184,339** / **189,516** |
 
 **The tagging scope.** 86 included journals are harvested but out of the tagging scope:
 - the ION GNSS+ satellite-navigation proceedings and Speech Communication (P15 D1)
@@ -98,6 +98,21 @@ every count below leaves them out.
 - **The caveat.** With so few checks per stratum this is rough, but it gives no sign that the
   declared language misleads at scale.
 
+**The abstract check (2026-11-19).** The tags are coded from the abstract, so its language is
+checked by two methods that must agree (see the language check in
+[codebook.md](codebook.md)). It read the 215,268 in-scope articles and reviews with an
+abstract.
+- **The changes.**
+  - 810 works declared English have an abstract that is not; they leave the population.
+  - 5,987 works declared in another language (26 in none) have an English abstract; they join
+    it. 4,481 of them are declared Spanish.
+- **The rest.** 5,781 declared-English works and 2,494 others are unsure (short, mixed or the
+  methods disagree) and keep their declared language.
+- **The effect.** The population goes from 184,339 to 189,516.
+- **What it shows.** The declared language follows the work, often its title, while the
+  abstract OpenAlex holds may be in another language. A Spanish-language journal's work with an
+  English abstract is codeable, since an English abstract is enough.
+
 **SJR data (P15 D6, P18).** The journal list uses the SCImago Journal Rank (SJR) 2025
 "Communication" category.
 - **SCImago's terms.** Its site grants that "all the information shown in the SCImago Journal
@@ -127,6 +142,7 @@ These are the columns of the S2 normalized table (`data/interim/works.parquet`, 
 | `title` | As OpenAlex gives it |
 | `publication_date`, `publication_year` | `publication_date` may be the issue date |
 | `type` | article, review, book-review, editorial, paratext, erratum, letter, retraction, other |
+| `tag_language`, `language_source` | The language the tagging scope uses: the declared one (`declared`), or the abstract's language where the language check is sure that the work's English status differs (`detected`; `data/language_changes.csv`) |
 | `language` | As OpenAlex declares it. It is sometimes wrong: a JASIST 2025 study found 14.7% of hand-checked works were not in the declared language, so CommAtlas checks a seeded, stratified sample of 50 by hand (`data/interim/language_check.csv`) |
 | `source_id`, `source_name`, `source_issn_l` | The OpenAlex source of the work's primary location |
 | `journal_issn_l`, `journal_origin`, `journal_tag_scope` | The `journals.csv` row the work was harvested under: its ISSN-L, why the journal is listed (seed, aejmc_division, former_title or sjr, the last meaning it is in the SJR 2025 Communication category), and whether its works are tagged. The table also keeps the SJR quartile for internal use (stratifying the gold set); it is not part of the public record until SCImago's terms are checked (D6) |

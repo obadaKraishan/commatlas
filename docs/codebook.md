@@ -37,14 +37,47 @@ sheets carry it in a column.
   nothing else: not the full text, not the journal, and not the authors.
 - **The works coded in v1:**
   - articles and reviews
-  - in English
+  - in English, by the language check below
   - with an abstract (works without one get no v1 tags)
   - in an included journal with `tag_scope=yes`
   - not excluded in `data/exclusions.csv`
-
-  That is 184,339 works, counted on 2026-11-12 (UTC) with the maintainer's low-share review
-  applied. The v1 samples are drawn from them.
+- **How many.**
+  - **By the declared language:** 184,339 works, counted on 2026-11-12 (UTC) with the
+    maintainer's low-share review applied. The v1 samples were drawn from them.
+  - **With the language check:** 189,516, counted on 2026-11-19 from the check's results.
+    `normalize` writes the checked language into the works table the next time it runs (it
+    needs the data drive), and the count is then confirmed.
+- **An English abstract is enough.** A work whose title is not in English is coded from its
+  English abstract. This is a rule about the coding unit; it changes no definition.
+- **A work that cannot be coded** keeps every code at its start and gets a reason in the
+  sheet's `cannot_code` column: `not_english` (the abstract is not in English),
+  `no_usable_abstract`, or `other` (with a note). The mark is a sheet column, not a codebook
+  variable.
 - **The tags describe works, never people.** Nothing about an author is recorded or inferred.
+
+### The language check
+OpenAlex's declared language is sometimes wrong, so "in English" is checked on the abstract,
+by two methods that must agree (`commatlas language`, in `src/commatlas/language.py`).
+
+| | |
+|---|---|
+| Method A | The share of the abstract's words that are common English function words: English at 0.15 or more, not English at 0.05 or less |
+| Method B | py3langid 0.4.0 (the optional extra `language`): English when it gives English a probability of 0.90 or more, not English at 0.10 or less |
+| Sure | Both methods agree, on an abstract of at least 20 words that does not carry two languages |
+| Unsure | Fewer than 20 words; a mixed abstract (in blocks of 40 words, both methods find one block English and another not); or the methods disagree |
+| Effect | A sure result that crosses the English line changes the work's `tag_language`: a declared-English work found not English leaves the population, and a work declared in another language, or none, found English joins it. An unsure work keeps its declared language. No work leaves the dataset |
+
+- **The thresholds** were fixed on 2026-11-19 on invented sentences and on the hand-checked
+  sample of 50, before the batch ran. On the 43 hand-checked works with an abstract, Method
+  A's share is 0.193 to 0.353 for the English abstracts and 0.000 to 0.011 for the others, and
+  py3langid gives English 1.000 or 0.000. The check is sure on 40 of them and unsure on 3.
+- **Where it is stored.** The works whose language changes are listed in
+  `data/language_changes.csv` (ids and codes), and `normalize` reads them into the
+  `tag_language` and `language_source` columns. `data/exclusions.csv` is not used for this:
+  every exclusion takes a work out of the dataset, and a language change must also be able to
+  bring a work into the population.
+- **The counts** are in `results/language_check.json`; the per-work results, without text,
+  are in `data/interim/language_results.parquet`.
 
 ## Procedure
 **No gold coding happens before step 5.** The gold set comes from the final population, and
@@ -56,21 +89,34 @@ the pilot revises the codebook first.
    - **Done** on 2026-11-11, with the last harvest on 2026-11-12 (UTC): 405 journals are in
      the tagging scope.
 2. **Draw the v1 samples.** `commatlas sample-gold --version v1 --force` draws the 300 gold
-   works and a 30-work pilot from the final population, with seed 20261111 and the same
-   allocation rules as v0.
+   works and a 30-work pilot from the population, with seed 20261111 and the same allocation
+   rules as v0.
    - **Done** on 2026-11-12 (UTC): 184,339 works in 15 cells. Each cell gets at least 10 gold
      works and 2 pilot works.
    - **What it writes:** `data/gold/samples_v1.csv` (ids, cells and weights), and the blank
      sheets `pilot_v1.csv` and `gold_v1.csv` in `data/interim/coding/`.
-   - **The v1 samples are final** unless the population changes.
    - **v0.** `data/gold/samples_v0.csv` stays as the record of the first draw. Its sheets were
      never coded, and they go to `data/interim/coding/obsolete/`.
+   - **The redraw, v2.** The language check changed the population (2026-11-19), so the gold
+     set is drawn again as v2, with the same seed and allocation rules. The 30 pilot works stay
+     the pilot and are left out of the draw: `commatlas sample-gold --version v2 --keep-pilot
+     v1`, after `normalize` has written the checked languages. `samples_v1.csv` stays as the
+     record; its gold set was never coded.
 3. **The pilot.**
    - **Coding.** Both coders code the 30 pilot works on their own sheets, made with
      `commatlas coding sheet --sample pilot --version v1 --coder XX`. They code
      independently and do not talk about codes.
    - **Checking.** `commatlas coding check FILE --version v1` checks each returned sheet.
-   - **Discussion.** The coders then compare and discuss their disagreements.
+   - **Agreement.** `commatlas coding agree SHEET_1 SHEET_2 --version v1` measures it and
+     writes the discussion workbook.
+   - **Discussion.** The coders then compare and discuss their differences, in the workbook.
+   - **Where it stands (2026-11-19).** Both sheets are back: coder_1's on 2026-11-12 and
+     coder_2's on 2026-11-19. Both pass `coding check --complete`, and both left out the same
+     work, whose abstract is not in English. The 29 works both coded are measured in
+     `results/pilot_v1_agreement.json`, and the workbook lists 9 differences on 4 works.
+     **Next:** the two coders talk them through; the maintainer then sends the decisions for
+     codebook v1. On 29 works every figure is rough: the pilot tests the codebook, it does not
+     pass or fail it.
 4. **Codebook v1.** The pilot's lessons go into the codebook: definitions, decision rules, and
    categories to merge or split.
    - The maintainer reviews it, and it gets version 1 and a new hash. Its provenance becomes
@@ -83,6 +129,11 @@ the pilot revises the codebook first.
      `commatlas coding sheet --sample gold --version v1 --coder XX`.
    - **Checking.** `commatlas coding check FILE --version v1 --complete` checks each.
 6. **Reliability.** Krippendorff's alpha (nominal), through reliacode.
+   - **For now, provisional.** reliacode has no reliability module yet, so `coding agree`
+     computes agreement inside CommAtlas (`src/commatlas/agreement.py`, no new dependency):
+     percent agreement, nominal alpha and a seeded bootstrap 95% interval over works. When
+     reliacode can compute these, every figure is computed again with it, and the two must
+     match.
    - **Every variable but the secondary topics gets its own alpha:** `primary_topic`,
      `empirical`, `primary_method` and each of the 11 method flags.
    - **The secondary topics are analyzed as a set.** Their order is arbitrary, so
@@ -104,14 +155,15 @@ to the coders **as files, by email, never through the repository**.
 |---|---|
 | `commatlas coding sheet --sample pilot\|gold --coder XX --version v1` | Writes `data/interim/coding/<sample>_v1_<XX>.xlsx`, with the rows and the order of the CSV sheet |
 | `commatlas coding check FILE --version v1 [--complete]` | Checks a returned .xlsx or .csv. It prints problems by work id and variable, never a title, an abstract or a note, and exits 1 when there are problems |
+| `commatlas coding agree SHEET_1 SHEET_2 --version v1` | Agreement between two coders' sheets (provisional; see the reliability step). It writes `results/<sample>_<version>_agreement.json` (ids, codes and counts) and the coders' discussion workbook, `data/interim/coding/<sample>_<version>_differences.xlsx`, which it never replaces without `--force` |
 | `commatlas coding guide` | Writes [`docs/share/coder-guide.html`](share/coder-guide.html) from the codebook, and prints [`coder-guide.pdf`](share/coder-guide.pdf) on US Letter paper with headless Chrome |
 | `commatlas coding csv --version v1 [--sample …] --force` | Rewrites blank CSV sheets with the current codebook: the same works, in the same order. It never replaces a sheet that holds a code |
 
-The commands default to `--version v0`, the first design, so pass `--version v1` for the v1
-samples.
+The coding commands default to the newest design file in `data/gold/` (`samples_v1.csv` until
+v2 is drawn); pass `--version` for another.
 
 **The xlsx sheet**
-- **Visible:** `id`, `title`, `abstract`, the 16 variables, and `notes`.
+- **Visible:** `id`, `title`, `abstract`, the 16 variables, `cannot_code` and `notes`.
 - **Hidden:** `journal` and `year`. Coders see only the unit the codebook defines, the title
   and the abstract, which is also all the model will see. `coder` (prefilled with the
   initials), `provenance` (`human_written`) and `codebook` (name, version and hash) are
@@ -121,6 +173,9 @@ samples.
   Excel caps an inline list at 255 characters, and Google Sheets keeps range validations on
   import.
 - **Prefill.** The 11 method flags start as `absent`.
+- **`cannot_code`** has a dropdown of its three reasons. Sheets made before it existed, the two
+  pilot v1 sheets, are never rewritten: on a sheet without the column, a blank row whose note
+  says the work is not in English counts as `not_english`.
 - **Layout.** The header row and the id column are frozen, and the title, abstract and notes
   wrap. An `about` sheet names the sample, the coder and the codebook, and repeats the rules
   for the main method.
@@ -130,6 +185,9 @@ samples.
   once. No work of that sample is missing.
 - **Codes.** Each filled cell is a code of its variable. A blank cell counts as not coded; with
   `--complete` it is a problem too.
+- **The cannot-code mark.** A row marked in `cannot_code` keeps every content cell at its start
+  and is accepted, even with `--complete`. A row with both codes and a mark is a problem, and
+  `other` needs a note.
 - **The cross-variable rules,** which reliacode cannot express yet:
   - the secondary topics differ from the primary topic and from each other, unless `none`
   - `secondary_topic_2` is `none` when `secondary_topic_1` is
@@ -142,6 +200,8 @@ samples.
 
 **How to fill a sheet** (the coder guide says the same, at more length)
 - Fill one row at a time, with codes from the dropdowns. Mark every method used as `present`.
+- A work whose title is not in English is coded from its English abstract. A work that cannot
+  be coded keeps its codes at their start and gets a reason in `cannot_code`.
 - **`notes`:** "thin abstract", the name of an `other` method, or any doubt.
 - **Never** edit the id, title or abstract cells, or add, delete or reorder rows.
 - **Independence.** Do not discuss codes with the other coder until both have finished.
