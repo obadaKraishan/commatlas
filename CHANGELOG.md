@@ -7,6 +7,40 @@ All notable changes to this project are recorded here. The format follows
 ## [Unreleased]
 
 ### Added (2026-11-19)
+- **`commatlas coding agree SHEET_1 SHEET_2`: two coders' agreement, provisional** until
+  reliacode has a reliability module; the figures are then computed again with it and must
+  match. No new dependency.
+  - **Per variable:** the works both coded, percent agreement, Krippendorff's alpha (nominal)
+    and a seeded bootstrap 95% interval over works (2,000 resamples).
+  - **The method flags:** how many works each coder, both and either marked present; under five
+    works marked present, no alpha. A column without variation is "not defined".
+  - **The topics as a set,** the pairs of primary topics and methods where the coders differ,
+    and a tracked JSON of ids, codes and counts.
+  - **The discussion workbook** (gitignored): every difference, work by work, with three
+    empty columns for the coders. It is never replaced without `--force`.
+- **The pilot's agreement** (`results/pilot_v1_agreement.json`): 29 works coded by both
+  coders, the one left out being a work whose abstract is not in English.
+- **A `cannot_code` column on the coding sheets,** with a dropdown: `not_english`,
+  `no_usable_abstract` and `other` (which needs a note). It is a sheet column, not a codebook
+  variable.
+  - **The check.** `coding check --complete` accepts a marked row whose codes are all at their
+    start, and rejects a row with both codes and a mark.
+  - **Older sheets.** The pilot v1 sheets predate the column and are never rewritten; on them,
+    a blank row whose note says the work is not in English counts as `not_english`.
+- **The language check on abstracts** (`commatlas language calibrate | detect | glance`):
+  two methods that must agree.
+  - **Method A** is the share of an abstract's words that are common English function words.
+  - **Method B** is py3langid's probability of English.
+  - **The verdicts.** A work is `english` or `not_english` only when both say so, on at least
+    20 words, and the abstract does not carry two languages. Otherwise it is unsure (short,
+    mixed, or the methods disagree) and keeps its declared language.
+  - **The thresholds** were fixed on invented sentences and the hand-checked sample before the
+    batch ran.
+  - **The run** (2026-11-19, 109 s) read 215,268 in-scope abstracts. 810 declared-English works
+    leave the population and 5,987 others join it. `data/language_changes.csv` lists them, and
+    `results/language_check.json` holds the counts.
+- **`sample-gold --keep-pilot VERSION`** keeps an earlier pilot unchanged and draws only the
+  gold set, from the population without it.
 - **An optional extra, `language`: py3langid 0.4.0, pinned** (`uv sync --extra language`).
   - **What it is for.** It is the second method of the language check (`commatlas language`),
     which must agree with the first, written in this repository. The package itself never
@@ -20,6 +54,29 @@ All notable changes to this project are recorded here. The format follows
     - it is a naive Bayes model with a fixed model file: deterministic, BSD-3-Clause
   - **What it brings in.** NumPy 2, its one dependency. CI installs the extra, so its tests run
     there.
+
+### Changed (2026-11-19)
+- **The population uses the checked language.** `normalize` writes two new columns,
+  `tag_language` and `language_source`, from `data/language_changes.csv`. The gold
+  population, the normalize summary and the quality lists use `tag_language`. No work leaves
+  the dataset for its language.
+  - **The new count.** By the check's results the gold-set population goes from 184,339 to
+    189,516. The works table gets the column when `normalize` next runs; it needs the data
+    drive.
+  - **A guard.** `sample-gold` refuses a table that predates the check.
+- **An English abstract is enough:** a work whose title is not in English is coded from its
+  English abstract. This is in `docs/codebook.md` and in the coder guide's instructions; the
+  guide's PDF is regenerated with codebook v1.
+- **The coding commands' `--version`** now defaults to the newest design file in `data/gold/`.
+- **Visual Ethnography stays in the tagging scope** (`keep`, the maintainer, 2026-11-19). It
+  was already in scope, so no data changed.
+- **The `reason` column of `data/journals.csv`** no longer carries prompt, decision or session
+  numbers (166 rows; nothing else changed). The code that writes reasons uses the same plain
+  words.
+- **CI** runs Python 3.12 on every push and pull request. The 3.10 to 3.13 matrix runs only
+  when started by hand.
+- **CLAUDE.md:** commits carry no AI attribution lines, pushes happen at checkpoints, and no new
+  internal numbers go into code, docs or data.
 
 ### Changed (S3c)
 - **The tagging scope after the maintainer's low-share review** (2026-11-11).

@@ -35,6 +35,8 @@ following:
   and is not released.
 - **Normalization** to one Parquet row per work, with abstracts rebuilt from OpenAlex's
   inverted index, and a seeded sample for checking declared languages by hand.
+- **A language check** on every in-scope abstract: two methods must agree before a work's
+  language for tagging differs from the one OpenAlex declares.
 - **Data quality and scope (S3).**
   - 3,509 works that OpenAlex misattributes to one journal are flagged through
     `data/exclusions.csv`.
@@ -45,10 +47,11 @@ following:
 - **Codebook v0.2** ([docs/codebook.md](docs/codebook.md)), in
   [reliacode](https://github.com/obadaKraishan/reliacode)'s format: topics collapsed from ICA's
   divisions, and methods. It is a draft.
-- **A gold set** of 300 works and a 30-work pilot (v1), seeded and weighted and drawn from the
-  final tagging scope, ready for two human coders.
+- **A gold set** of 300 works and a 30-work pilot, seeded and weighted. Two coders have coded
+  the pilot, and their agreement is measured. The gold set is drawn again (v2) on the
+  population the language check settled.
 - **A coding kit** for the coders (S3b): spreadsheet sheets with a dropdown per variable, a
-  check for returned sheets, and a coder guide
+  check for returned sheets, a measure of two coders' agreement, and a coder guide
   ([docs/share/coder-guide.pdf](docs/share/coder-guide.pdf)).
 - **A draft data card** ([docs/data-card-draft.md](docs/data-card-draft.md)) and the license
   plan ([docs/licenses.md](docs/licenses.md)).
