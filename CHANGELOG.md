@@ -6,6 +6,31 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed (codebook 1.0, 2026-11-19)
+- **Codebook 1.0** (`codebooks/commatlas_v0.yaml`, the file name kept; hash
+  `sha256:e3b6f6c0…278181de`, was `sha256:974d23ab…c1a3304`). Its provenance is
+  `llm_drafted_human_edited`.
+  - **What it adds:** nine decision rules, the two pilot coders' own decisions from their
+    discussion of the pilot's differences, in their words. They cover the methods topic and the
+    secondary topics, empirical, the main method (other, secondary_archival, theoretical,
+    mixed_methods) and method_other.
+  - **What did not change:** no code, category or code list, and no earlier text was reworded.
+- **The coder guide** is regenerated from codebook 1.0 (US Letter, 13 pages). A rule that every
+  method flag has is shown once, and a flag's own rule under it. The 0.2 guide is kept in
+  `docs/share/obsolete/`.
+- **`coding check`** wants a note on a row whose primary_method is other: the one new rule it
+  can test without judgment.
+- **The data card:**
+  - the works that join the population are tagged from an English abstract while the article
+    is in another language
+  - every table with `tag_language` keeps the declared language beside it
+
+### Added (codebook 1.0, 2026-11-19)
+- **`commatlas coding consensus WORKBOOK --sheets A B`.** It reads the agreed codes of a filled
+  discussion workbook (ids, variables and codes only) and checks them against the codebook
+  and the cross-variable rules.
+- **`results/pilot_v1_consensus.csv`:** the agreed codes of the four pilot works that differed.
+
 ### Added (2026-11-19)
 - **`commatlas coding agree SHEET_1 SHEET_2`: two coders' agreement, provisional** until
   reliacode has a reliability module; the figures are then computed again with it and must

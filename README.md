@@ -44,9 +44,10 @@ following:
     maintainer's review of the journals with under 1% of their works in OpenAlex's
     Communication subfield. 405 journals are in it.
   - Review lists for the maintainer are in `results/`.
-- **Codebook v0.2** ([docs/codebook.md](docs/codebook.md)), in
+- **Codebook 1.0** ([docs/codebook.md](docs/codebook.md)), in
   [reliacode](https://github.com/obadaKraishan/reliacode)'s format: topics collapsed from ICA's
-  divisions, and methods. It is a draft.
+  divisions, and methods. Its version 1.0 adds the decision rules the two pilot coders agreed
+  on.
 - **A gold set** of 300 works and a 30-work pilot, seeded and weighted. Two coders have coded
   the pilot, and their agreement is measured. The gold set is drawn again (v2) on the
   population the language check settled.
