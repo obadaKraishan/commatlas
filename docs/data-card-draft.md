@@ -108,7 +108,21 @@ abstract.
     it. 4,481 of them are declared Spanish.
 - **The rest.** 5,781 declared-English works and 2,494 others are unsure (short, mixed or the
   methods disagree) and keep their declared language.
-- **The effect.** The population goes from 184,339 to 189,516.
+- **The effect.** The population goes from 184,339 to 189,516. The maintainer accepted the
+  works that join (2026-11-19): the English-abstract rule working as written.
+- **Works tagged from an English abstract.** The 5,987 works that join are tagged from their
+  English abstract, while the article itself is in another language. Their `language` (the
+  declared one) is not English and their `tag_language` is.
+- **The declared language is always kept beside it.** Every table that carries `tag_language`
+  also carries the declared language, so a user can filter on either:
+  - the works table, with `language`, `tag_language` and `language_source` side by side
+  - `data/language_changes.csv` (`declared_language`, `detected_language`)
+  - the check's per-work results (`declared_language`, `tag_language`)
+
+  The release follows the same rule.
+- **The maintainer's look.** The maintainer checked 40 changed works by hand, 20 each way: 39
+  detected languages are right. The one marked wrong leaves the population; both methods
+  found its 33-word abstract not English.
 - **What it shows.** The declared language follows the work, often its title, while the
   abstract OpenAlex holds may be in another language. A Spanish-language journal's work with an
   English abstract is codeable, since an English abstract is enough.

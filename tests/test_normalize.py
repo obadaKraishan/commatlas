@@ -307,6 +307,12 @@ def test_the_language_check_sets_tag_language_and_the_population(harvested, tmp_
     assert d["language_check_changes"] == {"declared_en_detected_not_en": 1}
 
 
+def test_the_declared_language_stays_beside_tag_language():
+    names = SCHEMA.names
+    at = names.index("language")
+    assert names[at : at + 3] == ["language", "tag_language", "language_source"]
+
+
 def test_cli_normalize_reads_the_language_changes(harvested, tmp_path, capsys):
     from commatlas.language import write_changes
 

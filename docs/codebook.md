@@ -114,6 +114,11 @@ the pilot revises the codebook first.
      the pilot and are left out of the draw: `commatlas sample-gold --version v2 --keep-pilot
      v1`, after `normalize` has written the checked languages. `samples_v1.csv` stays as the
      record; its gold set was never coded.
+   - **Not drawn yet (2026-11-19).** `normalize` needs the data drive, so sample v2 is drawn
+     in the next session, with the drive. Its allocation is expected to be the one computed
+     from the language check's counts. The maintainer's look at 40 changed works found 39
+     right, the one exception being a work that leaves the population, which is under the bar
+     for the draw.
 3. **The pilot.**
    - **Coding.** Both coders code the 30 pilot works on their own sheets, made with
      `commatlas coding sheet --sample pilot --version v1 --coder XX`. They code
@@ -122,24 +127,33 @@ the pilot revises the codebook first.
    - **Agreement.** `commatlas coding agree SHEET_1 SHEET_2 --version v1` measures it and
      writes the discussion workbook.
    - **Discussion.** The coders then compare and discuss their differences, in the workbook.
-   - **Where it stands (2026-11-19).** Both sheets are back: coder_1's on 2026-11-12 and
-     coder_2's on 2026-11-19. Both pass `coding check --complete`, and both left out the same
-     work, whose abstract is not in English. The 29 works both coded are measured in
-     `results/pilot_v1_agreement.json`, and the workbook lists 9 differences on 4 works.
-     **Next:** the two coders talk them through; the maintainer then sends the decisions for
-     codebook v1. On 29 works every figure is rough: the pilot tests the codebook, it does not
-     pass or fail it.
-4. **Codebook v1.** The pilot's lessons go into the codebook: definitions, decision rules, and
-   categories to merge or split.
-   - The maintainer reviews it, and it gets version 1 and a new hash. Its provenance becomes
-     `llm_drafted_human_edited`.
-   - `commatlas coding csv --version v1 --force` then rewrites the blank v1 sheets with the
-     new hash: the same works, in the same order. If the file is renamed, pass `--codebook
-     codebooks/commatlas_v1.yaml`.
-5. **Gold coding.**
-   - **Coding.** Both coders code the 300 gold works independently, on sheets made with
-     `commatlas coding sheet --sample gold --version v1 --coder XX`.
-   - **Checking.** `commatlas coding check FILE --version v1 --complete` checks each.
+   - **Done (2026-11-19).**
+     - **The sheets.** Both are back, coder_1's on 2026-11-12 and coder_2's on 2026-11-19, and
+       both pass `coding check --complete`. Both left out the same work, whose abstract is not
+       in English.
+     - **The agreement** on the 29 works both coded is in `results/pilot_v1_agreement.json`.
+       The figures stand as they came, and they are provisional until reliacode can compute
+       them. On 29 works every figure is rough: the pilot tests the codebook, it does not pass
+       or fail it.
+     - **The discussion.** The two coders talked through the 9 differences on 4 works and
+       wrote an agreed code, why they differed, and what the codebook should say for each.
+     - **The consensus.** Their agreed codes are in `results/pilot_v1_consensus.csv`
+       (`commatlas coding consensus`).
+4. **Codebook 1.0.** The pilot's lessons go into the codebook.
+   - **Done (2026-11-19).** The nine rules are the coders' own, one per row of the discussion
+     workbook (see the versions at the top). No code list changed.
+   - **Provenance:** `llm_drafted_human_edited`, with a new hash. The file name is kept.
+   - **The guide** is regenerated from it (`docs/share/coder-guide.pdf`, 13 pages); the 0.2
+     guide is in `docs/share/obsolete/`.
+5. **Gold coding** (next, after sample v2).
+   - **The sheets.** The v2 draw writes the blank gold sheet, `gold_v2.csv`, under codebook
+     1.0. `commatlas coding sheet --sample gold --version v2 --coder XX` then writes each
+     coder's xlsx, with the same works in the same order. These are made in the next session,
+     with the drive.
+   - **Final unless the population changes:** the gold sheets are final unless the population
+     changes again.
+   - **Coding.** Both coders code the 300 gold works independently.
+   - **Checking.** `commatlas coding check FILE --version v2 --complete` checks each.
 6. **Reliability.** Krippendorff's alpha (nominal), through reliacode.
    - **For now, provisional.** reliacode has no reliability module yet, so `coding agree`
      computes agreement inside CommAtlas (`src/commatlas/agreement.py`, no new dependency):
@@ -167,6 +181,7 @@ to the coders **as files, by email, never through the repository**.
 |---|---|
 | `commatlas coding sheet --sample pilot\|gold --coder XX --version v1` | Writes `data/interim/coding/<sample>_v1_<XX>.xlsx`, with the rows and the order of the CSV sheet |
 | `commatlas coding check FILE --version v1 [--complete]` | Checks a returned .xlsx or .csv. It prints problems by work id and variable, never a title, an abstract or a note, and exits 1 when there are problems |
+| `commatlas coding consensus WORKBOOK --sheets SHEET_1 SHEET_2` | Reads the agreed codes of a filled discussion workbook (ids, variables and codes only), checks them against the codebook and, with both sheets, each work's full consensus row against the rules. It writes `results/<sample>_<version>_consensus.csv` |
 | `commatlas coding agree SHEET_1 SHEET_2 --version v1` | Agreement between two coders' sheets (provisional; see the reliability step). It writes `results/<sample>_<version>_agreement.json` (ids, codes and counts) and the coders' discussion workbook, `data/interim/coding/<sample>_<version>_differences.xlsx`, which it never replaces without `--force` |
 | `commatlas coding guide` | Writes [`docs/share/coder-guide.html`](share/coder-guide.html) from the codebook, and prints [`coder-guide.pdf`](share/coder-guide.pdf) on US Letter paper with headless Chrome |
 | `commatlas coding csv --version v1 [--sample …] --force` | Rewrites blank CSV sheets with the current codebook: the same works, in the same order. It never replaces a sheet that holds a code |
@@ -207,6 +222,8 @@ v2 is drawn); pass `--version` for another.
   - `primary_method` is `theoretical` if and only if the work is `not_empirical`
   - `primary_method` is `mixed_methods` only when at least two method flags are `present`
   - any other `primary_method` is a method whose flag is `present`
+  - a `primary_method` of `other` has a note (which names the method; the check only sees that
+    there is a note)
 - **Bookkeeping.** A coder on every row, `human_written` provenance, and the current
   codebook's name, version and hash.
 
