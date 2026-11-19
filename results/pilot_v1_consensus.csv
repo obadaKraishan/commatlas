@@ -1,0 +1,10 @@
+id,variable,coder_1,coder_2,agreed_code
+W2884068183,primary_method,other,secondary_archival,other
+W2884068183,method_other,present,absent,present
+W246134481,primary_topic,methods,history,methods
+W246134481,secondary_topic_1,history,journalism,history
+W246134481,secondary_topic_2,journalism,methods,journalism
+W1970446010,empirical,empirical,not_empirical,not_empirical
+W1970446010,primary_method,other,theoretical,theoretical
+W1970446010,method_other,present,absent,absent
+W2300669598,primary_method,mixed_methods,interviews_focus_groups,interviews_focus_groups
