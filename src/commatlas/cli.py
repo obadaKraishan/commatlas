@@ -553,6 +553,24 @@ def cmd_sample_gold(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def newest_design(paths: Paths) -> str:
+    """The newest design version present in data/gold (``samples_v2.csv`` -> "v2"), or "v0"."""
+    import re
+
+    found = []
+    for path in (paths.data / "gold").glob("samples_v*.csv"):
+        match = re.fullmatch(r"samples_v(\d+)\.csv", path.name)
+        if match:
+            found.append(int(match.group(1)))
+    return f"v{max(found)}" if found else "v0"
+
+
+def _version(args: argparse.Namespace, paths: Paths) -> str:
+    if not getattr(args, "version", None):
+        args.version = newest_design(paths)
+    return str(args.version)
+
+
 def _codebook(args: argparse.Namespace) -> Any:
     from commatlas.codebook import DEFAULT_CODEBOOK, load
 
@@ -562,6 +580,7 @@ def _codebook(args: argparse.Namespace) -> Any:
 def cmd_coding_csv(args: argparse.Namespace, paths: Paths) -> int:
     """Rewrite blank CSV coding sheets from the design file, with the current codebook (P18):
     the same works in the same order. A sheet that holds any code is never replaced."""
+    _version(args, paths)
     import reliacode
 
     from commatlas.codebook import coding_columns, label
@@ -608,6 +627,7 @@ def cmd_coding_sheet(args: argparse.Namespace, paths: Paths) -> int:
     """Write a coder's xlsx sheet from the blank CSV sheet: the same rows in the same order,
     with dropdowns, the method flags at "absent", and the journal, year and bookkeeping
     columns hidden (P18)."""
+    _version(args, paths)
     import reliacode
 
     from commatlas.codebook import coding_columns, label
@@ -662,6 +682,7 @@ def cmd_coding_sheet(args: argparse.Namespace, paths: Paths) -> int:
 def cmd_coding_check(args: argparse.Namespace, paths: Paths) -> int:
     """Check a returned coding sheet (.xlsx or .csv) against the design file and the codebook.
     Problems are printed by work id and variable; titles, abstracts and notes never are."""
+    _version(args, paths)
     import reliacode
 
     from commatlas.codebook import coding_columns, label
@@ -707,6 +728,90 @@ def cmd_coding_check(args: argparse.Namespace, paths: Paths) -> int:
             print(f"  {problem}")
         return 1
     print("no problems")
+    return 0
+
+
+def cmd_coding_agree(args: argparse.Namespace, paths: Paths) -> int:
+    """Agreement between two coders' sheets of one sample (provisional; see
+    ``commatlas.agreement``): a tracked JSON of ids, codes and counts, a printed summary, and
+    the coders' discussion workbook in data/interim/coding/ (gitignored, with titles and
+    abstracts). Nothing is printed but ids, codes and counts."""
+    import hashlib
+
+    import reliacode
+
+    from commatlas.agreement import compare, summary_lines, write_differences
+    from commatlas.codebook import label
+    from commatlas.coding import CodingError, check_rows, read_design, read_sheet
+
+    version = _version(args, paths)
+    files = [Path(args.coder_1), Path(args.coder_2)]
+    try:
+        codebook = _codebook(args)
+        sheets = [read_sheet(f) for f in files]
+        design = read_design(paths.data / "gold" / f"samples_{version}.csv")
+    except (reliacode.CodebookError, CodingError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    current = label(codebook)
+    checks = [check_rows(rows, design, codebook, codebook_label=current) for rows in sheets]
+    if len({c.sample for c in checks}) != 1 or not checks[0].sample:
+        print("error: the two sheets are not of one sample of the design", file=sys.stderr)
+        return EXIT_INPUT
+    sample = checks[0].sample
+    for name, c in zip(("coder_1", "coder_2"), checks, strict=True):
+        if c.problems:
+            print(
+                f"note: {name}'s sheet has {len(c.problems)} problems in `coding check`; a value "
+                "that is not a code counts as missing"
+            )
+    hashes = [hashlib.sha256(f.read_bytes()).hexdigest() for f in files]
+    result = compare(
+        sheets[0],
+        sheets[1],
+        codebook,
+        sample=sample,
+        codebook_label=current,
+        hashes=hashes,
+        resamples=args.resamples,
+        seed=args.seed,
+    )
+    for name, digest in zip(("coder_1", "coder_2"), hashes, strict=True):
+        print(f"{name}: sheet sha256 {digest[:12]}…")
+    for line in summary_lines(result):
+        print(line)
+    out = Path(args.json) if args.json else paths.results / f"{sample}_{version}_agreement.json"
+    record = {"design": f"samples_{version}.csv", **result.to_dict()}
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"wrote {out} (ids, codes and counts)")
+    if args.no_differences:
+        return 0
+    coding = paths.interim / "coding"
+    target = (
+        Path(args.differences)
+        if args.differences
+        else coding / f"{sample}_{version}_differences.xlsx"
+    )
+    if target.exists() and not args.force:
+        print(
+            f"error: {target} exists and may hold the coders' notes; pass --force to replace it",
+            file=sys.stderr,
+        )
+        return EXIT_INPUT
+    try:
+        master = read_sheet(coding / f"{sample}_{version}.csv")
+    except (CodingError, OSError) as exc:
+        print(
+            f"error: the sample's CSV sheet, for the titles and abstracts: {exc}", file=sys.stderr
+        )
+        return EXIT_INPUT
+    texts = {r["id"]: (r.get("title", ""), r.get("abstract", "")) for r in master}
+    n = write_differences(target, result, texts, codebook)
+    print(
+        f"wrote {target}: {n} rows on {len({d['id'] for d in result.differences})} works, and "
+        f"{len(result.agreed_ids)} works agreed on everything"
+    )
     return 0
 
 
@@ -1300,7 +1405,7 @@ def build_parser() -> argparse.ArgumentParser:
     csub = coding.add_subparsers(dest="coding_command", required=True)
     p = csub.add_parser("csv", help="rewrite blank CSV coding sheets with the current codebook")
     p.add_argument("--sample", choices=["pilot", "gold"], help="one sample (default: both)")
-    p.add_argument("--version", default="v0", help="the design version (default v0)")
+    p.add_argument("--version", help="the design version (default: the newest in data/gold)")
     p.add_argument("--table", help="the works table (default data/interim/works.parquet)")
     p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
     p.add_argument("--force", action="store_true", help="rewrite an existing blank sheet")
@@ -1308,16 +1413,33 @@ def build_parser() -> argparse.ArgumentParser:
     p = csub.add_parser("sheet", help="write a coder's xlsx sheet, with dropdowns")
     p.add_argument("--sample", choices=["pilot", "gold"], required=True)
     p.add_argument("--coder", required=True, help="the coder's initials (2 to 4 letters)")
-    p.add_argument("--version", default="v0", help="the design version (default v0)")
+    p.add_argument("--version", help="the design version (default: the newest in data/gold)")
     p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
     p.add_argument("--force", action="store_true", help="rewrite an existing blank sheet")
     p.set_defaults(func=cmd_coding_sheet)
     p = csub.add_parser("check", help="check a returned sheet (.xlsx or .csv); never prints text")
     p.add_argument("file", help="the returned sheet")
-    p.add_argument("--version", default="v0", help="the design version (default v0)")
+    p.add_argument("--version", help="the design version (default: the newest in data/gold)")
     p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
     p.add_argument("--complete", action="store_true", help="a blank cell is a problem too")
     p.set_defaults(func=cmd_coding_check)
+    p = csub.add_parser(
+        "agree", help="agreement between two coders' sheets (provisional); never prints text"
+    )
+    p.add_argument("coder_1", help="coder_1's returned sheet")
+    p.add_argument("coder_2", help="coder_2's returned sheet")
+    p.add_argument("--version", help="the design version (default: the newest in data/gold)")
+    p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
+    p.add_argument(
+        "--json", help="the tracked result (default results/<sample>_<version>_agreement.json)"
+    )
+    p.add_argument("--differences", help="the discussion workbook (default data/interim/coding/)")
+    p.add_argument("--no-differences", action="store_true", help="skip the discussion workbook")
+    p.add_argument("--force", action="store_true", help="replace an existing discussion workbook")
+    p.add_argument("--resamples", type=int, default=2000, help="bootstrap resamples (2000)")
+    p.add_argument("--seed", type=int, default=20261111, help="bootstrap seed (20261111)")
+    p.set_defaults(func=cmd_coding_agree)
+
     p = csub.add_parser("guide", help="write the coder guide (HTML, and PDF with Chrome)")
     p.add_argument("--out", help="the HTML file (default docs/share/coder-guide.html)")
     p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
