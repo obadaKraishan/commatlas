@@ -1,0 +1,590 @@
+{
+  "settings": {
+    "method_version": "1",
+    "min_words": 20,
+    "method_a": {
+      "english_at_or_above": 0.15,
+      "not_english_at_or_below": 0.05,
+      "function_words": 94,
+      "function_words_sha256": "89385105d55bf361e9e4d08f6e091ba9ed97f758d3d2d68e0895030fbf5c9273"
+    },
+    "method_b": {
+      "library": "py3langid",
+      "version": "0.4.0",
+      "english_probability_at_or_above": 0.9,
+      "english_probability_at_or_below_for_not_english": 0.1
+    },
+    "blocks": {
+      "words": 40,
+      "last_block_min_words": 20
+    }
+  },
+  "sample": "language_check.csv",
+  "works": 50,
+  "counts": [
+    {
+      "manual": "manual en",
+      "status": "english",
+      "works": 9
+    },
+    {
+      "manual": "manual en",
+      "status": "no_abstract",
+      "works": 3
+    },
+    {
+      "manual": "manual en",
+      "status": "not_english",
+      "works": 1
+    },
+    {
+      "manual": "manual other",
+      "status": "english",
+      "works": 7
+    },
+    {
+      "manual": "manual other",
+      "status": "no_abstract",
+      "works": 4
+    },
+    {
+      "manual": "manual other",
+      "status": "not_english",
+      "works": 23
+    },
+    {
+      "manual": "manual other",
+      "status": "unsure_mixed",
+      "works": 1
+    },
+    {
+      "manual": "manual other",
+      "status": "unsure_short",
+      "works": 2
+    }
+  ],
+  "works_checked": [
+    {
+      "id": "W1995309432",
+      "declared_language": "en",
+      "manual_language": "en",
+      "manual_is_english": true,
+      "status": "english",
+      "words": 190,
+      "english_share": 0.279,
+      "method_b_language": "en",
+      "method_b_english": 1.0
+    },
+    {
+      "id": "W2032218291",
+      "declared_language": "en",
+      "manual_language": "en",
+      "manual_is_english": true,
+      "status": "no_abstract"
+    },
+    {
+      "id": "W2058210359",
+      "declared_language": "en",
+      "manual_language": "en",
+      "manual_is_english": true,
+      "status": "english",
+      "words": 147,
+      "english_share": 0.238,
+      "method_b_language": "en",
+      "method_b_english": 1.0
+    },
+    {
+      "id": "W2090671073",
+      "declared_language": "en",
+      "manual_language": "en",
+      "manual_is_english": true,
+      "status": "english",
+      "words": 89,
+      "english_share": 0.236,
+      "method_b_language": "en",
+      "method_b_english": 1.0
+    },
+    {
+      "id": "W2318107771",
+      "declared_language": "en",
+      "manual_language": "en",
+      "manual_is_english": true,
+      "status": "no_abstract"
+    },
+    {
+      "id": "W2613417737",
+      "declared_language": "en",
+      "manual_language": "en",
+      "manual_is_english": true,
+      "status": "english",
+      "words": 146,
+      "english_share": 0.247,
+      "method_b_language": "en",
+      "method_b_english": 1.0
+    },
+    {
+      "id": "W2896358810",
+      "declared_language": "en",
+      "manual_language": "en",
+      "manual_is_english": true,
+      "status": "english",
+      "words": 150,
+      "english_share": 0.227,
+      "method_b_language": "en",
+      "method_b_english": 1.0
+    },
+    {
+      "id": "W2956545186",
+      "declared_language": "en",
+      "manual_language": "en",
+      "manual_is_english": true,
+      "status": "english",
+      "words": 150,
+      "english_share": 0.353,
+      "method_b_language": "en",
+      "method_b_english": 1.0
+    },
+    {
+      "id": "W3093612875",
+      "declared_language": "en",
+      "manual_language": "en",
+      "manual_is_english": true,
+      "status": "english",
+      "words": 131,
+      "english_share": 0.321,
+      "method_b_language": "en",
+      "method_b_english": 1.0
+    },
+    {
+      "id": "W3132649315",
+      "declared_language": "en",
+      "manual_language": "en",
+      "manual_is_english": true,
+      "status": "english",
+      "words": 124,
+      "english_share": 0.298,
+      "method_b_language": "en",
+      "method_b_english": 1.0
+    },
+    {
+      "id": "W3208124722",
+      "declared_language": "en",
+      "manual_language": "en",
+      "manual_is_english": true,
+      "status": "no_abstract"
+    },
+    {
+      "id": "W7225374231",
+      "declared_language": "en",
+      "manual_language": "en",
+      "manual_is_english": true,
+      "status": "english",
+      "words": 150,
+      "english_share": 0.193,
+      "method_b_language": "en",
+      "method_b_english": 1.0
+    },
+    {
+      "id": "W1494536724",
+      "declared_language": "es",
+      "manual_language": "es",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 118,
+      "english_share": 0.0,
+      "method_b_language": "es",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W2276077175",
+      "declared_language": "es",
+      "manual_language": "es",
+      "manual_is_english": false,
+      "status": "no_abstract"
+    },
+    {
+      "id": "W2317717236",
+      "declared_language": "es",
+      "manual_language": "es",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 111,
+      "english_share": 0.0,
+      "method_b_language": "es",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W2026322447",
+      "declared_language": "es",
+      "manual_language": "es",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 148,
+      "english_share": 0.0,
+      "method_b_language": "es",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W2211547216",
+      "declared_language": "es",
+      "manual_language": "es",
+      "manual_is_english": false,
+      "status": "english",
+      "words": 152,
+      "english_share": 0.303,
+      "method_b_language": "en",
+      "method_b_english": 1.0
+    },
+    {
+      "id": "W2472756044",
+      "declared_language": "es",
+      "manual_language": "es",
+      "manual_is_english": false,
+      "status": "english",
+      "words": 249,
+      "english_share": 0.301,
+      "method_b_language": "en",
+      "method_b_english": 1.0
+    },
+    {
+      "id": "W2753642008",
+      "declared_language": "es",
+      "manual_language": "es",
+      "manual_is_english": false,
+      "status": "unsure_mixed",
+      "words": 346,
+      "english_share": 0.104,
+      "method_b_language": "es",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W3049625731",
+      "declared_language": "es",
+      "manual_language": "es",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 194,
+      "english_share": 0.0,
+      "method_b_language": "es",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W3199652099",
+      "declared_language": "es",
+      "manual_language": "es",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 128,
+      "english_share": 0.0,
+      "method_b_language": "es",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W4393003230",
+      "declared_language": "es",
+      "manual_language": "es",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 137,
+      "english_share": 0.0,
+      "method_b_language": "es",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W4403400071",
+      "declared_language": "es",
+      "manual_language": "es",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 150,
+      "english_share": 0.0,
+      "method_b_language": "es",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W1620683954",
+      "declared_language": "fr",
+      "manual_language": "fr",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 106,
+      "english_share": 0.0,
+      "method_b_language": "fr",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W1990229568",
+      "declared_language": "fr",
+      "manual_language": "fr",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 86,
+      "english_share": 0.0,
+      "method_b_language": "fr",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W4232618675",
+      "declared_language": "fr",
+      "manual_language": "fr",
+      "manual_is_english": false,
+      "status": "english",
+      "words": 105,
+      "english_share": 0.295,
+      "method_b_language": "en",
+      "method_b_english": 1.0
+    },
+    {
+      "id": "W2007047932",
+      "declared_language": "fr",
+      "manual_language": "fr",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 152,
+      "english_share": 0.0,
+      "method_b_language": "fr",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W2910180526",
+      "declared_language": "fr",
+      "manual_language": "fr",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 91,
+      "english_share": 0.011,
+      "method_b_language": "fr",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W4236361566",
+      "declared_language": "fr",
+      "manual_language": "fr",
+      "manual_is_english": false,
+      "status": "no_abstract"
+    },
+    {
+      "id": "W3032071745",
+      "declared_language": "fr",
+      "manual_language": "fr",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 105,
+      "english_share": 0.0,
+      "method_b_language": "fr",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W3046515006",
+      "declared_language": "fr",
+      "manual_language": "es",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 151,
+      "english_share": 0.0,
+      "method_b_language": "fr",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W4367040658",
+      "declared_language": "fr",
+      "manual_language": "fr",
+      "manual_is_english": false,
+      "status": "english",
+      "words": 166,
+      "english_share": 0.367,
+      "method_b_language": "en",
+      "method_b_english": 1.0
+    },
+    {
+      "id": "W1967534380",
+      "declared_language": "nl",
+      "manual_language": "nl",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 35,
+      "english_share": 0.0,
+      "method_b_language": "nl",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W2328994416",
+      "declared_language": "de",
+      "manual_language": "de",
+      "manual_is_english": false,
+      "status": "unsure_short",
+      "words": 5,
+      "english_share": 0.0,
+      "method_b_language": "de",
+      "method_b_english": 0.001
+    },
+    {
+      "id": "W7160555122",
+      "declared_language": "lt",
+      "manual_language": "en",
+      "manual_is_english": true,
+      "status": "not_english",
+      "words": 80,
+      "english_share": 0.0,
+      "method_b_language": "lt",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W2283205217",
+      "declared_language": "ko",
+      "manual_language": "ko",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 42,
+      "english_share": 0.0,
+      "method_b_language": "ko",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W2995522980",
+      "declared_language": "sh",
+      "manual_language": "sh",
+      "manual_is_english": false,
+      "status": "english",
+      "words": 671,
+      "english_share": 0.328,
+      "method_b_language": "en",
+      "method_b_english": 1.0
+    },
+    {
+      "id": "W4230922906",
+      "declared_language": "pl",
+      "manual_language": "pl",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 158,
+      "english_share": 0.0,
+      "method_b_language": "pl",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W4220931111",
+      "declared_language": "nl",
+      "manual_language": "nl",
+      "manual_is_english": false,
+      "status": "english",
+      "words": 173,
+      "english_share": 0.301,
+      "method_b_language": "en",
+      "method_b_english": 1.0
+    },
+    {
+      "id": "W4237335525",
+      "declared_language": "pl",
+      "manual_language": "pl",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 178,
+      "english_share": 0.0,
+      "method_b_language": "pl",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W4312109116",
+      "declared_language": "nl",
+      "manual_language": "nl",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 61,
+      "english_share": 0.0,
+      "method_b_language": "nl",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W2072112716",
+      "declared_language": "pt",
+      "manual_language": "pt",
+      "manual_is_english": false,
+      "status": "unsure_short",
+      "words": 9,
+      "english_share": 0.0,
+      "method_b_language": "en",
+      "method_b_english": 0.697
+    },
+    {
+      "id": "W2078372795",
+      "declared_language": "pt",
+      "manual_language": "pt",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 96,
+      "english_share": 0.0,
+      "method_b_language": "pt",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W2737914555",
+      "declared_language": "pt",
+      "manual_language": "pt",
+      "manual_is_english": false,
+      "status": "no_abstract"
+    },
+    {
+      "id": "W2026292828",
+      "declared_language": "pt",
+      "manual_language": "pt",
+      "manual_is_english": false,
+      "status": "english",
+      "words": 120,
+      "english_share": 0.35,
+      "method_b_language": "en",
+      "method_b_english": 1.0
+    },
+    {
+      "id": "W2145276152",
+      "declared_language": "pt",
+      "manual_language": "pt",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 105,
+      "english_share": 0.0,
+      "method_b_language": "pt",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W2974887839",
+      "declared_language": "pt",
+      "manual_language": "pt",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 219,
+      "english_share": 0.0,
+      "method_b_language": "pt",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W3174935297",
+      "declared_language": "pt",
+      "manual_language": "pt",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 141,
+      "english_share": 0.0,
+      "method_b_language": "pt",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W3175103736",
+      "declared_language": "pt",
+      "manual_language": "pt",
+      "manual_is_english": false,
+      "status": "not_english",
+      "words": 108,
+      "english_share": 0.0,
+      "method_b_language": "pt",
+      "method_b_english": 0.0
+    },
+    {
+      "id": "W4387781354",
+      "declared_language": "pt",
+      "manual_language": "pt",
+      "manual_is_english": false,
+      "status": "no_abstract"
+    }
+  ]
+}
