@@ -43,8 +43,9 @@ WIDTHS = {"id": 13, "title": 45, "abstract": 90, "cannot_code": 20, "notes": 35}
 METHOD_PREFIX = "method_"
 #: The prefilled value of the method flags.
 FLAG_DEFAULT = "absent"
-#: Codes that the cross-variable rules name (codebook v0.2).
+#: Codes that the cross-variable rules name (codebook 1.0).
 NOT_COMMUNICATION, THEORETICAL, MIXED_METHODS = "not_communication", "theoretical", "mixed_methods"
+OTHER_METHOD = "other"
 PROVENANCE = "human_written"
 #: The ``cannot_code`` column: blank, or why the row is not coded. ``other`` needs a note.
 CANNOT_CODE = "cannot_code"
@@ -403,7 +404,8 @@ def check_rows(
       start, and is then accepted even with ``complete``; a row with both codes and a mark is a
       problem, and ``other`` needs a note. On a sheet without the column, a blank row whose
       note says the work is not in English counts as ``not_english`` (``cannot_code_of``).
-    - **Rules:** ``rule_problems``.
+    - **Rules:** ``rule_problems``, and a note on a row whose primary_method is other (the
+      note names the method; the check only sees that there is one).
     - **Bookkeeping:** a coder on every row, ``human_written`` provenance, and the label of the
       current codebook.
     """
@@ -459,6 +461,8 @@ def check_rows(
                 shown = repr(value) if CODE_LIKE_RE.match(value) else "a free-text value"
                 problems.append(Problem(wid, v, f"{shown} is not one of its codes"))
         problems.extend(Problem(wid, var, msg) for var, msg in rule_problems(valid))
+        if valid.get("primary_method") == OTHER_METHOD and not (row.get("notes") or "").strip():
+            problems.append(Problem(wid, "notes", "are empty, but primary_method is other"))
     samples = Counter(sample_of[w] for w in seen if w in sample_of)
     if samples:
         result.sample = samples.most_common(1)[0][0]
@@ -624,14 +628,16 @@ def guide_html(codebook: Any, *, codebook_label: str, generated_on: str) -> str:
     ]
     body.extend(_variable(v, seen) for v in others)
     if flags:
-        rule_sets = {tuple(v.decision_rules or ()) for v in flags}
-        shared = rule_sets.pop() if len(rule_sets) == 1 else ()
+        # Rules every flag has are shown once; a flag's own rules are shown under it.
+        shared = [
+            r
+            for r in (flags[0].decision_rules or ())
+            if all(r in (v.decision_rules or ()) for v in flags)
+        ]
         rows = "".join(
             f"<tr><td><code>{_esc(v.name)}</code></td><td><b>{_esc(v.label)}</b><br>"
             f"{_esc(v.definition)}"
-            + "".join(
-                f"<br><i>{_esc(r)}</i>" for r in ((v.decision_rules or ()) if not shared else ())
-            )
+            + "".join(f"<br><i>{_esc(r)}</i>" for r in (v.decision_rules or ()) if r not in shared)
             + "</td></tr>"
             for v in flags
         )
@@ -659,7 +665,9 @@ def guide_html(codebook: Any, *, codebook_label: str, generated_on: str) -> str:
         "<li><code>primary_method</code> is <code>mixed_methods</code> only when at least two "
         "method flags are <code>present</code></li>"
         "<li>any other <code>primary_method</code> is a method whose flag is "
-        "<code>present</code></li></ul>"
+        "<code>present</code></li>"
+        "<li>a <code>primary_method</code> of <code>other</code> has a note, which names the "
+        "method</li></ul>"
     )
     refs = "".join(f"<li>{_esc(r)}</li>" for r in codebook.references or ())
     if refs:

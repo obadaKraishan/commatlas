@@ -382,6 +382,23 @@ def test_a_sheet_without_the_column_reads_a_not_english_note_on_a_blank_row(tmp_
         assert not NOT_ENGLISH_NOTE_RE.search(note), note
 
 
+def test_coding_check_wants_a_note_when_the_main_method_is_other(tmp_path, monkeypatch):
+    from commatlas.coding import check_rows
+
+    data = kit(tmp_path, monkeypatch)
+    cb = load(DEFAULT_CODEBOOK)
+    variables = coding_columns(cb)
+    design = read_design(data / "gold" / "samples_v0.csv")
+    rows = [_coded(dict(r), variables) for r in sheet(data / "interim" / "coding" / "gold_v0.csv")]
+    rows[0].update(primary_method="other", method_survey="absent", method_other="present")
+    result = check_rows(rows, design, cb, codebook_label=label(cb))
+    assert [str(p) for p in result.problems] == [
+        f"{rows[0]['id']} notes: are empty, but primary_method is other"
+    ]
+    rows[0]["notes"] = "an invented method name"
+    assert check_rows(rows, design, cb, codebook_label=label(cb)).problems == []
+
+
 def test_coding_check_flags_another_codebook_and_a_blank_coder(tmp_path, monkeypatch, capsys):
     data = kit(tmp_path, monkeypatch)
     rows = sheet(data / "interim" / "coding" / "pilot_v0.csv")
@@ -422,6 +439,13 @@ def test_coding_guide_writes_the_html_and_prints_a_pdf(tmp_path, monkeypatch, ca
     assert "the codes of <code>primary_topic</code>, except <code>not_communication</code>" in page
     assert "size: letter" in page and "if and only if the work is" in page
     assert "not communication research</i>" not in page  # a code now, not a note
+    shared = cb.variable("method_survey").decision_rules[0]
+    assert page.count(shared) == 1  # the rule every flag has, shown once
+    own = cb.variable("method_other").decision_rules[1]
+    assert page.count(own) == 1 and "a <code>primary_method</code> of <code>other</code>" in page
+    for line in ("one row at a time", "notes</b> column", "Do not discuss codes", "email it"):
+        assert line in page, line
+    assert "An English abstract is enough" in page and "cannot_code" in page
     assert "https://" not in page.split("<h2>References</h2>")[0]  # no external resources
 
     def fake_run(cmd, **kwargs):
