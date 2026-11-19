@@ -852,6 +852,55 @@ def cmd_coding_agree(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def cmd_coding_consensus(args: argparse.Namespace, paths: Paths) -> int:
+    """The coders' agreed codes from a filled discussion workbook, as a tracked CSV of ids and
+    codes. With both sheets, each work's full consensus row is checked against the
+    cross-variable rules. Never prints a title, an abstract or the coders' text."""
+    import reliacode
+
+    from commatlas.agreement import CONSENSUS_COLUMNS, consensus_rows, read_consensus
+    from commatlas.coding import CodingError, read_sheet, rule_problems
+    from commatlas.sample import write_rows
+
+    path = Path(args.workbook)
+    try:
+        codebook = _codebook(args)
+        agreed, problems = read_consensus(path, codebook)
+    except (reliacode.CodebookError, OSError, KeyError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    works = sorted({a["id"] for a in agreed})
+    print(f"{path.name}: {len(agreed)} agreed codes on {len(works)} works")
+    if args.sheets:
+        try:
+            sheets = [read_sheet(Path(f)) for f in args.sheets]
+        except (CodingError, OSError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return EXIT_INPUT
+        variables = [v.name for v in codebook.variables]
+        codes = {v.name: set(v.codes) for v in codebook.variables}
+        full, missing = consensus_rows(agreed, sheets[0], sheets[1], variables)
+        problems += missing
+        for wid, row in sorted(full.items()):
+            valid = {v: c for v, c in row.items() if c in codes[v]}
+            problems += [f"{wid} {v}: {m}" for v, m in rule_problems(valid)]
+        print(f"  the full consensus rows of {len(full)} works checked against the rules")
+    out = (
+        Path(args.out)
+        if args.out
+        else paths.results / f"{path.stem.removesuffix('_differences')}_consensus.csv"
+    )
+    write_rows(out, agreed, CONSENSUS_COLUMNS, overwrite=True)
+    print(f"wrote {out} (ids and codes)")
+    if problems:
+        print(f"{len(problems)} problems:")
+        for problem in problems:
+            print(f"  {problem}")
+        return 1
+    print("no problems")
+    return 0
+
+
 def cmd_coding_guide(args: argparse.Namespace, paths: Paths) -> int:
     """Write the coder guide, docs/share/coder-guide.html, and print it to PDF with headless
     Chrome when one is installed (P18)."""
@@ -1845,6 +1894,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--resamples", type=int, default=2000, help="bootstrap resamples (2000)")
     p.add_argument("--seed", type=int, default=20261111, help="bootstrap seed (20261111)")
     p.set_defaults(func=cmd_coding_agree)
+
+    p = csub.add_parser(
+        "consensus", help="the agreed codes of a filled discussion workbook (ids and codes)"
+    )
+    p.add_argument("workbook", help="the filled discussion workbook")
+    p.add_argument("--sheets", nargs=2, metavar="SHEET", help="coder_1's and coder_2's sheets")
+    p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
+    p.add_argument("--out", help="the CSV (default results/<sample>_<version>_consensus.csv)")
+    p.set_defaults(func=cmd_coding_consensus)
 
     p = csub.add_parser("guide", help="write the coder guide (HTML, and PDF with Chrome)")
     p.add_argument("--out", help="the HTML file (default docs/share/coder-guide.html)")

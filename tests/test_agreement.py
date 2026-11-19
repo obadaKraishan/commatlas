@@ -232,8 +232,9 @@ def test_write_differences(tmp_path, monkeypatch):
 
 
 def _write(path, rows):
+    fields = list(dict.fromkeys(k for r in rows for k in r))
     with path.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
         writer.writerows(rows)
 
@@ -285,3 +286,67 @@ def test_the_version_defaults_to_the_newest_design(tmp_path, monkeypatch, capsys
     assert main(["--data-dir", str(data), "coding", "check", str(path), "--version", "v0"]) == 1
     assert "is not in the design file" not in capsys.readouterr().out
     assert newest_design(Paths(tmp_path / "nothing")) == "v0"
+
+
+def test_the_consensus_codes_of_a_filled_workbook(tmp_path, monkeypatch, capsys):
+    from openpyxl import load_workbook
+
+    from commatlas.agreement import consensus_rows, read_consensus
+
+    monkeypatch.chdir(ROOT)
+    cb = load(DEFAULT_CODEBOOK)
+    variables = coding_columns(cb)
+    ids = [f"W{i}" for i in range(1, 7)]
+    one, two = _sheets(variables, ids)
+    c = compare(one, two, cb, sample="pilot", codebook_label=label(cb), resamples=10)
+    path = tmp_path / "pilot_v1_differences.xlsx"
+    write_differences(path, c, {w: ("Invented title", "Invented abstract") for w in ids}, cb)
+    wb = load_workbook(path)
+    ws = wb["differences"]
+    agreed = ["political", "health", "survey", "present", "absent"]  # W2 x2, then W3 x3
+    for row, code in zip(range(2, 7), agreed, strict=True):
+        ws.cell(row=row, column=7, value=code)
+        ws.cell(row=row, column=8, value="Invented: why")
+        ws.cell(row=row, column=9, value="Invented: a rule")
+    wb.save(path)
+    rows, problems = read_consensus(path, cb)
+    assert problems == [] and [r["agreed_code"] for r in rows] == agreed
+    assert set(rows[0]) == {"id", "variable", "coder_1", "coder_2", "agreed_code"}
+    full, missing = consensus_rows(rows, one, two, variables)
+    assert missing == [] and sorted(full) == ["W2", "W3"]
+    assert full["W3"]["primary_method"] == "survey" and full["W3"]["method_survey"] == "present"
+    assert full["W2"]["empirical"] == "empirical"  # both coders gave it
+
+    ws.cell(row=2, column=7).value = None  # cell(value=None) would leave it as it is
+    ws.cell(row=3, column=7, value="Invented free text")
+    wb.save(path)
+    rows, problems = read_consensus(path, cb)
+    assert problems == [
+        "W2 primary_topic: no agreed code",
+        "W2 secondary_topic_1: the agreed code is not one of its codes",
+    ]
+    _, missing = consensus_rows(rows[2:], one, two, variables)  # W2's rows left out
+    assert missing == []
+    full, missing = consensus_rows([{**rows[2], "id": "W2"}], one, two, variables)
+    assert "W2 primary_topic: the coders differ and no code was agreed" in missing
+
+    # The command: ids and codes only, and the rules checked on the full rows.
+    a, b = tmp_path / "a.csv", tmp_path / "b.csv"
+    _write(a, one)
+    _write(b, two)
+    ws.cell(row=2, column=7, value="political")
+    ws.cell(row=3, column=7, value="health")
+    ws.cell(row=4, column=7, value="interviews_focus_groups")  # but method_survey stays present
+    ws.cell(row=6, column=7, value="absent")  # and method_interviews_focus_groups is absent
+    wb.save(path)
+    out = tmp_path / "results" / "consensus.csv"
+    args = ["coding", "consensus", str(path), "--sheets", str(a), str(b), "--out", str(out)]
+    assert main(args) == 1
+    printed = capsys.readouterr().out
+    assert "W3 primary_method: is interviews_focus_groups, but method_interviews_focus_groups" in (
+        printed
+    )
+    assert "Invented" not in printed and "Invented" not in out.read_text(encoding="utf-8")
+    assert (
+        out.read_text(encoding="utf-8").splitlines()[0] == "id,variable,coder_1,coder_2,agreed_code"
+    )

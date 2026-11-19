@@ -586,3 +586,84 @@ def summary_lines(c: Comparison) -> list[str]:
         f"{d['works_agreed_on_everything']} works agreed on everything"
     )
     return out
+
+
+# -- the consensus codes -----------------------------------------------------------------------
+
+CONSENSUS_COLUMNS = ["id", "variable", "coder_1", "coder_2", "agreed_code"]
+_CODE_COLUMNS = ("id", "variable", "coder_1", "coder_2", "agreed code")
+
+
+def read_consensus(path: Path, codebook: Any) -> tuple[list[dict[str, str]], list[str]]:
+    """The agreed codes of a filled discussion workbook, and its problems.
+
+    Only the id, variable and code columns are read, never a title, an abstract or the coders'
+    text. A problem is a variable that is not in the codebook, or an agreed code that is blank
+    or not one of its variable's codes."""
+    from openpyxl import load_workbook
+
+    codes = {v.name: set(v.codes) for v in codebook.variables}
+    wb = load_workbook(path, read_only=True, data_only=True)
+    try:
+        values = wb["differences"].iter_rows(values_only=True)
+        header = [str(h or "") for h in next(values, ())]
+        missing = [c for c in _CODE_COLUMNS if c not in header]
+        if missing:
+            return [], [f"the differences sheet lacks the columns {missing}"]
+        at = {c: header.index(c) for c in _CODE_COLUMNS}
+        rows, problems = [], []
+        for row in values:
+            cell = {c: str(row[at[c]] or "").strip() for c in _CODE_COLUMNS if at[c] < len(row)}
+            if not cell.get("id"):
+                continue
+            wid, variable, agreed = (
+                cell["id"],
+                cell.get("variable", ""),
+                cell.get("agreed code", ""),
+            )
+            if variable not in codes:
+                problems.append(f"{wid}: {variable or 'a blank variable'} is not in the codebook")
+            elif not agreed:
+                problems.append(f"{wid} {variable}: no agreed code")
+            elif agreed not in codes[variable]:
+                problems.append(f"{wid} {variable}: the agreed code is not one of its codes")
+            rows.append(
+                {
+                    "id": wid,
+                    "variable": variable,
+                    "coder_1": cell.get("coder_1", ""),
+                    "coder_2": cell.get("coder_2", ""),
+                    "agreed_code": agreed,
+                }
+            )
+    finally:
+        wb.close()
+    return rows, problems
+
+
+def consensus_rows(
+    agreed: Sequence[Mapping[str, str]],
+    sheet_1: Sequence[Mapping[str, str]],
+    sheet_2: Sequence[Mapping[str, str]],
+    variables: Sequence[str],
+) -> tuple[dict[str, dict[str, str]], list[str]]:
+    """Each work's full consensus codes: the codes both coders gave, and the agreed code where
+    they differed. A variable on which the two differ and no code was agreed is a problem."""
+    one = {r["id"]: r for r in sheet_1}
+    two = {r["id"]: r for r in sheet_2}
+    by_work: defaultdict[str, dict[str, str]] = defaultdict(dict)
+    for a in agreed:
+        by_work[a["id"]][a["variable"]] = a["agreed_code"]
+    out, problems = {}, []
+    for wid, chosen in by_work.items():
+        row = {}
+        for v in variables:
+            c1, c2 = (one.get(wid, {}).get(v) or ""), (two.get(wid, {}).get(v) or "")
+            if v in chosen:
+                row[v] = chosen[v]
+            elif c1 == c2:
+                row[v] = c1
+            else:
+                problems.append(f"{wid} {v}: the coders differ and no code was agreed")
+        out[wid] = row
+    return out, problems
