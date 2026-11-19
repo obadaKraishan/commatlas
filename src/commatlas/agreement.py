@@ -516,7 +516,8 @@ def write_differences(
             errorTitle="Not a code",
             error=f"This is not one of the codes of {variable}. Keep it only if you mean it.",
         )
-        dv.add(" ".join(cells))
+        for ref in cells:
+            dv.add(ref)
         ws.add_data_validation(dv)
     ws.freeze_panes = "B2"
 
@@ -576,7 +577,8 @@ def summary_lines(c: Comparison) -> list[str]:
         )
     for v, rows in c.pairs.items():
         total = sum(r["works"] for r in rows)
-        out.append(f"  {v}, where the coders differ (coder_1 -> coder_2): {total} works")
+        works = "work" if total == 1 else "works"
+        out.append(f"  {v}, where the coders differ (coder_1 -> coder_2): {total} {works}")
         out += [f"    {r['coder_1']} -> {r['coder_2']}: {r['works']}" for r in rows]
     d = c.to_dict()["differences"]
     out.append(

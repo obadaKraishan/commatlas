@@ -138,6 +138,22 @@ def _sheets(variables, ids):
     return one, two
 
 
+def test_the_workbook_has_a_dropdown_on_every_agreed_code_cell(tmp_path, monkeypatch):
+    from openpyxl import load_workbook
+
+    monkeypatch.chdir(ROOT)
+    cb = load(DEFAULT_CODEBOOK)
+    variables = coding_columns(cb)
+    ids = [f"W{i}" for i in range(1, 4)]
+    one = [{"id": w, **_coded(variables)} for w in ids]
+    two = [{"id": w, **_coded(variables, empirical="not_empirical")} for w in ids]
+    c = compare(one, two, cb, sample="pilot", codebook_label=label(cb), resamples=10)
+    path = tmp_path / "d.xlsx"
+    assert write_differences(path, c, {}, cb) == 3
+    (dv,) = load_workbook(path)["differences"].data_validations.dataValidation
+    assert str(dv.sqref) == "G2 G3 G4" and dv.errorStyle == "warning"
+
+
 def test_compare_two_sheets(monkeypatch):
     monkeypatch.chdir(ROOT)
     cb = load(DEFAULT_CODEBOOK)
