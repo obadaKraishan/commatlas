@@ -6,6 +6,21 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added (2026-11-19)
+- **An optional extra, `language`: py3langid 0.4.0, pinned** (`uv sync --extra language`).
+  - **What it is for.** It is the second method of the language check (`commatlas language`),
+    which must agree with the first, written in this repository. The package itself never
+    needs it.
+  - **Why py3langid.** It was chosen over lingua-language-detector 2.2.0 by a small test on
+    invented sentences in 13 languages. Both named every whole sentence right, and both were
+    unsure on a mixed and a very short one. py3langid then wins on four counts:
+    - it supports Python 3.10 and later, like the package; lingua needs 3.12 or later
+    - its wheel is 4.6 MB, against lingua's 172 MB
+    - it ran about 15 times faster (15,000 against 1,000 texts a second)
+    - it is a naive Bayes model with a fixed model file: deterministic, BSD-3-Clause
+  - **What it brings in.** NumPy 2, its one dependency. CI installs the extra, so its tests run
+    there.
+
 ### Changed (S3c)
 - **The tagging scope after the maintainer's low-share review** (2026-11-11).
   - **The decisions.** All 124 in-scope journals under 1% Communication share are decided: 40

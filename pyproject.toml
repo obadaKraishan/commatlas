@@ -36,6 +36,12 @@ dependencies = [
     "requests>=2.31",
 ]
 
+# The language check's second method (src/commatlas/language.py): py3langid, a naive Bayes
+# language identifier with a fixed model (BSD-3-Clause). It is optional; the package itself
+# never needs it. Install it with `uv sync --extra language`.
+[project.optional-dependencies]
+language = ["py3langid==0.4.0"]
+
 [project.urls]
 Repository = "https://github.com/obadaKraishan/commatlas"
 Issues = "https://github.com/obadaKraishan/commatlas/issues"
