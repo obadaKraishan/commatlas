@@ -879,6 +879,370 @@ def cmd_language_check(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+LANGUAGE_COLUMNS = [
+    "id",
+    "type",
+    "language",
+    "has_abstract",
+    "journal_tag_scope",
+    "excluded",
+    "publication_year",
+    "journal_key",
+    "journal_sjr_quartile",
+]
+
+
+def _in_language_scope(r: dict[str, Any]) -> bool:
+    """The works the language check reads: articles and reviews with an abstract, in a journal
+    in the tagging scope, not excluded."""
+    return (
+        r["type"] in ("article", "review")
+        and r["journal_tag_scope"] == "yes"
+        and bool(r["has_abstract"])
+        and not r["excluded"]
+    )
+
+
+def cmd_language_calibrate(args: argparse.Namespace, paths: Paths) -> int:
+    """Run both methods on the hand-checked language sample and compare them with the manual
+    languages: ids, codes and numbers only. For fixing the thresholds before the batch."""
+    import pyarrow.compute as pc
+    import pyarrow.parquet as pq
+
+    from commatlas.language import EN, MethodB, check, settings
+    from commatlas.sample import pa_strings
+
+    sample = Path(args.sample) if args.sample else paths.interim / "language_check.csv"
+    table = Path(args.table) if args.table else paths.interim / "works.parquet"
+    with sample.open(newline="", encoding="utf-8") as handle:
+        checked = [
+            {k: r.get(k, "") for k in ("id", "declared_language", "manual_language")}
+            for r in csv.DictReader(handle)
+            if (r.get("manual_language") or "").strip()
+        ]
+    t = pq.read_table(table, columns=["id", "abstract"])
+    t = t.filter(pc.is_in(t["id"], pa_strings([r["id"] for r in checked])))
+    abstracts = {r["id"]: r["abstract"] for r in t.to_pylist() if r["abstract"]}
+    method_b = MethodB()
+    rows = []
+    for r in checked:
+        text = abstracts.get(r["id"])
+        manual = r["manual_language"].strip().lower()
+        row = {**r, "manual_is_english": manual == EN}
+        if text:
+            res = check(text, method_b)
+            row.update(
+                status=res.status,
+                words=res.words,
+                english_share=round(res.english_share, 3),
+                method_b_language=res.b_language,
+                method_b_english=round(res.b_english, 3),
+            )
+        else:
+            row["status"] = "no_abstract"
+        rows.append(row)
+    print(f"{sample.name}: {len(rows)} works checked by hand; {len(abstracts)} with an abstract")
+    head = f"{'id':<13}{'declared':>9}{'manual':>7}{'words':>6}{'share':>7}{'B':>5}{'P(en)':>7}"
+    print(f"  {head}  status")
+    for r in rows:
+        if r["status"] == "no_abstract":
+            print(
+                f"  {r['id']:<13}{r['declared_language']:>9}{r['manual_language']:>7}  no abstract"
+            )
+            continue
+        print(
+            f"  {r['id']:<13}{r['declared_language']:>9}{r['manual_language']:>7}{r['words']:>6}"
+            f"{r['english_share']:>7.3f}{r['method_b_language']:>5}{r['method_b_english']:>7.3f}"
+            f"  {r['status']}"
+        )
+    table_counts = Counter(
+        ("manual en" if r["manual_is_english"] else "manual other", r["status"]) for r in rows
+    )
+    print("  counts:")
+    for (manual, status), n in sorted(table_counts.items()):
+        print(f"    {manual:<13}{status:<18}{n:>4}")
+    out = Path(args.json) if args.json else paths.results / "language_calibration.json"
+    record = {
+        "settings": settings(),
+        "sample": sample.name,
+        "works": len(rows),
+        "counts": [
+            {"manual": m, "status": s, "works": n} for (m, s), n in sorted(table_counts.items())
+        ],
+        "works_checked": rows,
+    }
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    print(f"wrote {out} (ids, codes and numbers)")
+    return 0
+
+
+def cmd_language_detect(args: argparse.Namespace, paths: Paths) -> int:
+    """The language check over every in-scope article and review with an abstract.
+
+    Writes the per-work results (gitignored, no text), the tracked list of works whose
+    language changes across the English line (``data/language_changes.csv``), and a tracked
+    JSON of counts. Prints counts only."""
+    import time
+
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    from commatlas.language import (
+        EN,
+        METHOD_VERSION,
+        STATUSES,
+        MethodB,
+        check,
+        settings,
+        tag_language,
+        write_changes,
+    )
+    from commatlas.sample import decade
+
+    table = Path(args.table) if args.table else paths.interim / "works.parquet"
+    out = Path(args.out) if args.out else paths.interim / "language_results.parquet"
+    changes_path = Path(args.changes) if args.changes else paths.data / "language_changes.csv"
+    summary_path = Path(args.json) if args.json else paths.results / "language_check.json"
+    method_b = MethodB()
+    names = {j.key: j.name for j in load_journals(paths.journals)}
+    started, clock = utc_now(), time.perf_counter()
+    rows: list[dict[str, Any]] = []
+    source = pq.ParquetFile(table)
+    for batch in source.iter_batches(columns=[*LANGUAGE_COLUMNS, "abstract"], batch_size=5000):
+        for r in batch.to_pylist():
+            if not _in_language_scope(r):
+                continue
+            res = check(r["abstract"], method_b)
+            rows.append(
+                {
+                    "id": r["id"],
+                    "declared_language": r["language"],
+                    "status": res.status,
+                    "detected_language": res.detected or None,
+                    "words": res.words,
+                    "english_share": round(res.english_share, 4),
+                    "method_b_language": res.b_language or None,
+                    "method_b_english": round(res.b_english, 4),
+                    "tag_language": tag_language(r["language"], res),
+                    "journal_key": r["journal_key"],
+                    "decade": decade(r["publication_year"]),
+                    "quartile_group": r["journal_sjr_quartile"] or "none",
+                }
+            )
+            if len(rows) % args.progress == 0:
+                print(
+                    f"  {len(rows):,} works checked, {time.perf_counter() - clock:.0f} s",
+                    flush=True,
+                )
+    seconds = time.perf_counter() - clock
+    out.parent.mkdir(parents=True, exist_ok=True)
+    pq.write_table(pa.Table.from_pylist(rows), out, compression="zstd")
+
+    def group(declared: str | None) -> str:
+        return "en" if declared == EN else ("none" if not declared else "other")
+
+    def move(r: dict[str, Any]) -> str:
+        if r["tag_language"] == r["declared_language"] or (
+            not r["tag_language"] and not r["declared_language"]
+        ):
+            return ""
+        return "leaves" if r["declared_language"] == EN else "joins"
+
+    changes = [
+        {
+            "work_id": r["id"],
+            "declared_language": r["declared_language"] or "",
+            "detected_language": r["tag_language"],
+            "status": r["status"],
+            "english_share": r["english_share"],
+            "method_b_english": r["method_b_english"],
+            "method_version": METHOD_VERSION,
+        }
+        for r in rows
+        if move(r)
+    ]
+    write_changes(changes_path, changes)
+    by_status = Counter((group(r["declared_language"]), r["status"]) for r in rows)
+    moves = Counter(move(r) for r in rows if move(r))
+    unsure = [s for s in STATUSES if s.startswith("unsure")]
+
+    def tally(selected: list[dict[str, Any]]) -> dict[str, int]:
+        c = Counter(move(r) or "" for r in selected)
+        s = Counter(r["status"] for r in selected)
+        return {
+            "works": len(selected),
+            "declared_en_detected_not_en": c["leaves"],
+            "declared_other_detected_en": c["joins"],
+            **{s_: s[s_] for s_ in unsure},
+        }
+
+    by_decade: dict[str, list[dict[str, Any]]] = {}
+    by_journal: dict[str, list[dict[str, Any]]] = {}
+    for r in rows:
+        by_decade.setdefault(str(r["decade"]), []).append(r)
+        by_journal.setdefault(r["journal_key"], []).append(r)
+    top = sorted(
+        by_journal.items(),
+        key=lambda kv: (-sum(1 for r in kv[1] if move(r)), names.get(kv[0], kv[0])),
+    )[:10]
+    before = Counter(
+        f"{r['quartile_group']}/{r['decade']}" for r in rows if r["declared_language"] == EN
+    )
+    after = Counter(f"{r['quartile_group']}/{r['decade']}" for r in rows if r["tag_language"] == EN)
+    design_moves = {}
+    version = newest_design(paths)
+    design_path = paths.data / "gold" / f"samples_{version}.csv"
+    if design_path.is_file():
+        tag_of = {r["id"]: r["tag_language"] for r in rows}
+        with design_path.open(newline="", encoding="utf-8") as handle:
+            for d in csv.DictReader(handle):
+                key = f"{d['sample']}_{version}"
+                entry = design_moves.setdefault(key, {"works": 0, "leave_the_population": 0})
+                entry["works"] += 1
+                entry["leave_the_population"] += tag_of.get(d["id"]) != EN
+    record = {
+        "settings": settings(),
+        "run": {
+            "started_utc": f"{started:%Y-%m-%dT%H:%M:%SZ}",
+            "seconds": round(seconds, 1),
+            "table": table.name,
+            "scope": "articles and reviews with an abstract, in the tagging scope, not excluded",
+        },
+        "works_checked": len(rows),
+        "status_by_declared": {
+            g: {s: by_status[(g, s)] for s in STATUSES} for g in ("en", "other", "none")
+        },
+        "changes": {
+            "declared_en_detected_not_en": moves["leaves"],
+            "declared_other_detected_en": moves["joins"],
+        },
+        "by_decade": {d: tally(v) for d, v in sorted(by_decade.items())},
+        "top_journals_by_changes": [
+            {"journal": names.get(k, k), "issn_l": k, **tally(v)} for k, v in top
+        ],
+        "population": {
+            "declared_english": sum(before.values()),
+            "with_the_check": sum(after.values()),
+        },
+        "samples": design_moves,
+    }
+    summary_path.parent.mkdir(parents=True, exist_ok=True)
+    summary_path.write_text(
+        json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    rate = len(rows) / max(seconds, 1e-9)
+    print(f"{table.name}: {len(rows):,} works checked in {seconds:.0f} s ({rate:,.0f} per second)")
+    for g in ("en", "other", "none"):
+        counts = ", ".join(f"{s} {by_status[(g, s)]:,}" for s in STATUSES)
+        print(f"  declared {g}: {counts}")
+    print(
+        f"  changes: declared English, detected not English {moves['leaves']:,}; declared "
+        f"another language or none, detected English {moves['joins']:,}"
+    )
+    print("  population (in-scope articles and reviews with an abstract, in English):")
+    print(f"    declared English {sum(before.values()):,}; with the check {sum(after.values()):,}")
+    print(f"    {'cell':<12}{'declared':>10}{'checked':>10}")
+    for cell in sorted(set(before) | set(after)):
+        print(f"    {cell:<12}{before[cell]:>10,}{after[cell]:>10,}")
+    for key, entry in design_moves.items():
+        leave, works = entry["leave_the_population"], entry["works"]
+        print(f"  {key}: {leave} of {works} works leave the population")
+    print(f"wrote {out} (no text), {changes_path} ({len(changes):,} works) and {summary_path}")
+    return 0
+
+
+def cmd_language_glance(args: argparse.Namespace, paths: Paths) -> int:
+    """A seeded sample of works whose language the check changed, with their titles and
+    abstracts, for the maintainer to look at (gitignored). Prints counts only."""
+    import random
+
+    import pyarrow.compute as pc
+    import pyarrow.parquet as pq
+
+    from commatlas.language import EN
+    from commatlas.sample import pa_strings
+
+    results = Path(args.results) if args.results else paths.interim / "language_results.parquet"
+    table = Path(args.table) if args.table else paths.interim / "works.parquet"
+    out = Path(args.out) if args.out else paths.interim / "language_glance.xlsx"
+    if out.exists() and not args.force:
+        print(
+            f"error: {out} exists and may hold answers; pass --force to replace it", file=sys.stderr
+        )
+        return EXIT_INPUT
+    r = pq.read_table(results, columns=["id", "declared_language", "tag_language"]).to_pylist()
+    leaves = sorted(x["id"] for x in r if x["declared_language"] == EN and x["tag_language"] != EN)
+    joins = sorted(x["id"] for x in r if x["declared_language"] != EN and x["tag_language"] == EN)
+    rng = random.Random(args.seed)
+    half = args.n // 2
+    take_l = min(len(leaves), max(half, args.n - len(joins)))
+    take_j = min(len(joins), args.n - take_l)
+    picked = sorted(rng.sample(leaves, take_l)) + sorted(rng.sample(joins, take_j))
+    lang = {x["id"]: x for x in r}
+    t = pq.read_table(table, columns=["id", "title", "abstract"])
+    texts = {x["id"]: x for x in t.filter(pc.is_in(t["id"], pa_strings(picked))).to_pylist()}
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.worksheet.datavalidation import DataValidation
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "glance"
+    columns = [
+        "id",
+        "title",
+        "abstract",
+        "declared",
+        "detected",
+        "is the detected language right? yes / no",
+    ]
+    ws.append(columns)
+    for wid in picked:
+        ws.append(
+            [
+                wid,
+                texts.get(wid, {}).get("title") or "",
+                texts.get(wid, {}).get("abstract") or "",
+                lang[wid]["declared_language"] or "none",
+                lang[wid]["tag_language"] or "none",
+                "",
+            ]
+        )
+    for j, width in enumerate([13, 40, 90, 10, 10, 22], start=1):
+        ws.column_dimensions[chr(64 + j)].width = width
+        head = ws.cell(row=1, column=j)
+        head.font, head.fill = Font(bold=True), PatternFill("solid", fgColor="DDDDDD")
+        head.alignment = Alignment(wrap_text=True, vertical="top")
+    for row in ws.iter_rows(min_row=2):
+        for c in row:
+            c.alignment = Alignment(vertical="top", wrap_text=c.column in (2, 3))
+    dv = DataValidation(type="list", formula1='"yes,no"', allow_blank=True)
+    dv.add(f"F2:F{len(picked) + 1}")
+    ws.add_data_validation(dv)
+    ws.freeze_panes = "B2"
+    about = wb.create_sheet("about")
+    for line in (
+        "A five-minute look before gold coding starts.",
+        "Each row is a work whose language the check changed: declared is what OpenAlex says, "
+        "detected is what both methods of the check agree on. For each, answer yes or no in the "
+        "last column: is the detected language right?",
+        f"{take_l} works declared English and detected not English, then {take_j} declared in "
+        "another language or none and detected English. Seeded sample "
+        f"(seed {args.seed}) of {len(leaves)} and {len(joins)}.",
+        "It holds titles and abstracts: keep it private.",
+    ):
+        about.append([line])
+    about.column_dimensions["A"].width = 110
+    out.parent.mkdir(parents=True, exist_ok=True)
+    wb.save(out)
+    print(
+        f"wrote {out}: {take_l} of {len(leaves)} works that leave the population and "
+        f"{take_j} of {len(joins)} that join it (seed {args.seed})"
+    )
+    return 0
+
+
 def cmd_sample_language(args: argparse.Namespace, paths: Paths) -> int:
     from commatlas.sample import language_sample, write_sample  # pyarrow
 
@@ -1450,6 +1814,31 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sample", help="the filled CSV (default data/interim/language_check.csv)")
     p.add_argument("--json", help="write the result as JSON here")
     p.set_defaults(func=cmd_language_check)
+
+    language = sub.add_parser(
+        "language", help="the language check on abstracts (needs the extra: --extra language)"
+    )
+    lsub = language.add_subparsers(dest="language_command", required=True)
+    p = lsub.add_parser("calibrate", help="both methods on the hand-checked language sample")
+    p.add_argument("--sample", help="the filled CSV (default data/interim/language_check.csv)")
+    p.add_argument("--table", help="the works table (default data/interim/works.parquet)")
+    p.add_argument("--json", help="the result (default results/language_calibration.json)")
+    p.set_defaults(func=cmd_language_calibrate)
+    p = lsub.add_parser("detect", help="the batch: every in-scope article and review")
+    p.add_argument("--table", help="the works table (default data/interim/works.parquet)")
+    p.add_argument("--out", help="per-work results (default data/interim/language_results.parquet)")
+    p.add_argument("--changes", help="the changes (default data/language_changes.csv)")
+    p.add_argument("--json", help="the counts (default results/language_check.json)")
+    p.add_argument("--progress", type=int, default=20000, help="print progress every N works")
+    p.set_defaults(func=cmd_language_detect)
+    p = lsub.add_parser("glance", help="a seeded sample of changed works, with their text")
+    p.add_argument("--results", help="default data/interim/language_results.parquet")
+    p.add_argument("--table", help="the works table (default data/interim/works.parquet)")
+    p.add_argument("--out", help="the workbook (default data/interim/language_glance.xlsx)")
+    p.add_argument("--n", type=int, default=40, help="works (default 40, half each way)")
+    p.add_argument("--seed", type=int, default=20261111, help="random seed (default 20261111)")
+    p.add_argument("--force", action="store_true", help="replace an existing workbook")
+    p.set_defaults(func=cmd_language_glance)
 
     p = sub.add_parser("codebook", help="validate the codebook (reliacode) and print its hash")
     p.add_argument("--path", help="the codebook (default codebooks/commatlas_v0.yaml)")
