@@ -373,7 +373,7 @@ def merge_sjr(
                     issn_l=issn_l,
                     issns=issns,
                     publisher=row.publisher or sjr.publisher,
-                    reason=f"{note}; {found}; also an S1 topic-share proposal: {row.reason}",
+                    reason=f"{note}; {found}; {TOPIC_SHARE_PROPOSAL}: {row.reason}",
                     **sjr_fields,
                 )
                 stats["topic_share proposal in SJR -> sjr, yes"] += 1
@@ -437,7 +437,7 @@ def merge_sjr(
                 include="no",
                 reason=(
                     f"{RETIRED} (not in the SJR {edition} Communication category); "
-                    f"S1 evidence: {row.reason}"
+                    f"{TOPIC_SHARE_EVIDENCE}{row.reason}"
                 ),
             )
             stats["topic_share retired -> no"] += 1
@@ -825,7 +825,7 @@ def apply_identity(
                 openalex_source_id=i.source_id,
                 harvest_by="source_id",
                 reason=(
-                    f"{note}; harvested by OpenAlex source id (P18 identity check, "
+                    f"{note}; harvested by OpenAlex source id (identity check, "
                     f"{i.checked_on}): {i.source_id} ({i.source.get('display_name')!r}) lists "
                     f"no ISSN; {share:.0%} of its {len(i.works)} works share the DOI prefix "
                     f"{prefix}, {i.in_coverage()} are in SJR's coverage years, and its "
@@ -839,8 +839,12 @@ def apply_identity(
 
 # -- the maintainer's decision on a source that fails the gate --------------------------------
 
-#: Where an S1 topic-share row's reason starts its evidence.
-S1_EVIDENCE = "S1 evidence: "
+#: How a reason names the dropped topic-share rule's proposals, all of 2026-11-11, and where a
+#: retired topic-share row's reason starts its evidence. Reasons written before 2026-11-19 said
+#: "S1 evidence: ", which ``TOPIC_SHARE_EVIDENCE_RE`` still reads.
+TOPIC_SHARE_PROPOSAL = "also a topic-share proposal (2026-11-11)"
+TOPIC_SHARE_EVIDENCE = "topic-share evidence (2026-11-11): "
+TOPIC_SHARE_EVIDENCE_RE = re.compile(r"(?:topic-share evidence \(2026-11-11\)|S1 evidence): ")
 _GATE_PARTS = (("DOI prefix", "prefix_ok"), ("years", "years_ok"), ("publisher", "publisher_ok"))
 
 
@@ -935,7 +939,7 @@ def include_by_decision(
                 continue
             if other.origin == "topic_share" and other.include == "no":
                 drop.add(i)
-                merged = other.reason.split(S1_EVIDENCE, 1)[-1]
+                merged = TOPIC_SHARE_EVIDENCE_RE.split(other.reason, maxsplit=1)[-1]
             else:
                 problems.append(
                     f"{sid} is already on {other.name!r} (origin {other.origin}, include "
@@ -949,7 +953,7 @@ def include_by_decision(
             f"{' and the '.join(failed)}: {_evidence_text(sid, ev, j.publisher)}"
         )
         if merged:
-            reason += f"; also an S1 topic-share proposal, merged from its own row: {merged}"
+            reason += f"; {TOPIC_SHARE_PROPOSAL}, merged from its own row: {merged}"
         rows[at] = j.updated(
             include="yes",
             tag_scope="yes",
@@ -957,7 +961,7 @@ def include_by_decision(
             harvest_by="source_id",
             reason=reason,
         )
-        tail = "; its S1 topic-share row is merged into it" if merged else ""
+        tail = "; its topic-share row is merged into it" if merged else ""
         notes.append(f"{j.name}: included by source id {sid} ({', '.join(failed)} fail){tail}")
     if problems:
         return list(journals), [], problems

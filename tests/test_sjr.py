@@ -273,7 +273,9 @@ def test_merge_applies_the_sjr_rule_and_retires_other_proposals():
     assert "also lists 'JoC duplicate entry' (rank 6)" in joc.reason
     nms = by["NMS"]
     assert (nms.origin, nms.include, nms.sjr_quartile) == ("sjr", "yes", "Q2")
-    assert nms.reason.endswith("also an S1 topic-share proposal: OpenAlex proposal (strong)")
+    assert nms.reason.endswith(
+        "also a topic-share proposal (2026-11-11): OpenAlex proposal (strong)"
+    )
     poq = by["Public Opinion Quarterly"]
     assert (poq.origin, poq.include, poq.issn_l, poq.openalex_source_id) == (
         "sjr",
@@ -288,7 +290,8 @@ def test_merge_applies_the_sjr_rule_and_retires_other_proposals():
     assert "ISSN 1520-5436 is already listed on 'Division' (S7), but leads to S11" in clash.reason
     trade = by["Trade Title"]
     assert trade.include == "no" and trade.reason.startswith(
-        "replaced by the SJR rule (not in the SJR 2025 Communication category); S1 evidence: "
+        "replaced by the SJR rule (not in the SJR 2025 Communication category); "
+        "topic-share evidence (2026-11-11): "
         "OpenAlex proposal (majority)"
     )
     assert [r.name for r in rows] == [
@@ -591,7 +594,7 @@ def test_the_identity_gate(mocked, make_client):
         "",
     )
     assert rec.key == "S77" and rec.issns == ("1972-5094",)
-    assert "harvested by OpenAlex source id (P18 identity check, 2026-11-11)" in rec.reason
+    assert "harvested by OpenAlex source id (identity check, 2026-11-11)" in rec.reason
     assert "90% of its 10 works share the DOI prefix 10.1406" in rec.reason
     assert apply_identity(merged, [a, b]) == (merged, 0)  # idempotent
 
@@ -772,8 +775,8 @@ def test_include_by_decision_merges_the_s1_row_and_is_idempotent():
         "merged from its own row: 51% of 302 topic-classified works are in the Communication "
         "subfield"
     )
-    assert "unmatched in OpenAlex" not in a.reason and "S1 topic-share" not in b.reason
-    assert notes[0].endswith("its S1 topic-share row is merged into it")
+    assert "unmatched in OpenAlex" not in a.reason and "topic-share proposal" not in b.reason
+    assert notes[0].endswith("its topic-share row is merged into it")
     again, notes2, problems2 = include_by_decision(
         out, search, identity, ["S1", "S2"], decided_on="2026-11-12"
     )
@@ -841,3 +844,11 @@ def test_cli_journals_include_source(tmp_path, capsys):
     (results / "source_identity.csv").unlink()
     assert main([*args, "--decided-on", "2026-11-11"]) == 2
     assert "no identity table" in capsys.readouterr().err
+
+
+def test_the_topic_share_evidence_label_is_read_in_both_wordings():
+    from commatlas.sjr import TOPIC_SHARE_EVIDENCE, TOPIC_SHARE_EVIDENCE_RE
+
+    for label in (TOPIC_SHARE_EVIDENCE, "S1 evidence: "):
+        reason = f"replaced by the SJR rule; {label}51% of 302 works"
+        assert TOPIC_SHARE_EVIDENCE_RE.split(reason, maxsplit=1)[-1] == "51% of 302 works"
