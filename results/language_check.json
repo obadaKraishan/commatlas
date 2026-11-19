@@ -1,0 +1,198 @@
+{
+  "settings": {
+    "method_version": "1",
+    "min_words": 20,
+    "method_a": {
+      "english_at_or_above": 0.15,
+      "not_english_at_or_below": 0.05,
+      "function_words": 94,
+      "function_words_sha256": "89385105d55bf361e9e4d08f6e091ba9ed97f758d3d2d68e0895030fbf5c9273"
+    },
+    "method_b": {
+      "library": "py3langid",
+      "version": "0.4.0",
+      "english_probability_at_or_above": 0.9,
+      "english_probability_at_or_below_for_not_english": 0.1
+    },
+    "blocks": {
+      "words": 40,
+      "last_block_min_words": 20
+    }
+  },
+  "run": {
+    "started_utc": "2026-11-19T17:32:21Z",
+    "seconds": 108.7,
+    "table": "works.parquet",
+    "scope": "articles and reviews with an abstract, in the tagging scope, not excluded"
+  },
+  "works_checked": 215268,
+  "status_by_declared": {
+    "en": {
+      "english": 177748,
+      "not_english": 810,
+      "unsure_short": 1975,
+      "unsure_mixed": 1045,
+      "unsure_disagree": 2761
+    },
+    "other": {
+      "english": 5961,
+      "not_english": 22445,
+      "unsure_short": 971,
+      "unsure_mixed": 1396,
+      "unsure_disagree": 125
+    },
+    "none": {
+      "english": 26,
+      "not_english": 3,
+      "unsure_short": 1,
+      "unsure_mixed": 0,
+      "unsure_disagree": 1
+    }
+  },
+  "changes": {
+    "declared_en_detected_not_en": 810,
+    "declared_other_detected_en": 5987
+  },
+  "by_decade": {
+    "2000s": {
+      "works": 39900,
+      "declared_en_detected_not_en": 163,
+      "declared_other_detected_en": 808,
+      "unsure_short": 1459,
+      "unsure_mixed": 646,
+      "unsure_disagree": 1123
+    },
+    "2010s": {
+      "works": 88794,
+      "declared_en_detected_not_en": 562,
+      "declared_other_detected_en": 4039,
+      "unsure_short": 1045,
+      "unsure_mixed": 1188,
+      "unsure_disagree": 1077
+    },
+    "2020s": {
+      "works": 86574,
+      "declared_en_detected_not_en": 85,
+      "declared_other_detected_en": 1140,
+      "unsure_short": 443,
+      "unsure_mixed": 607,
+      "unsure_disagree": 687
+    }
+  },
+  "top_journals_by_changes": [
+    {
+      "journal": "Profesional de la Informacion",
+      "issn_l": "1386-6710",
+      "works": 2158,
+      "declared_en_detected_not_en": 2,
+      "declared_other_detected_en": 1230,
+      "unsure_short": 25,
+      "unsure_mixed": 239,
+      "unsure_disagree": 7
+    },
+    {
+      "journal": "Estudios sobre el Mensaje Periodístico",
+      "issn_l": "1134-1629",
+      "works": 1440,
+      "declared_en_detected_not_en": 0,
+      "declared_other_detected_en": 1052,
+      "unsure_short": 2,
+      "unsure_mixed": 1,
+      "unsure_disagree": 0
+    },
+    {
+      "journal": "Historia y Comunicacion Social",
+      "issn_l": "1137-0734",
+      "works": 947,
+      "declared_en_detected_not_en": 0,
+      "declared_other_detected_en": 741,
+      "unsure_short": 5,
+      "unsure_mixed": 1,
+      "unsure_disagree": 2
+    },
+    {
+      "journal": "Cuadernos info",
+      "issn_l": "0716-162X",
+      "works": 687,
+      "declared_en_detected_not_en": 10,
+      "declared_other_detected_en": 510,
+      "unsure_short": 8,
+      "unsure_mixed": 3,
+      "unsure_disagree": 2
+    },
+    {
+      "journal": "Reseaux",
+      "issn_l": "0751-7971",
+      "works": 1396,
+      "declared_en_detected_not_en": 4,
+      "declared_other_detected_en": 153,
+      "unsure_short": 5,
+      "unsure_mixed": 1,
+      "unsure_disagree": 1
+    },
+    {
+      "journal": "Medien & Kommunikationswissenschaft",
+      "issn_l": "1615-634X",
+      "works": 1081,
+      "declared_en_detected_not_en": 8,
+      "declared_other_detected_en": 142,
+      "unsure_short": 367,
+      "unsure_mixed": 6,
+      "unsure_disagree": 6
+    },
+    {
+      "journal": "Discursos Fotograficos",
+      "issn_l": "1808-5652",
+      "works": 460,
+      "declared_en_detected_not_en": 0,
+      "declared_other_detected_en": 147,
+      "unsure_short": 26,
+      "unsure_mixed": 4,
+      "unsure_disagree": 1
+    },
+    {
+      "journal": "Contratexto",
+      "issn_l": "1025-9945",
+      "works": 400,
+      "declared_en_detected_not_en": 7,
+      "declared_other_detected_en": 119,
+      "unsure_short": 14,
+      "unsure_mixed": 31,
+      "unsure_disagree": 0
+    },
+    {
+      "journal": "Temps des Medias",
+      "issn_l": "1764-2507",
+      "works": 799,
+      "declared_en_detected_not_en": 0,
+      "declared_other_detected_en": 119,
+      "unsure_short": 32,
+      "unsure_mixed": 0,
+      "unsure_disagree": 0
+    },
+    {
+      "journal": "Estudos em Comunicacao",
+      "issn_l": "1646-4974",
+      "works": 232,
+      "declared_en_detected_not_en": 1,
+      "declared_other_detected_en": 117,
+      "unsure_short": 3,
+      "unsure_mixed": 1,
+      "unsure_disagree": 0
+    }
+  ],
+  "population": {
+    "declared_english": 184339,
+    "with_the_check": 189516
+  },
+  "samples": {
+    "gold_v1": {
+      "works": 300,
+      "leave_the_population": 1
+    },
+    "pilot_v1": {
+      "works": 30,
+      "leave_the_population": 1
+    }
+  }
+}
