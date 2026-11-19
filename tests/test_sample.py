@@ -306,7 +306,7 @@ def test_cli_sample_gold_writes_and_refuses_to_overwrite(tmp_path, monkeypatch, 
     assert "population: 7 works in 4 cells (seed 20261111)" in out
     gold = list(_csv.DictReader((data / "interim" / "coding" / "gold_v0.csv").open()))
     assert len(gold) == 4 and "secondary_topic_2" in gold[0] and "method_other" in gold[0]
-    assert gold[0]["codebook"].startswith("commatlas v0.2 sha256:")
+    assert gold[0]["codebook"].startswith("commatlas v1.0 sha256:")
     design = list(_csv.DictReader((data / "gold" / "samples_v0.csv").open()))
     assert {r["sample"] for r in design} == {"gold", "pilot"} and "title" not in design[0]
     assert main(args) == 2  # the sheets may hold coding now

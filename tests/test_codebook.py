@@ -12,7 +12,7 @@ CODEBOOK = ROOT / DEFAULT_CODEBOOK
 
 def test_the_codebook_is_valid_reliacode():
     cb = load(CODEBOOK)
-    assert cb.name == "commatlas" and cb.version == "0.2" and len(cb.variables) == 16
+    assert cb.name == "commatlas" and cb.version == "1.0" and len(cb.variables) == 16
 
 
 def test_the_recorded_hash_matches_the_file():
@@ -100,7 +100,7 @@ def test_every_ica_2027_unit_maps_to_one_topic():
 def test_coding_columns_and_label():
     cb = load(CODEBOOK)
     assert coding_columns(cb)[:3] == ["primary_topic", "secondary_topic_1", "secondary_topic_2"]
-    assert label(cb) == f"commatlas v0.2 {cb.content_hash()}"
+    assert label(cb) == f"commatlas v1.0 {cb.content_hash()}"
 
 
 def test_cli_codebook(capsys, tmp_path, monkeypatch):
@@ -131,3 +131,25 @@ def test_published_codebook_files_carry_no_internal_numbers():
     for path in files:
         found = re.findall(r"\b[PRD]\d{1,2}\b", path.read_text(encoding="utf-8"))
         assert not found, (path.name, found)
+
+
+def test_version_1_adds_the_pilot_coders_rules_and_changes_no_code_list():
+    cb = load(CODEBOOK)
+    rules = {v.name: list(v.decision_rules or ()) for v in cb.variables}
+    counts = {name: len(r) for name, r in rules.items() if not name.startswith("method_")}
+    assert counts == {
+        "primary_topic": 7,
+        "secondary_topic_1": 4,
+        "secondary_topic_2": 2,
+        "empirical": 3,
+        "primary_method": 7,
+    }
+    shared = rules["method_survey"]
+    assert len(shared) == 1
+    for name, r in rules.items():
+        if name.startswith("method_") and name != "method_other":
+            assert r == shared, name
+    assert rules["method_other"][0] == shared[0] and len(rules["method_other"]) == 2
+    assert "doctrinal legal analysis" in " ".join(rules["primary_method"])
+    assert len(cb.variable("primary_topic").codes) == 24  # no code list changed
+    assert len(cb.variable("primary_method").codes) == 13

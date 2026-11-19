@@ -1,10 +1,21 @@
-# The CommAtlas codebook (v0.2, draft)
+# The CommAtlas codebook (1.0)
 
-**Status:** a draft, written on 2026-11-11 with Claude Code (Claude Opus 5.5). Its provenance is
-`llm_drafted`: it has not yet been reviewed by the maintainer. The pilot is meant to revise it
-(see the procedure below).
+**Status:** version 1.0, of 2026-11-19, the codebook for the gold set.
+- **How it was written.** Versions 0 to 0.2 were drafted on 2026-11-11 with Claude Code (Claude
+  Opus 5.5). The maintainer then read it by coding the pilot with it.
+- **What 1.0 adds.** Its new rules are the two pilot coders' own decisions, in their words.
+- **Provenance:** `llm_drafted_human_edited`.
 
-**Versions.** All three are of 2026-11-11, before any coding.
+**Version 1.0** (2026-11-19, after the pilot) adds nine decision rules. They come from the
+coders' column "what the codebook should say" in the pilot's discussion workbook, one rule per
+row, tidied only for grammar and for the codebook's terms.
+- **Where they are:** the methods topic and the secondary topics (three rules), `empirical`
+  (one), `primary_method` (four, on `other`, `secondary_archival`, `theoretical` and
+  `mixed_methods`) and `method_other` (one). They are listed with the topics and the methods
+  below.
+- **What did not change:** no code, category or code list, and no earlier text was reworded.
+
+**Earlier versions,** all of 2026-11-11, before any coding:
 - **v0.1** changes only ICA's unit names. They follow ICA's 34 units for ICA 2027, and Science
   Communication is mapped to `environment_science`. No code, category or decision rule changed.
 - **v0.2** changes codes and rules:
@@ -24,7 +35,8 @@
 |---|---|
 | File | [`codebooks/commatlas_v0.yaml`](../codebooks/commatlas_v0.yaml), in reliacode's codebook format |
 | Validated with | reliacode at commit `5fc23ba` (`uv run commatlas codebook`) |
-| Content hash | `sha256:974d23ab109dc5771820afff6f7c1ebb495d32fd69fca1c72b58d6075c1a3304` (v0.2; v0.1 was `sha256:998f1f6e…52e6654`, v0 `sha256:705c14f3…f52be`) |
+| Content hash | `sha256:e3b6f6c0b41b4d612f9b05267d38fc5a6146e8ed1c11c8f61a856e8c278181de` (1.0; v0.2 was `sha256:974d23ab109dc5771820afff6f7c1ebb495d32fd69fca1c72b58d6075c1a3304`, v0.1 `sha256:998f1f6e…52e6654`, v0 `sha256:705c14f3…f52be`) |
+| File name | `commatlas_v0.yaml` is kept: the loader and the docs use the path, and the version and the hash, not the name, identify the codebook. Version 0.2 is in the git history |
 | Variables | 16: the main topic, two secondary topics, empirical or not, the main method, and 11 method flags |
 
 The hash identifies what the codebook says, whatever the YAML layout (reliacode's hash recipe,
@@ -294,6 +306,15 @@ example descriptions per topic, are in the YAML file. These are the decision rul
   engineering paper in a broad journal. Its secondary topics are `none`, and its methods are
   still coded.
 - **The work, not the journal,** decides the topic.
+- **A new measure, index or technique** (1.0): when a work's main contribution is proposing or
+  validating a new measure, index or analytic technique, even if it is applied to a
+  substantive domain, code `primary_topic` as `methods` and put the domain in the secondary
+  topics.
+- **The secondary topics of a methods work** (1.0):
+  - When `primary_topic` is `methods`, record the substantive domain or domains of the
+    application in `secondary_topic_1` and `secondary_topic_2`.
+  - Keep all substantial domain topics in the secondary topics, rather than dropping one, when
+    `primary_topic` is `methods`.
 
 ## Methods
 - **Level 1, `empirical`:**
@@ -301,6 +322,9 @@ example descriptions per topic, are in the YAML file. These are the decision rul
     critical and textual analyses of particular texts count, and so do systematic reviews and
     meta-analyses.
   - `not_empirical`: theory, essays, narrative reviews and commentary.
+  - (1.0) When a conceptual work mentions empirical testing or illustrative examples only in
+    passing, without specifying data, sample or analysis procedures, code `empirical` as
+    `not_empirical`.
 - **Level 2, multi-label:** for each of the 11 methods with a flag, `method_<name>` is
   `present` or `absent`. Mark every method that produces findings.
 - **`primary_method`,** one code:
@@ -309,6 +333,20 @@ example descriptions per topic, are in the YAML file. These are the decision rul
     results
   - otherwise one of the methods whose flag is `present`: the one that produces the main
     findings
+- **The rules added in 1.0:**
+  - When a work's primary method is an established approach not listed here (such as
+    doctrinal legal analysis), code `other`. Use `secondary_archival` only for empirical
+    analysis of existing datasets or of historical or archival records.
+  - When `primary_method` is `other`, mark `method_other` present and name the specific method
+    in the notes column.
+  - When a work is coded `not_empirical` because testing or examples are only mentioned in
+    passing, code `primary_method` as `theoretical`.
+  - Code `primary_method` as `mixed_methods` only when a work deliberately integrates both
+    quantitative and qualitative methods. If it combines two qualitative (or two quantitative)
+    methods, mark both flags present and code as `primary_method` the method that produces the
+    main findings.
+  - `method_other`: do not mark it present for unspecified or passing mentions of testing in a
+    primarily theoretical work.
 
 | Method (`primary_method` code; its flag is `method_<code>`) | What counts |
 |---|---|
