@@ -683,7 +683,17 @@ def cmd_coding_check(args: argparse.Namespace, paths: Paths) -> int:
         f"{path.name}: {result.rows} rows, sample {result.sample or 'unknown'} "
         f"({result.expected} works in the design), coder {coders}"
     )
-    cells = result.rows * len(coding_columns(codebook))
+    marked = sum(result.cannot_code.values())
+    if marked:
+        reasons = ", ".join(f"{k} {n}" for k, n in sorted(result.cannot_code.items()))
+        print(f"cannot code: {marked} row{'' if marked == 1 else 's'} ({reasons})")
+        if result.cannot_code_from_notes:
+            print(
+                f"  {result.cannot_code_from_notes} of them read from the note: the sheet has no "
+                "cannot_code column, and the row is blank with a note that the work is not in "
+                "English"
+            )
+    cells = (result.rows - marked) * len(coding_columns(codebook))
     blank = sum(result.not_coded.values())
     if blank:
         print(f"not coded: {blank} of {cells} cells")

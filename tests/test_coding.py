@@ -131,7 +131,7 @@ def xlsx_rows(path):
 def test_coding_sheet_writes_an_xlsx_with_range_dropdowns(tmp_path, monkeypatch, capsys):
     from openpyxl.utils import get_column_letter
 
-    from commatlas.coding import HIDDEN_COLUMNS
+    from commatlas.coding import CANNOT_CODE_VALUES, HIDDEN_COLUMNS
 
     data = kit(tmp_path, monkeypatch)
     coding = data / "interim" / "coding"
@@ -154,16 +154,18 @@ def test_coding_sheet_writes_an_xlsx_with_range_dropdowns(tmp_path, monkeypatch,
     assert ws.freeze_panes == "B2" and ws["E2"].alignment.wrap_text  # E: abstract
     assert wb["codes"].sheet_state == "hidden"
     validations = ws.data_validations.dataValidation
-    assert len(validations) == len(variables) == 16
-    for dv, v in zip(validations, cb.variables, strict=True):
-        col = get_column_letter(header.index(v.name) + 1)
+    assert len(variables) == 16 and len(validations) == 17  # and the cannot_code column
+    lists = [*(v.codes for v in cb.variables), CANNOT_CODE_VALUES]
+    for dv, name, codes in zip(validations, [*variables, "cannot_code"], lists, strict=True):
+        col = get_column_letter(header.index(name) + 1)
         assert dv.type == "list" and str(dv.sqref) == f"{col}2:{col}7"
         assert dv.formula1.startswith("codes!$") and '"' not in dv.formula1  # a range
         first, last = dv.formula1.split("!")[1].split(":")
         cells = wb["codes"][first.replace("$", "") : last.replace("$", "")]
-        assert [row[0].value for row in cells] == list(v.codes)
+        assert [row[0].value for row in cells] == list(codes)
+    assert header[-2:] == ["cannot_code", "notes"] and all(r["cannot_code"] is None for r in rows)
     assert label(cb) in [c.value for c in wb["about"]["B"]]
-    assert "main method" in [c.value for c in wb["about"]["A"]]
+    assert {"main method", "cannot code"} <= {c.value for c in wb["about"]["A"]}
     assert main(args) == 2 and "pass --force" in capsys.readouterr().err
     assert main([*args, "--force"]) == 0
     ws["F2"] = "health"  # F: primary_topic
@@ -303,6 +305,81 @@ def test_coding_check_reports_codes_rules_and_ids_without_text(tmp_path, monkeyp
         assert expected in out, expected
     assert "Invented" not in out and "never be printed" not in out
     assert "secondary_topic_1: repeats" not in out.split(b["id"])[1].split("\n")[0]
+
+
+def _coded(row, variables):
+    row.update({v: "absent" for v in variables if v.startswith("method_")}, coder="OK")
+    row.update(
+        primary_topic="health",
+        secondary_topic_1="none",
+        secondary_topic_2="none",
+        empirical="empirical",
+        primary_method="survey",
+        method_survey="present",
+    )
+    return row
+
+
+def test_coding_check_accepts_a_cannot_code_row_and_rejects_codes_with_a_mark(
+    tmp_path, monkeypatch
+):
+    from commatlas.coding import check_rows
+
+    data = kit(tmp_path, monkeypatch)
+    cb = load(DEFAULT_CODEBOOK)
+    variables = coding_columns(cb)
+    design = read_design(data / "gold" / "samples_v0.csv")
+    rows = [
+        dict(r, coder="OK", cannot_code="")
+        for r in sheet(data / "interim" / "coding" / "gold_v0.csv")
+    ]
+    a, b, c, d, e, f = rows
+    for r in (a, b, c, d):
+        _coded(r, variables)
+    a["cannot_code"] = "not_english"  # codes and a mark
+    e["cannot_code"] = "no_usable_abstract"  # blank (a CSV sheet starts empty), accepted
+    f.update({v: "absent" for v in variables if v.startswith("method_")}, cannot_code="other")
+    d["cannot_code"] = "Some free text"
+    result = check_rows(rows, design, cb, codebook_label=label(cb), complete=True)
+    found = [str(p) for p in result.problems]
+    assert found == [
+        f"{a['id']} cannot_code: is not_english, but the row holds codes",
+        f"{d['id']} cannot_code: a free-text value is not one of its reasons",
+        f"{f['id']} cannot_code: is other, which needs a note",
+    ]
+    assert result.cannot_code == {"no_usable_abstract": 1, "other": 1}
+    assert not result.not_coded and result.cannot_code_from_notes == 0
+    f["notes"] = "an invented reason"
+    result = check_rows(rows, design, cb, codebook_label=label(cb), complete=True)
+    assert len(result.problems) == 2
+
+
+def test_a_sheet_without_the_column_reads_a_not_english_note_on_a_blank_row(tmp_path, monkeypatch):
+    from commatlas.coding import NOT_ENGLISH_NOTE_RE, cannot_code_of, check_rows
+
+    data = kit(tmp_path, monkeypatch)
+    cb = load(DEFAULT_CODEBOOK)
+    variables = coding_columns(cb)
+    design = read_design(data / "gold" / "samples_v0.csv")
+    rows = [dict(r, coder="OK") for r in sheet(data / "interim" / "coding" / "gold_v0.csv")]
+    for r in rows:
+        del r["cannot_code"]  # a sheet made before the column existed
+    for r in rows[2:]:
+        _coded(r, variables)
+    rows[0]["notes"] = "Invented: the title and the abstract are in Danish."
+    rows[1]["notes"] = "an invented doubt"
+    rows[2]["notes"] = "Invented: not English, but coded anyway"
+    assert cannot_code_of(rows[0], variables, has_column=False) == "not_english"
+    assert cannot_code_of(rows[0], variables, has_column=True) == ""
+    assert cannot_code_of(rows[1], variables, has_column=False) == ""
+    assert cannot_code_of(rows[2], variables, has_column=False) == ""  # it holds codes
+    result = check_rows(rows, design, cb, codebook_label=label(cb), complete=True)
+    assert result.cannot_code == {"not_english": 1} and result.cannot_code_from_notes == 1
+    assert {p.where for p in result.problems} == {rows[1]["id"]}  # the blank row, not coded
+    for note in ("non-English", "Not in English", "isn't English", "Spanish abstract"):
+        assert NOT_ENGLISH_NOTE_RE.search(note), note
+    for note in ("English abstract", "thin abstract", "Englishness"):
+        assert not NOT_ENGLISH_NOTE_RE.search(note), note
 
 
 def test_coding_check_flags_another_codebook_and_a_blank_coder(tmp_path, monkeypatch, capsys):

@@ -12,6 +12,9 @@ works come back in the same seeded order; nothing is redrawn.
   codes per variable. The journal, the year and the bookkeeping columns are hidden.
 - **The check** (``check_rows``) reads a returned sheet and reports problems by work id and
   variable. It never prints a title, an abstract or a note.
+- **The cannot-code mark.** A coder who cannot code a work (its abstract is not in English, or
+  there is no usable abstract) leaves its codes at their start and sets ``cannot_code``. It is
+  a sheet column, not a codebook variable.
 """
 
 from __future__ import annotations
@@ -30,19 +33,34 @@ from typing import Any
 
 #: The columns of a coding sheet around the codebook's variables.
 LEAD_COLUMNS = ["id", "journal", "year", "title", "abstract"]
-TRAIL_COLUMNS = ["coder", "provenance", "codebook", "notes"]
+TRAIL_COLUMNS = ["coder", "provenance", "codebook", "cannot_code", "notes"]
 SAMPLES = ("pilot", "gold")
 #: Hidden in the xlsx sheet. Coders see only the unit the codebook defines, the title and the
 #: abstract, which is also all a model will see.
 HIDDEN_COLUMNS = ("journal", "year", "coder", "provenance", "codebook")
 WRAPPED_COLUMNS = ("title", "abstract", "notes")
-WIDTHS = {"id": 13, "title": 45, "abstract": 90, "notes": 35}
+WIDTHS = {"id": 13, "title": 45, "abstract": 90, "cannot_code": 20, "notes": 35}
 METHOD_PREFIX = "method_"
 #: The prefilled value of the method flags.
 FLAG_DEFAULT = "absent"
 #: Codes that the cross-variable rules name (codebook v0.2).
 NOT_COMMUNICATION, THEORETICAL, MIXED_METHODS = "not_communication", "theoretical", "mixed_methods"
 PROVENANCE = "human_written"
+#: The ``cannot_code`` column: blank, or why the row is not coded. ``other`` needs a note.
+CANNOT_CODE = "cannot_code"
+CANNOT_CODE_VALUES = ("not_english", "no_usable_abstract", "other")
+NOT_ENGLISH, OTHER_REASON = "not_english", "other"
+#: A note that says a work is not in English, for the sheets made before the ``cannot_code``
+#: column existed (the two pilot v1 sheets): "not English", "non-English", or the name of a
+#: language other than English.
+NOT_ENGLISH_NOTE_RE = re.compile(
+    r"\b(?:not|non)[\s-]*(?:in\s+)?english\b|\bisn'?t\s+(?:in\s+)?english\b|"
+    r"\b(?:danish|norwegian|swedish|finnish|icelandic|german|dutch|french|spanish|portuguese|"
+    r"italian|catalan|romanian|polish|czech|slovak|slovenian|croatian|serbian|bosnian|"
+    r"hungarian|lithuanian|latvian|estonian|russian|ukrainian|bulgarian|greek|turkish|arabic|"
+    r"persian|hebrew|chinese|japanese|korean|indonesian|malay|vietnamese|thai)\b",
+    re.IGNORECASE,
+)
 SHEET_NAME, CODES_NAME, ABOUT_NAME = "coding", "codes", "about"
 CODER_RE = re.compile(r"^[A-Za-z]{2,4}$")
 WORK_ID_RE = re.compile(r"^W\d+$")
@@ -76,6 +94,30 @@ def design_seed(design: Sequence[dict[str, str]]) -> int:
 
 def _blank(variable: str) -> str:
     return FLAG_DEFAULT if variable.startswith(METHOD_PREFIX) else ""
+
+
+def at_start(variable: str, value: str) -> bool:
+    """Whether a cell is still at its starting state: empty, or "absent" in a method flag."""
+    return (value or "") in ("", _blank(variable))
+
+
+def row_is_blank(row: Mapping[str, str], variables: Sequence[str]) -> bool:
+    """Whether every content cell of a row is still at its starting state."""
+    return all(at_start(v, row.get(v, "")) for v in variables)
+
+
+def cannot_code_of(row: Mapping[str, str], variables: Sequence[str], *, has_column: bool) -> str:
+    """The row's cannot-code mark, or "".
+
+    On a sheet with the ``cannot_code`` column, it is that column's value. On a sheet made
+    before the column existed (the two pilot v1 sheets, which are never rewritten), a row whose
+    content cells are all at their start and whose note says the work is not in English counts
+    as ``not_english``."""
+    if has_column:
+        return (row.get(CANNOT_CODE) or "").strip()
+    if row_is_blank(row, variables) and NOT_ENGLISH_NOTE_RE.search(row.get("notes") or ""):
+        return NOT_ENGLISH
+    return ""
 
 
 def coded_cells(path: Path, variables: Sequence[str]) -> int:
@@ -179,6 +221,10 @@ def write_xlsx(
         codes.cell(row=1, column=j, value=v.name)
         for i, code in enumerate(v.codes, start=2):
             codes.cell(row=i, column=j, value=code)
+    mark_col = len(codebook.variables) + 1
+    codes.cell(row=1, column=mark_col, value=CANNOT_CODE)
+    for i, value in enumerate(CANNOT_CODE_VALUES, start=2):
+        codes.cell(row=i, column=mark_col, value=value)
     codes.sheet_state = "hidden"
 
     last = max(len(rows) + 1, 2)
@@ -199,6 +245,25 @@ def write_xlsx(
         col = get_column_letter(columns.index(v.name) + 1)
         dv.add(f"{col}2:{col}{last}")
         ws.add_data_validation(dv)
+    src = get_column_letter(mark_col)
+    dv = DataValidation(
+        type="list",
+        formula1=f"{CODES_NAME}!${src}$2:${src}${len(CANNOT_CODE_VALUES) + 1}",
+        allow_blank=True,
+        showErrorMessage=True,
+        errorStyle="stop",
+        errorTitle="Not a reason",
+        error="Leave it blank, or choose not_english, no_usable_abstract or other.",
+        showInputMessage=True,
+        promptTitle="cannot code",
+        prompt=(
+            "Only for a work you cannot code: leave its codes at their start and choose why. "
+            "For other, say why in notes."
+        ),
+    )
+    col = get_column_letter(columns.index(CANNOT_CODE) + 1)
+    dv.add(f"{col}2:{col}{last}")
+    ws.add_data_validation(dv)
 
     bold, grey = Font(bold=True), PatternFill("solid", fgColor="DDDDDD")
     top, wrapped = Alignment(vertical="top"), Alignment(vertical="top", wrap_text=True)
@@ -229,6 +294,13 @@ def write_xlsx(
             "main method",
             "theoretical only for a not_empirical work; mixed_methods only when two or more "
             "method flags are present; otherwise a method whose flag is present.",
+        ),
+        (
+            "cannot code",
+            "Only for a work you cannot code: leave every code at its start and choose why in "
+            "cannot_code: not_english (the abstract is not in English), no_usable_abstract, or "
+            "other (then say why in notes). A work whose title is not in English is coded from "
+            "its English abstract.",
         ),
         ("notes", "Remarks go in the notes column, never in a code cell."),
     ):
@@ -267,6 +339,8 @@ class CheckResult:
     coders: Counter[str] = field(default_factory=Counter)
     labels: Counter[str] = field(default_factory=Counter)
     not_coded: Counter[str] = field(default_factory=Counter)
+    cannot_code: Counter[str] = field(default_factory=Counter)
+    cannot_code_from_notes: int = 0
     problems: list[Problem] = field(default_factory=list)
 
 
@@ -325,6 +399,10 @@ def check_rows(
       no work of that sample is missing.
     - **Codes:** each filled cell is a code of its variable. A blank cell is counted as not
       coded; with ``complete`` it is also a problem.
+    - **The cannot-code mark:** a row marked in ``cannot_code`` keeps every content cell at its
+      start, and is then accepted even with ``complete``; a row with both codes and a mark is a
+      problem, and ``other`` needs a note. On a sheet without the column, a blank row whose
+      note says the work is not in English counts as ``not_english`` (``cannot_code_of``).
     - **Rules:** ``rule_problems``.
     - **Bookkeeping:** a coder on every row, ``human_written`` provenance, and the label of the
       current codebook.
@@ -339,6 +417,7 @@ def check_rows(
     if absent:
         problems.append(Problem("sheet", "columns", f"missing: {', '.join(absent)}"))
         return result
+    has_mark = CANNOT_CODE in header
     seen: Counter[str] = Counter()
     for n, row in enumerate(rows, start=2):
         wid = row.get("id", "")
@@ -354,6 +433,19 @@ def check_rows(
         result.labels[row.get("codebook", "")] += 1
         if row.get("provenance", PROVENANCE) != PROVENANCE:
             problems.append(Problem(wid, "provenance", f"is not {PROVENANCE}"))
+        mark = cannot_code_of(row, variables, has_column=has_mark)
+        if mark:
+            if mark not in CANNOT_CODE_VALUES:
+                shown = repr(mark) if CODE_LIKE_RE.match(mark) else "a free-text value"
+                problems.append(Problem(wid, CANNOT_CODE, f"{shown} is not one of its reasons"))
+            elif not row_is_blank(row, variables):
+                problems.append(Problem(wid, CANNOT_CODE, f"is {mark}, but the row holds codes"))
+            else:
+                result.cannot_code[mark] += 1
+                result.cannot_code_from_notes += not has_mark
+                if mark == OTHER_REASON and not (row.get("notes") or "").strip():
+                    problems.append(Problem(wid, CANNOT_CODE, "is other, which needs a note"))
+                continue
         valid = {}
         for v in variables:
             value = row.get(v, "")
@@ -423,6 +515,12 @@ GUIDE_INSTRUCTIONS = [
     "set each method the work uses to <code>present</code>.",
     "Code only what the title and the abstract say. Do not look up the full text, the journal "
     "or the authors, and never record or guess anything about the authors.",
+    "<b>An English abstract is enough.</b> A work whose title is not in English is coded from "
+    "its English abstract.",
+    "<b>A work you cannot code</b>, because its abstract is not in English or there is no "
+    "usable abstract: leave every code at its start and choose the reason in the "
+    "<b>cannot_code</b> column, <code>not_english</code>, <code>no_usable_abstract</code> or "
+    "<code>other</code>. For <code>other</code>, say why in the notes.",
     "Remarks go in the <b>notes</b> column, never in a code cell: for example "
     "<i>thin abstract</i>, the name of an <code>other</code> method, or a doubt you want to "
     "discuss later.",
@@ -548,6 +646,8 @@ def guide_html(codebook: Any, *, codebook_label: str, generated_on: str) -> str:
         "<h2>What the check looks for</h2><p>When your sheet comes back, it is checked for "
         "the following, and any break is discussed with you:</p><ul>"
         "<li>every cell holds a code of its variable</li>"
+        "<li>a row marked in <code>cannot_code</code> keeps every code at its start, and "
+        "<code>other</code> has a note</li>"
         "<li>a secondary topic differs from the main topic, and the two secondary topics differ "
         "from each other, unless they are <code>none</code></li>"
         "<li><code>secondary_topic_2</code> is <code>none</code> when "
