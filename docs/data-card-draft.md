@@ -116,13 +116,31 @@ abstract.
 - **The declared language is always kept beside it.** Every table that carries `tag_language`
   also carries the declared language, so a user can filter on either:
   - the works table, with `language`, `tag_language` and `language_source` side by side
-  - `data/language_changes.csv` (`declared_language`, `detected_language`)
-  - the check's per-work results (`declared_language`, `tag_language`)
+  - `data/language_changes.csv` (`declared_language`, `detected_language`, and the library's
+    guess, `library_language`)
+  - the check's per-work results (`declared_language`, and a `tag_language` written before
+    the naming rule below)
 
   The release follows the same rule.
-- **The maintainer's look.** The maintainer checked 40 changed works by hand, 20 each way: 39
-  detected languages are right. The one marked wrong leaves the population; both methods
-  found its 33-word abstract not English.
+- **The maintainer's look.** The maintainer checked 40 changed works by hand, 20 each way. All
+  40 are right on English against not English, and one language name is wrong: py3langid named
+  a Māori abstract Latgalian. That is why a detected language is named only when the corpus is
+  known to hold it.
+- **Naming a detected language (2026-11-21).** py3langid has no model for some languages and
+  then names another one. So a work found not English carries the library's label in
+  `tag_language` only when OpenAlex declares that language for at least 100 of the in-scope
+  articles and reviews with an abstract; otherwise its `tag_language` is `und`
+  (undetermined).
+  - **The languages named:** 15 qualify, English among them: Catalan, Croatian, Danish, Dutch,
+    French, German, Hungarian, Indonesian, Italian, Polish, Portuguese, Serbian, Slovenian and
+    Spanish.
+  - **The 810 works that leave:** 487 keep a name and 323 are `und`. The library guessed
+    Chinese for 126 of the `und` works, Malay for 96, Russian for 67, and 16 other labels for
+    34.
+  - **The guess is kept** in `data/language_changes.csv`, as `library_language`; the counts are
+    in `results/language_names.json`.
+  - **What it does not change:** no work changes side of the English line, so the population
+    stays as it was.
 - **What it shows.** The declared language follows the work, often its title, while the
   abstract OpenAlex holds may be in another language. A Spanish-language journal's work with an
   English abstract is codeable, since an English abstract is enough.
@@ -156,7 +174,7 @@ These are the columns of the S2 normalized table (`data/interim/works.parquet`, 
 | `title` | As OpenAlex gives it |
 | `publication_date`, `publication_year` | `publication_date` may be the issue date |
 | `type` | article, review, book-review, editorial, paratext, erratum, letter, retraction, other |
-| `tag_language`, `language_source` | The language the tagging scope uses: the declared one (`declared`), or the abstract's language where the language check is sure that the work's English status differs (`detected`; `data/language_changes.csv`) |
+| `tag_language`, `language_source` | The language the tagging scope uses: the declared one (`declared`), or the abstract's language where the language check is sure that the work's English status differs (`detected`; `data/language_changes.csv`). A not-English abstract is named only for a language that OpenAlex declares for at least 100 in-scope articles and reviews with an abstract, and is `und` otherwise |
 | `language` | As OpenAlex declares it. It is sometimes wrong: a JASIST 2025 study found 14.7% of hand-checked works were not in the declared language, so CommAtlas checks a seeded, stratified sample of 50 by hand (`data/interim/language_check.csv`) |
 | `source_id`, `source_name`, `source_issn_l` | The OpenAlex source of the work's primary location |
 | `journal_issn_l`, `journal_origin`, `journal_tag_scope` | The `journals.csv` row the work was harvested under: its ISSN-L, why the journal is listed (seed, aejmc_division, former_title or sjr, the last meaning it is in the SJR 2025 Communication category), and whether its works are tagged. The table also keeps the SJR quartile for internal use (stratifying the gold set); it is not part of the public record until SCImago's terms are checked (D6) |

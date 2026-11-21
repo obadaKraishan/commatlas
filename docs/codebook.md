@@ -95,18 +95,26 @@ by two methods that must agree (`commatlas language`, in `src/commatlas/language
 | Sure | Both methods agree, on an abstract of at least 20 words that does not carry two languages |
 | Unsure | Fewer than 20 words; a mixed abstract (in blocks of 40 words, both methods find one block English and another not); or the methods disagree |
 | Effect | A sure result that crosses the English line changes the work's `tag_language`: a declared-English work found not English leaves the population, and a work declared in another language, or none, found English joins it. An unsure work keeps its declared language. No work leaves the dataset |
+| Naming | A work found not English gets py3langid's label only for a language that OpenAlex declares for at least 100 of the works the check reads; otherwise its `tag_language` is `und` (undetermined). The rule (2026-11-21) changes no verdict |
 
 - **The thresholds** were fixed on 2026-11-19 on invented sentences and on the hand-checked
   sample of 50, before the batch ran. On the 43 hand-checked works with an abstract, Method
   A's share is 0.193 to 0.353 for the English abstracts and 0.000 to 0.011 for the others, and
   py3langid gives English 1.000 or 0.000. The check is sure on 40 of them and unsure on 3.
+- **Why a language is named only when the corpus holds it.** py3langid has no model for some
+  languages and then names another one. The maintainer's look at 40 changed works found all 40
+  right on English against not English, and one language name wrong. Of the 810 works that
+  leave, 487 keep a name and 323 are `und`; `commatlas language names --write` applies the
+  rule to the batch's results without running the check again.
 - **Where it is stored.** The works whose language changes are listed in
   `data/language_changes.csv` (ids and codes), and `normalize` reads them into the
-  `tag_language` and `language_source` columns. `data/exclusions.csv` is not used for this:
-  every exclusion takes a work out of the dataset, and a language change must also be able to
-  bring a work into the population.
-- **The counts** are in `results/language_check.json`; the per-work results, without text,
-  are in `data/interim/language_results.parquet`.
+  `tag_language` and `language_source` columns. The file also keeps py3langid's label, as
+  `library_language`: a guess. `data/exclusions.csv` is not used for this: every exclusion
+  takes a work out of the dataset, and a language change must also be able to bring a work
+  into the population.
+- **The counts** are in `results/language_check.json` and `results/language_names.json`; the
+  per-work results, without text, are in `data/interim/language_results.parquet` (their
+  `tag_language` is the batch's, from before the naming rule).
 
 ## Procedure
 **No gold coding happens before step 5.** The gold set comes from the final population, and
