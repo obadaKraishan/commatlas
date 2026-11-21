@@ -28,6 +28,16 @@ Only the works whose language changes across the English line are listed, in
 ``data/language_changes.csv``, and ``normalize`` reads that file into the ``tag_language``
 column.
 
+**Naming a language that is not English** (2026-11-21). py3langid has no model for some
+languages and then names another one: the maintainer's look at 40 changed works found all 40
+right on English against not English, and one language name wrong (a Māori abstract named
+Latgalian). So a work found ``not_english`` gets the library's label only when the corpus is
+known to hold that language: when OpenAlex declares it for at least ``MIN_DECLARED`` of the
+works the check reads (in-scope articles and reviews with an abstract). Otherwise its
+``tag_language`` is ``und`` (undetermined). The library's label is kept beside it, as
+``library_language``: a guess. The rule changes no verdict, so the method version stays the
+same.
+
 **Words.** A word is a run of letters (with inner apostrophes), or a single Chinese or
 Japanese character, since those scripts do not separate words with spaces.
 
@@ -40,7 +50,8 @@ from __future__ import annotations
 import csv
 import hashlib
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections import Counter
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -67,6 +78,12 @@ ENGLISH, NOT_ENGLISH = "english", "not_english"
 SHORT, MIXED, DISAGREE = "unsure_short", "unsure_mixed", "unsure_disagree"
 STATUSES = (ENGLISH, NOT_ENGLISH, SHORT, MIXED, DISAGREE)
 EN = "en"
+#: The language of a not-English abstract that is not named (ISO 639-2 "undetermined").
+UNDETERMINED = "und"
+#: A not-English abstract is named only for a language that OpenAlex declares for at least
+#: this many of the works the check reads (see the module docstring).
+MIN_DECLARED = 100
+NAMING_SCOPE = "articles and reviews with an abstract, in the tagging scope, not excluded"
 
 ENGLISH_WORDS = frozenset(  # a word list is easier to read than a list literal
     """
@@ -183,17 +200,40 @@ def check(text: str | None, method_b: Any) -> Result:
     return result(DISAGREE)
 
 
-def tag_language(declared: str | None, result: Result | None) -> str | None:
+def known_languages(declared: Iterable[str | None], minimum: int = MIN_DECLARED) -> frozenset[str]:
+    """The languages the corpus is known to hold: those OpenAlex declares for at least
+    ``minimum`` of the given works (the declared language of each work the check reads)."""
+    counts = Counter(d for d in declared if d)
+    return frozenset(lang for lang, n in counts.items() if n >= minimum)
+
+
+def name_language(guess: str | None, known: Collection[str]) -> str:
+    """The name of a not-English abstract's language: the library's guess when the corpus is
+    known to hold that language, ``und`` otherwise."""
+    return guess if guess and guess != EN and guess in known else UNDETERMINED
+
+
+def tag_language(
+    declared: str | None, status: str | None, guess: str | None = None, *, known: Collection[str]
+) -> str | None:
     """The language the population uses: the detected one where the check is sure that the
-    work's English status differs from the declared language, the declared one otherwise."""
+    work's English status differs from the declared language, the declared one otherwise.
+
+    ``status`` is the check's verdict (None when the work was not checked) and ``guess`` the
+    language it detected (``Result.detected``). A declared-English work found not English gets
+    ``name_language(guess, known)``; a work declared in another language, or none, found
+    English gets ``en`` whatever ``known`` holds."""
     declared = declared or None
-    if result is None:
-        return declared
-    if result.status == ENGLISH and declared != EN:
+    if status == ENGLISH and declared != EN:
         return EN
-    if result.status == NOT_ENGLISH and declared == EN:
-        return result.detected or "und"
+    if status == NOT_ENGLISH and declared == EN:
+        return name_language(guess, known)
     return declared
+
+
+def crosses(declared: str | None, tag: str | None) -> bool:
+    """Whether the population language is on the other side of the English line."""
+    return (declared == EN) != (tag == EN)
 
 
 def settings() -> dict[str, Any]:
@@ -215,20 +255,82 @@ def settings() -> dict[str, Any]:
             "english_probability_at_or_below_for_not_english": B_NOT_ENGLISH,
         },
         "blocks": {"words": BLOCK_WORDS, "last_block_min_words": MIN_BLOCK_WORDS},
+        "naming": {"min_declared": MIN_DECLARED, "scope": NAMING_SCOPE},
     }
 
 
 # -- the changes file ---------------------------------------------------------------------------
 
+#: ``detected_language`` is the language the population uses (``en``, a named language or
+#: ``und``); ``library_language`` is py3langid's most likely language for the whole abstract,
+#: a guess kept for the record.
 CHANGES_COLUMNS = [
     "work_id",
     "declared_language",
     "detected_language",
+    "library_language",
     "status",
     "english_share",
     "method_b_english",
     "method_version",
 ]
+#: The columns of a changes file written before the naming rule.
+CHANGES_COLUMNS_BEFORE_NAMING = [c for c in CHANGES_COLUMNS if c != "library_language"]
+
+
+def change_rows(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The rows of the changes file, from per-work results that carry ``tag_language``: the
+    works whose population language crosses the English line."""
+    return [
+        {
+            "work_id": r["id"],
+            "declared_language": r["declared_language"] or "",
+            "detected_language": r["tag_language"],
+            "library_language": r["method_b_language"] or "",
+            "status": r["status"],
+            "english_share": r["english_share"],
+            "method_b_english": r["method_b_english"],
+            "method_version": r.get("method_version") or METHOD_VERSION,
+        }
+        for r in rows
+        if crosses(r["declared_language"], r["tag_language"])
+    ]
+
+
+def naming_record(
+    rows: Sequence[Mapping[str, Any]], known: Collection[str], minimum: int = MIN_DECLARED
+) -> dict[str, Any]:
+    """Aggregates of the naming rule over per-work results that carry ``tag_language``: the
+    declared languages of the scope, the languages the corpus is known to hold, and the
+    not-English works named and left ``und`` (by the library's guess)."""
+
+    def ordered(counter: Counter[str]) -> dict[str, int]:
+        return dict(sorted(counter.items(), key=lambda kv: (-kv[1], kv[0])))
+
+    declared = Counter(r["declared_language"] or "none" for r in rows)
+    leaves = [r for r in rows if r["declared_language"] == EN and r["tag_language"] != EN]
+    named = Counter(r["tag_language"] for r in leaves if r["tag_language"] != UNDETERMINED)
+    und = Counter(
+        r["method_b_language"] or "none" for r in leaves if r["tag_language"] == UNDETERMINED
+    )
+    return {
+        "rule": (
+            f"a not-English abstract is named only for a language OpenAlex declares for at least "
+            f"{minimum} works of the scope; otherwise it is {UNDETERMINED}"
+        ),
+        "min_declared": minimum,
+        "scope": NAMING_SCOPE,
+        "works": len(rows),
+        "declared_in_scope": ordered(declared),
+        "known_languages": sorted(known),
+        "declared_en_detected_not_en": {
+            "works": len(leaves),
+            "named": sum(named.values()),
+            "und": sum(und.values()),
+            "named_by_language": ordered(named),
+            "und_by_library_language": ordered(und),
+        },
+    }
 
 
 def write_changes(path: Path, rows: Iterable[Mapping[str, Any]]) -> int:
@@ -246,22 +348,37 @@ def write_changes(path: Path, rows: Iterable[Mapping[str, Any]]) -> int:
     return len(ordered)
 
 
+def read_changes(path: Path) -> list[dict[str, str]]:
+    """The rows of a changes file, in either layout (before or after the naming rule), each
+    with a work id and a detected language."""
+    path = Path(path)
+    with path.open(newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        if reader.fieldnames not in (CHANGES_COLUMNS, CHANGES_COLUMNS_BEFORE_NAMING):
+            raise LanguageError(
+                f"{path}: the columns are {reader.fieldnames}, not {CHANGES_COLUMNS}"
+            )
+        rows = []
+        for n, r in enumerate(reader, start=2):
+            r = {k: (v or "").strip() for k, v in r.items()}
+            if not re.fullmatch(r"W\d+", r["work_id"]) or not r["detected_language"]:
+                raise LanguageError(f"{path}, line {n}: needs a work id and a detected language")
+            rows.append(r)
+    return rows
+
+
 def load_changes(path: Path) -> dict[str, str]:
     """work id -> the language the population uses, from ``data/language_changes.csv``; an
-    empty mapping when the file does not exist."""
+    empty mapping when the file does not exist. A file written before the naming rule is
+    refused: its names are the library's guesses."""
     path = Path(path)
     if not path.is_file():
         return {}
     with path.open(newline="", encoding="utf-8") as handle:
-        reader = csv.DictReader(handle)
-        if reader.fieldnames != CHANGES_COLUMNS:
-            raise LanguageError(
-                f"{path}: the columns are {reader.fieldnames}, not {CHANGES_COLUMNS}"
-            )
-        out = {}
-        for n, r in enumerate(reader, start=2):
-            wid, lang = r["work_id"].strip(), r["detected_language"].strip()
-            if not re.fullmatch(r"W\d+", wid) or not lang:
-                raise LanguageError(f"{path}, line {n}: needs a work id and a detected language")
-            out[wid] = lang
-    return out
+        header = next(csv.reader(handle), [])
+    if header == CHANGES_COLUMNS_BEFORE_NAMING:
+        raise LanguageError(
+            f"{path} was written before the naming rule (it has no library_language column); "
+            "run `commatlas language names --write` first"
+        )
+    return {r["work_id"]: r["detected_language"] for r in read_changes(path)}

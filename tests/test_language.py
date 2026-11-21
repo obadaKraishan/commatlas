@@ -12,18 +12,25 @@ from commatlas.language import (
     A_ENGLISH,
     A_NOT_ENGLISH,
     CHANGES_COLUMNS,
+    CHANGES_COLUMNS_BEFORE_NAMING,
     DISAGREE,
     ENGLISH,
     ENGLISH_WORDS,
+    MIN_DECLARED,
     MIXED,
     NOT_ENGLISH,
     SHORT,
+    UNDETERMINED,
     LanguageError,
-    Result,
     blocks,
+    change_rows,
     check,
     english_share,
+    known_languages,
     load_changes,
+    name_language,
+    naming_record,
+    read_changes,
     settings,
     tag_language,
     verdict,
@@ -125,17 +132,84 @@ def test_the_verdicts_with_a_stand_in_for_method_b():
 
 
 def test_tag_language():
-    def r(status, detected=""):
-        return Result(status, 50, 0.3, "", "", 0.0, "", 1, detected)
+    known = {"en", "da", "es"}
 
-    assert tag_language("en", r(NOT_ENGLISH, "da")) == "da"  # leaves the population
-    assert tag_language("es", r(ENGLISH, "en")) == "en"  # joins it
-    assert tag_language(None, r(ENGLISH, "en")) == "en"
-    assert tag_language("es", r(NOT_ENGLISH, "pt")) == "es"  # not English either way
-    assert tag_language("en", r(ENGLISH, "en")) == "en"
+    def tag(declared, status, guess=""):
+        return tag_language(declared, status, guess, known=known)
+
+    assert tag("en", NOT_ENGLISH, "da") == "da"  # leaves the population, named
+    assert tag("es", ENGLISH, "en") == "en"  # joins it
+    assert tag(None, ENGLISH, "en") == "en"
+    assert tag("es", NOT_ENGLISH, "pt") == "es"  # not English either way
+    assert tag("en", ENGLISH, "en") == "en"
     for status in (SHORT, MIXED, DISAGREE):
-        assert tag_language("en", r(status)) == "en" and tag_language("fr", r(status)) == "fr"
-    assert tag_language("en", None) == "en" and tag_language("", None) is None
+        assert tag("en", status) == "en" and tag("fr", status) == "fr"
+    assert tag("en", None) == "en" and tag("", None) is None  # not checked
+
+
+def test_a_detected_language_is_named_only_when_the_corpus_holds_it():
+    # Invented declared languages of the works the check reads: 100 Danish, 99 Finnish.
+    declared = ["en"] * 500 + ["da"] * 100 + ["fi"] * 99 + [None] * 300
+    known = known_languages(declared)
+    assert known == {"en", "da"} and MIN_DECLARED == 100
+    assert known_languages(declared, minimum=99) == {"en", "da", "fi"}
+    # A label the corpus holds keeps its name.
+    assert tag_language("en", NOT_ENGLISH, "da", known=known) == "da"
+    # A label it does not hold is undetermined: too few declared, or never declared.
+    assert tag_language("en", NOT_ENGLISH, "fi", known=known) == UNDETERMINED == "und"
+    assert tag_language("en", NOT_ENGLISH, "ltg", known=known) == "und"
+    assert tag_language("en", NOT_ENGLISH, "", known=known) == "und"  # no guess
+    assert name_language("en", {"en"}) == "und"  # never "en" for a not-English abstract
+    # A work declared in another language and detected English is English, whatever the corpus
+    # holds; the rule names only not-English abstracts.
+    assert tag_language("fi", ENGLISH, "en", known=known) == "en"
+    assert tag_language("mi", ENGLISH, "en", known=frozenset()) == "en"
+    assert tag_language("fi", NOT_ENGLISH, "et", known=known) == "fi"  # stays declared
+
+
+def test_the_changes_rows_and_the_naming_record():
+    def result(wid, declared, status, guess, library):
+        return {
+            "id": wid,
+            "declared_language": declared,
+            "status": status,
+            "detected_language": guess,
+            "method_b_language": library,
+            "english_share": 0.0,
+            "method_b_english": 0.0,
+        }
+
+    rows = [result(f"W{i}", "da", NOT_ENGLISH, "da", "da") for i in range(100, 200)]
+    rows += [
+        result("W1", "en", NOT_ENGLISH, "da", "da"),  # named
+        result("W2", "en", NOT_ENGLISH, "ltg", "ltg"),  # und
+        result("W3", "en", NOT_ENGLISH, None, "en"),  # no guess: und
+        result("W4", "fi", ENGLISH, "en", "en"),  # joins
+        result("W5", "en", SHORT, None, "en"),  # unsure: stays
+    ]
+    known = known_languages(r["declared_language"] for r in rows)
+    for r in rows:
+        r["tag_language"] = tag_language(
+            r["declared_language"], r["status"], r["detected_language"], known=known
+        )
+    changes = change_rows(rows)
+    assert [(c["work_id"], c["detected_language"], c["library_language"]) for c in changes] == [
+        ("W1", "da", "da"),
+        ("W2", "und", "ltg"),
+        ("W3", "und", "en"),
+        ("W4", "en", "en"),
+    ]
+    assert {c["method_version"] for c in changes} == {"1"}
+    record = naming_record(rows, known)
+    assert record["known_languages"] == ["da"] and record["min_declared"] == 100
+    assert record["declared_in_scope"] == {"da": 100, "en": 4, "fi": 1}
+    assert record["declared_en_detected_not_en"] == {
+        "works": 3,
+        "named": 1,
+        "und": 2,
+        "named_by_language": {"da": 1},
+        "und_by_library_language": {"en": 1, "ltg": 1},
+    }
 
 
 def test_the_changes_file(tmp_path):
@@ -155,6 +229,14 @@ def test_the_changes_file(tmp_path):
     write_changes(path, [{"work_id": "nope", "detected_language": "en"}])
     with pytest.raises(LanguageError, match="line 2"):
         load_changes(path)
+    # A file written before the naming rule is read, but never loaded for the population.
+    path.write_text(
+        ",".join(CHANGES_COLUMNS_BEFORE_NAMING) + "\nW9,en,da,not_english,0.0,0.0,1\n",
+        encoding="utf-8",
+    )
+    assert read_changes(path)[0]["detected_language"] == "da"
+    with pytest.raises(LanguageError, match="language names --write"):
+        load_changes(path)
 
 
 def test_settings_record_the_thresholds():
@@ -162,6 +244,7 @@ def test_settings_record_the_thresholds():
     assert s["min_words"] == 20 and s["method_a"]["english_at_or_above"] == A_ENGLISH
     assert s["method_b"]["library"] == "py3langid" and s["method_b"]["version"] == "0.4.0"
     assert len(s["method_a"]["function_words_sha256"]) == 64
+    assert s["naming"]["min_declared"] == 100 and s["method_version"] == "1"
 
 
 # -- with py3langid, the optional extra ----------------------------------------------------------
@@ -257,7 +340,14 @@ def test_cli_language_detect_and_glance(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "6 works checked" in out and "Invented" not in out
     assert "detected not English 1; declared another language or none, detected English 2" in out
-    assert load_changes(data / "language_changes.csv") == {"W2": "da", "W3": "en", "W4": "en"}
+    # No work of the scope is declared Danish, so the Danish abstract's language is not named.
+    assert load_changes(data / "language_changes.csv") == {"W2": "und", "W3": "en", "W4": "en"}
+    guesses = {
+        r["work_id"]: r["library_language"] for r in read_changes(data / "language_changes.csv")
+    }
+    assert guesses == {"W2": "da", "W3": "en", "W4": "en"}
+    names = json.loads((tmp_path / "results" / "language_names.json").read_text("utf-8"))
+    assert names["declared_en_detected_not_en"]["und_by_library_language"] == {"da": 1}
     record = json.loads((tmp_path / "results" / "language_check.json").read_text("utf-8"))
     assert record["works_checked"] == 6 and record["population"] == {
         "declared_english": 3,
@@ -279,8 +369,68 @@ def test_cli_language_detect_and_glance(tmp_path, capsys):
     ws = load_workbook(data / "interim" / "language_glance.xlsx")["glance"]
     rows = list(ws.iter_rows(values_only=True))
     assert rows[0][-1] == "is the detected language right? yes / no"
-    assert [r[0] for r in rows[1:]] == ["W2", "W3", "W4"] and rows[1][3:5] == ("en", "da")
+    assert [r[0] for r in rows[1:]] == ["W2", "W3", "W4"] and rows[1][3:5] == ("en", "und")
     assert main(glance) == 2 and "may hold answers" in capsys.readouterr().err
+
+
+def test_cli_language_names_renames_without_moving_a_work(tmp_path, capsys):
+    """The naming rule applied to existing results (invented ids and codes): the works on
+    either side of the English line stay the same, and only the names change."""
+    data = tmp_path / "data"
+    (data / "interim").mkdir(parents=True)
+
+    def result(wid, declared, status, guess, library):
+        return {
+            "id": wid,
+            "declared_language": declared,
+            "status": status,
+            "detected_language": guess,
+            "method_b_language": library,
+            "english_share": 0.01,
+            "method_b_english": 0.02,
+            "tag_language": None,
+        }
+
+    rows = [result(f"W{i}", "da", NOT_ENGLISH, "da", "da") for i in range(100, 200)]
+    rows += [result(f"W{i}", "fi", NOT_ENGLISH, "fi", "fi") for i in range(200, 299)]
+    rows += [
+        result("W1", "en", NOT_ENGLISH, "da", "da"),  # the corpus holds Danish: named
+        result("W2", "en", NOT_ENGLISH, "fi", "fi"),  # 99 Finnish: und
+        result("W3", "en", NOT_ENGLISH, "ltg", "ltg"),  # never declared: und
+        result("W4", "es", ENGLISH, "en", "en"),  # declared another language, English: joins
+    ]
+    pq.write_table(pa.Table.from_pylist(rows), data / "interim" / "language_results.parquet")
+    changes = data / "language_changes.csv"
+    before = [
+        "W1,en,da,not_english,0.01,0.02,1",
+        "W2,en,fi,not_english,0.01,0.02,1",
+        "W3,en,ltg,not_english,0.01,0.02,1",
+        "W4,es,en,english,0.01,0.02,1",
+    ]
+    text = ",".join(CHANGES_COLUMNS_BEFORE_NAMING) + "\n" + "\n".join(before) + "\n"
+    changes.write_text(text, encoding="utf-8")
+    args = ["--data-dir", str(data), "language", "names"]
+    assert main(args) == 0
+    out = capsys.readouterr().out
+    assert "4 works, the same on the English line; 2 detected languages renamed" in out
+    assert "1 named, 2 und" in out and "nothing written" in out
+    assert changes.read_text(encoding="utf-8") == text  # a dry run writes nothing
+    assert main([*args, "--write"]) == 0
+    capsys.readouterr()
+    assert load_changes(changes) == {"W1": "da", "W2": "und", "W3": "und", "W4": "en"}
+    after = read_changes(changes)
+    assert [r["library_language"] for r in after] == ["da", "fi", "ltg", "en"]
+    assert {r["method_version"] for r in after} == {"1"}
+    record = json.loads((tmp_path / "results" / "language_names.json").read_text("utf-8"))
+    assert record["known_languages"] == ["da"]
+    assert record["declared_en_detected_not_en"]["und_by_library_language"] == {"fi": 1, "ltg": 1}
+    assert main([*args, "--write"]) == 0  # again: the same file
+    assert "0 detected languages renamed" in capsys.readouterr().out
+    # A changes file with another work on the English line is refused, and nothing is written.
+    written = changes.read_text(encoding="utf-8")
+    changes.write_text(written + "W5,en,da,not_english,0.01,0.02,1\n".replace(",da,", ",da,da,"))
+    assert main([*args, "--write"]) == 2
+    assert "1 works differ" in capsys.readouterr().err
 
 
 def test_cli_language_calibrate(tmp_path, capsys):

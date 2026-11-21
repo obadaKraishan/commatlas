@@ -1067,8 +1067,8 @@ def cmd_language_detect(args: argparse.Namespace, paths: Paths) -> int:
     """The language check over every in-scope article and review with an abstract.
 
     Writes the per-work results (gitignored, no text), the tracked list of works whose
-    language changes across the English line (``data/language_changes.csv``), and a tracked
-    JSON of counts. Prints counts only."""
+    language changes across the English line (``data/language_changes.csv``), and tracked
+    JSONs of counts and of the naming rule. Prints counts only."""
     import time
 
     import pyarrow as pa
@@ -1076,10 +1076,12 @@ def cmd_language_detect(args: argparse.Namespace, paths: Paths) -> int:
 
     from commatlas.language import (
         EN,
-        METHOD_VERSION,
         STATUSES,
         MethodB,
+        change_rows,
         check,
+        known_languages,
+        naming_record,
         settings,
         tag_language,
         write_changes,
@@ -1090,6 +1092,7 @@ def cmd_language_detect(args: argparse.Namespace, paths: Paths) -> int:
     out = Path(args.out) if args.out else paths.interim / "language_results.parquet"
     changes_path = Path(args.changes) if args.changes else paths.data / "language_changes.csv"
     summary_path = Path(args.json) if args.json else paths.results / "language_check.json"
+    names_path = paths.results / "language_names.json"
     method_b = MethodB()
     names = {j.key: j.name for j in load_journals(paths.journals)}
     started, clock = utc_now(), time.perf_counter()
@@ -1110,7 +1113,7 @@ def cmd_language_detect(args: argparse.Namespace, paths: Paths) -> int:
                     "english_share": round(res.english_share, 4),
                     "method_b_language": res.b_language or None,
                     "method_b_english": round(res.b_english, 4),
-                    "tag_language": tag_language(r["language"], res),
+                    "tag_language": None,  # named below, once the declared counts are known
                     "journal_key": r["journal_key"],
                     "decade": decade(r["publication_year"]),
                     "quartile_group": r["journal_sjr_quartile"] or "none",
@@ -1122,6 +1125,11 @@ def cmd_language_detect(args: argparse.Namespace, paths: Paths) -> int:
                     flush=True,
                 )
     seconds = time.perf_counter() - clock
+    known = known_languages(r["declared_language"] for r in rows)
+    for r in rows:
+        r["tag_language"] = tag_language(
+            r["declared_language"], r["status"], r["detected_language"], known=known
+        )
     out.parent.mkdir(parents=True, exist_ok=True)
     pq.write_table(pa.Table.from_pylist(rows), out, compression="zstd")
 
@@ -1135,20 +1143,11 @@ def cmd_language_detect(args: argparse.Namespace, paths: Paths) -> int:
             return ""
         return "leaves" if r["declared_language"] == EN else "joins"
 
-    changes = [
-        {
-            "work_id": r["id"],
-            "declared_language": r["declared_language"] or "",
-            "detected_language": r["tag_language"],
-            "status": r["status"],
-            "english_share": r["english_share"],
-            "method_b_english": r["method_b_english"],
-            "method_version": METHOD_VERSION,
-        }
-        for r in rows
-        if move(r)
-    ]
+    changes = change_rows(rows)
     write_changes(changes_path, changes)
+    names = naming_record(rows, known)
+    names_path.parent.mkdir(parents=True, exist_ok=True)
+    names_path.write_text(json.dumps(names, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     by_status = Counter((group(r["declared_language"]), r["status"]) for r in rows)
     moves = Counter(move(r) for r in rows if move(r))
     unsure = [s for s in STATUSES if s.startswith("unsure")]
@@ -1234,7 +1233,101 @@ def cmd_language_detect(args: argparse.Namespace, paths: Paths) -> int:
     for key, entry in design_moves.items():
         leave, works = entry["leave_the_population"], entry["works"]
         print(f"  {key}: {leave} of {works} works leave the population")
-    print(f"wrote {out} (no text), {changes_path} ({len(changes):,} works) and {summary_path}")
+    _print_names(names)
+    print(
+        f"wrote {out} (no text), {changes_path} ({len(changes):,} works), {summary_path} and "
+        f"{names_path}"
+    )
+    return 0
+
+
+def _print_names(names: dict[str, Any]) -> None:
+    leaves = names["declared_en_detected_not_en"]
+    print(
+        f"  names: {len(names['known_languages'])} languages declared for at least "
+        f"{names['min_declared']} works of the scope ({', '.join(names['known_languages'])})"
+    )
+    print(
+        f"    declared English, detected not English {leaves['works']:,}: {leaves['named']:,} "
+        f"named, {leaves['und']:,} und"
+    )
+    print(f"    named: {leaves['named_by_language']}")
+    print(f"    und, by the library's guess: {leaves['und_by_library_language']}")
+
+
+#: The per-work results the naming rule reads: ids, codes and numbers, no text.
+RESULT_COLUMNS = [
+    "id",
+    "declared_language",
+    "status",
+    "detected_language",
+    "method_b_language",
+    "english_share",
+    "method_b_english",
+]
+
+
+def cmd_language_names(args: argparse.Namespace, paths: Paths) -> int:
+    """Name the detected languages by the corpus rule, from the check's per-work results,
+    without running the check again. The works on either side of the English line must stay
+    those of the changes file; with ``--write`` it rewrites that file, adding the library's
+    guess, and writes ``results/language_names.json``."""
+    import pyarrow.parquet as pq
+
+    from commatlas.language import (
+        LanguageError,
+        change_rows,
+        known_languages,
+        naming_record,
+        read_changes,
+        tag_language,
+        write_changes,
+    )
+
+    results = Path(args.results) if args.results else paths.interim / "language_results.parquet"
+    changes_path = Path(args.changes) if args.changes else paths.data / "language_changes.csv"
+    names_path = Path(args.json) if args.json else paths.results / "language_names.json"
+    try:
+        rows = pq.read_table(results, columns=RESULT_COLUMNS).to_pylist()
+        before = {r["work_id"]: r for r in read_changes(changes_path)}
+    except (LanguageError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    known = known_languages(r["declared_language"] for r in rows)
+    for r in rows:
+        r["tag_language"] = tag_language(
+            r["declared_language"], r["status"], r["detected_language"], known=known
+        )
+        if r["id"] in before:
+            r["method_version"] = before[r["id"]]["method_version"]
+    changes = change_rows(rows)
+    after = {r["work_id"]: r for r in changes}
+    keys = ("declared_language", "status")
+    differ = sorted(
+        set(before) ^ set(after)
+        | {w for w in set(before) & set(after) if any(before[w][k] != after[w][k] for k in keys)}
+    )
+    if differ:
+        print(
+            f"error: {len(differ)} works differ from {changes_path.name} on the English line "
+            f"(for example {', '.join(differ[:3])}); the naming rule must not move a work",
+            file=sys.stderr,
+        )
+        return EXIT_INPUT
+    renamed = sum(before[w]["detected_language"] != after[w]["detected_language"] for w in after)
+    names = naming_record(rows, known)
+    print(
+        f"{results.name}: {len(rows):,} works; {changes_path.name}: {len(changes):,} works, the "
+        f"same on the English line; {renamed:,} detected languages renamed"
+    )
+    _print_names(names)
+    if not args.write:
+        print("nothing written (pass --write)")
+        return 0
+    write_changes(changes_path, changes)
+    names_path.parent.mkdir(parents=True, exist_ok=True)
+    names_path.write_text(json.dumps(names, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"wrote {changes_path} ({len(changes):,} works, ids and codes) and {names_path}")
     return 0
 
 
@@ -1931,6 +2024,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", help="the counts (default results/language_check.json)")
     p.add_argument("--progress", type=int, default=20000, help="print progress every N works")
     p.set_defaults(func=cmd_language_detect)
+    p = lsub.add_parser("names", help="name the detected languages by the corpus rule")
+    p.add_argument("--results", help="default data/interim/language_results.parquet")
+    p.add_argument("--changes", help="the changes (default data/language_changes.csv)")
+    p.add_argument("--json", help="the naming record (default results/language_names.json)")
+    p.add_argument("--write", action="store_true", help="rewrite the changes file")
+    p.set_defaults(func=cmd_language_names)
     p = lsub.add_parser("glance", help="a seeded sample of changed works, with their text")
     p.add_argument("--results", help="default data/interim/language_results.parquet")
     p.add_argument("--table", help="the works table (default data/interim/works.parquet)")
