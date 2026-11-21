@@ -146,10 +146,23 @@ def test_version_1_adds_the_pilot_coders_rules_and_changes_no_code_list():
     }
     shared = rules["method_survey"]
     assert len(shared) == 1
+    own = ("method_other", "method_secondary_archival")
     for name, r in rules.items():
-        if name.startswith("method_") and name != "method_other":
+        if name.startswith("method_") and name not in own:
             assert r == shared, name
-    assert rules["method_other"][0] == shared[0] and len(rules["method_other"]) == 2
+    for name in own:  # the rule every flag has, then the flag's own rule
+        assert rules[name][0] == shared[0] and len(rules[name]) == 2, name
     assert "doctrinal legal analysis" in " ".join(rules["primary_method"])
+    archival = rules["method_secondary_archival"][1]
+    assert archival.startswith("Mark method_secondary_archival present only for empirical")
+    assert archival.endswith("such as doctrinal legal analysis, is method_other.")
     assert len(cb.variable("primary_topic").codes) == 24  # no code list changed
     assert len(cb.variable("primary_method").codes) == 13
+
+
+def test_the_unit_is_a_work_with_an_english_abstract():
+    """The language check is on the abstract, so the unit names the abstract's language; an
+    article in another language with an English abstract is coded."""
+    unit = " ".join(load(CODEBOOK).unit_of_analysis.split())
+    assert "only articles and reviews with an English abstract are coded" in unit
+    assert "in English with an abstract" not in unit

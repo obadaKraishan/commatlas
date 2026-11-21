@@ -443,6 +443,9 @@ def test_coding_guide_writes_the_html_and_prints_a_pdf(tmp_path, monkeypatch, ca
     assert page.count(shared) == 1  # the rule every flag has, shown once
     own = cb.variable("method_other").decision_rules[1]
     assert page.count(own) == 1 and "a <code>primary_method</code> of <code>other</code>" in page
+    archival = cb.variable("method_secondary_archival").decision_rules[1]
+    assert page.count(archival) == 1  # under its flag only
+    assert "with an English abstract" in page
     for line in ("one row at a time", "notes</b> column", "Do not discuss codes", "email it"):
         assert line in page, line
     assert "An English abstract is enough" in page and "cannot_code" in page

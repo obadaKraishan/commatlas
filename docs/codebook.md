@@ -1,9 +1,10 @@
 # The CommAtlas codebook (1.0)
 
-**Status:** version 1.0, of 2026-11-19, the codebook for the gold set.
+**Status:** version 1.0, of 2026-11-19, final on 2026-11-21: the codebook for the gold set.
 - **How it was written.** Versions 0 to 0.2 were drafted on 2026-11-11 with Claude Code (Claude
   Opus 5.5). The maintainer then read it by coding the pilot with it.
-- **What 1.0 adds.** Its new rules are the two pilot coders' own decisions, in their words.
+- **What 1.0 adds.** Its new rules are the two pilot coders' own decisions, in their words, and
+  one rule that the maintainer extended from theirs to a method flag.
 - **Provenance:** `llm_drafted_human_edited`.
 
 **Version 1.0** (2026-11-19, after the pilot) adds nine decision rules. They come from the
@@ -14,6 +15,22 @@ row, tidied only for grammar and for the codebook's terms.
   `mixed_methods`) and `method_other` (one). They are listed with the topics and the methods
   below.
 - **What did not change:** no code, category or code list, and no earlier text was reworded.
+
+**Two sentences on 2026-11-21,** before any gold sheet was made:
+- **`method_secondary_archival`** gets a rule of its own, after the rule every flag has: "Mark
+  method_secondary_archival present only for empirical analysis of existing datasets or of
+  historical or archival records. An established approach not listed here, such as doctrinal
+  legal analysis, is method_other." It is the maintainer's decision of 2026-11-19, which
+  extends the coders' rule on `secondary_archival` to the flag. On the pilot work that raised
+  the rule, both coders had ticked the flag under version 0.2, before this sentence existed.
+- **`unit_of_analysis`** now says "articles and reviews with an English abstract" where it said
+  "articles and reviews in English with an abstract". Since the language check, the abstract is
+  what must be in English; the article itself may be in another language.
+- **The version stays 1.0,** with a new content hash: the final 1.0 hash is
+  `sha256:3741e213cb94bebaced3a1645ce1cd10626b82058862e31282195b6e08616d8a`. No sheet was made
+  and nothing was coded under the first 1.0 hash,
+  `sha256:e3b6f6c0b41b4d612f9b05267d38fc5a6146e8ed1c11c8f61a856e8c278181de`. Nothing else
+  changed.
 
 **Earlier versions,** all of 2026-11-11, before any coding:
 - **v0.1** changes only ICA's unit names. They follow ICA's 34 units for ICA 2027, and Science
@@ -35,7 +52,7 @@ row, tidied only for grammar and for the codebook's terms.
 |---|---|
 | File | [`codebooks/commatlas_v0.yaml`](../codebooks/commatlas_v0.yaml), in reliacode's codebook format |
 | Validated with | reliacode at commit `5fc23ba` (`uv run commatlas codebook`) |
-| Content hash | `sha256:e3b6f6c0b41b4d612f9b05267d38fc5a6146e8ed1c11c8f61a856e8c278181de` (1.0; v0.2 was `sha256:974d23ab109dc5771820afff6f7c1ebb495d32fd69fca1c72b58d6075c1a3304`, v0.1 `sha256:998f1f6e…52e6654`, v0 `sha256:705c14f3…f52be`) |
+| Content hash | `sha256:3741e213cb94bebaced3a1645ce1cd10626b82058862e31282195b6e08616d8a` (1.0, final on 2026-11-21; the first 1.0 hash, of 2026-11-19, under which nothing was coded, was `sha256:e3b6f6c0…278181de`; v0.2 was `sha256:974d23ab109dc5771820afff6f7c1ebb495d32fd69fca1c72b58d6075c1a3304`, v0.1 `sha256:998f1f6e…52e6654`, v0 `sha256:705c14f3…f52be`) |
 | File name | `commatlas_v0.yaml` is kept: the loader and the docs use the path, and the version and the hash, not the name, identify the codebook. Version 0.2 is in the git history |
 | Variables | 16: the main topic, two secondary topics, empirical or not, the main method, and 11 method flags |
 
@@ -49,8 +66,8 @@ sheets carry it in a column.
   nothing else: not the full text, not the journal, and not the authors.
 - **The works coded in v1:**
   - articles and reviews
-  - in English, by the language check below
-  - with an abstract (works without one get no v1 tags)
+  - with an English abstract, by the language check below (works without an abstract get no
+    v1 tags)
   - in an included journal with `tag_scope=yes`
   - not excluded in `data/exclusions.csv`
 - **How many.**
@@ -364,6 +381,9 @@ example descriptions per topic, are in the YAML file. These are the decision rul
     main findings.
   - `method_other`: do not mark it present for unspecified or passing mentions of testing in a
     primarily theoretical work.
+- **The rule added on 2026-11-21,** the maintainer's: mark `method_secondary_archival` present
+  only for empirical analysis of existing datasets or of historical or archival records. An
+  established approach not listed here, such as doctrinal legal analysis, is `method_other`.
 
 | Method (`primary_method` code; its flag is `method_<code>`) | What counts |
 |---|---|

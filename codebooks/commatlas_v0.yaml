@@ -24,7 +24,11 @@
 # - 1.0 (2026-11-19, after the pilot): nine decision rules from the two coders' discussion of
 #   the pilot's differences, on the methods topic and the secondary topics, empirical, the
 #   main method, mixed methods and the other method. No code, category or code list changed,
-#   and no earlier text was reworded.
+#   and no earlier text was reworded. Then, on 2026-11-21, before any sheet was made under it:
+#   one rule under method_secondary_archival, the maintainer's decision of 2026-11-19 that
+#   extends the coders' rule on secondary_archival to the flag; and unit_of_analysis corrected
+#   to "with an English abstract", since the language check is on the abstract. The version
+#   stays 1.0 with a new content hash; nothing was coded under the first 1.0 hash.
 #
 # Every example is invented. No title or abstract of a real work appears in this file.
 #
@@ -41,8 +45,8 @@ description: >
   works, never their authors.
 language: en
 unit_of_analysis: >
-  One work: its title and abstract as OpenAlex gives them. In v1 only articles and reviews in
-  English with an abstract are coded; works without an abstract get no tags.
+  One work: its title and abstract as OpenAlex gives them. In v1 only articles and reviews
+  with an English abstract are coded; works without an abstract get no tags.
 instructions: >
   Read the title and the abstract, and code only what they say. Do not look up the full text,
   the journal or the authors, and never record or infer anything about the authors. Code what
@@ -603,7 +607,12 @@ variables:
   - name: method_secondary_archival
     label: Uses secondary or archival data
     definition: Whether the work analyzes data collected by others or archives.
-    decision_rules: *method_rules
+    decision_rules:
+      - *method_rule
+      - >-
+        Mark method_secondary_archival present only for empirical analysis of existing datasets
+        or of historical or archival records. An established approach not listed here, such as
+        doctrinal legal analysis, is method_other.
     categories: *present_absent
   - name: method_other
     label: Uses another method
