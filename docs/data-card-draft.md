@@ -48,7 +48,7 @@ every count below leaves them out.
 | Articles / reviews | 288,817 / 1,518 |
 | Book reviews / paratext / editorials / conference papers / errata / other types | 33,251 / 10,150 / 9,243 / 3,150 / 1,137 / 1,665 |
 | **In the tagging scope** (articles and reviews in the 405 journals with `tag_scope=yes`) | **243,454** |
-| **The gold-set population** (in scope, English, with an abstract): by the declared language / with the language check of 2026-11-19 | **184,339** / **189,516** |
+| **The gold-set population** (in scope, English, with an abstract): by the declared language / with the language check of 2026-11-19 (in the works table since 2026-11-21; gold sample v2 is drawn from it) | **184,339** / **189,516** |
 
 **The tagging scope.** 86 included journals are harvested but out of the tagging scope:
 - the ION GNSS+ satellite-navigation proceedings and Speech Communication (P15 D1)

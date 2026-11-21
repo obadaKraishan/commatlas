@@ -73,9 +73,9 @@ sheets carry it in a column.
 - **How many.**
   - **By the declared language:** 184,339 works, counted on 2026-11-12 (UTC) with the
     maintainer's low-share review applied. The v1 samples were drawn from them.
-  - **With the language check:** 189,516, counted on 2026-11-19 from the check's results.
-    `normalize` writes the checked language into the works table the next time it runs (it
-    needs the data drive), and the count is then confirmed.
+  - **With the language check:** 189,516, counted on 2026-11-19 from the check's results and
+    confirmed on 2026-11-21, when `normalize` wrote the checked languages into the works
+    table. Sample v2 is drawn from them.
 - **An English abstract is enough.** A work whose title is not in English is coded from its
   English abstract. This is a rule about the coding unit; it changes no definition.
 - **A work that cannot be coded** keeps every code at its start and gets a reason in the
@@ -139,11 +139,12 @@ the pilot revises the codebook first.
      the pilot and are left out of the draw: `commatlas sample-gold --version v2 --keep-pilot
      v1`, after `normalize` has written the checked languages. `samples_v1.csv` stays as the
      record; its gold set was never coded.
-   - **Not drawn yet (2026-11-19).** `normalize` needs the data drive, so sample v2 is drawn
-     in the next session, with the drive. Its allocation is expected to be the one computed
-     from the language check's counts. The maintainer's look at 40 changed works found 39
-     right, the one exception being a work that leaves the population, which is under the bar
-     for the draw.
+   - **Drawn on 2026-11-21.** `normalize` wrote the checked languages (189,516 works in 15
+     cells), and the v2 draw gave, cell by cell, the allocation computed beforehand from the
+     language check's counts. The 29 pilot works still in the population are left out of the
+     frame (189,487 works), and each cell has at least 10 gold works.
+   - **What it writes:** `data/gold/samples_v2.csv` (300 gold works and the 30 pilot works of
+     v1, with ids, cells and weights) and the blank sheet `gold_v2.csv`.
 3. **The pilot.**
    - **Coding.** Both coders code the 30 pilot works on their own sheets, made with
      `commatlas coding sheet --sample pilot --version v1 --coder XX`. They code
@@ -170,11 +171,13 @@ the pilot revises the codebook first.
    - **Provenance:** `llm_drafted_human_edited`, with a new hash. The file name is kept.
    - **The guide** is regenerated from it (`docs/share/coder-guide.pdf`, 13 pages); the 0.2
      guide is in `docs/share/obsolete/`.
-5. **Gold coding** (next, after sample v2).
-   - **The sheets.** The v2 draw writes the blank gold sheet, `gold_v2.csv`, under codebook
-     1.0. `commatlas coding sheet --sample gold --version v2 --coder XX` then writes each
-     coder's xlsx, with the same works in the same order. These are made in the next session,
-     with the drive.
+   - **Final (2026-11-21).** Two sentences were added before any gold sheet was made (see the
+     top), and the guide was regenerated from the final codebook (13 pages).
+5. **Gold coding** (next).
+   - **The sheets: made on 2026-11-21.** The v2 draw wrote the blank gold sheet, `gold_v2.csv`,
+     under the final codebook 1.0. `commatlas coding sheet --sample gold --version v2 --coder
+     XX` then wrote each coder's xlsx, with the same 300 works in the same order and the
+     `cannot_code` column. Both blank sheets pass `coding check`.
    - **Final unless the population changes:** the gold sheets are final unless the population
      changes again.
    - **Coding.** Both coders code the 300 gold works independently.
@@ -195,7 +198,7 @@ the pilot revises the codebook first.
      example as one present-or-absent indicator per topic.
    - **The threshold.** A variable or a method flag below alpha 0.70 is dropped or merged,
      the roadmap's rule.
-   - **Estimates.** The weights in `data/gold/samples_v1.csv` give population estimates with
+   - **Estimates.** The weights in `data/gold/samples_v2.csv` give population estimates with
      prediction-powered inference.
 
 ## The coding kit
@@ -211,8 +214,8 @@ to the coders **as files, by email, never through the repository**.
 | `commatlas coding guide` | Writes [`docs/share/coder-guide.html`](share/coder-guide.html) from the codebook, and prints [`coder-guide.pdf`](share/coder-guide.pdf) on US Letter paper with headless Chrome |
 | `commatlas coding csv --version v1 [--sample …] --force` | Rewrites blank CSV sheets with the current codebook: the same works, in the same order. It never replaces a sheet that holds a code |
 
-The coding commands default to the newest design file in `data/gold/` (`samples_v1.csv` until
-v2 is drawn); pass `--version` for another.
+The coding commands default to the newest design file in `data/gold/` (`samples_v2.csv` since
+2026-11-21); pass `--version` for another, such as `--version v1` for the pilot.
 
 **The xlsx sheet**
 - **Visible:** `id`, `title`, `abstract`, the 16 variables, `cannot_code` and `notes`.

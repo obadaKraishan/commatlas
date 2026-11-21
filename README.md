@@ -49,8 +49,8 @@ following:
   divisions, and methods. Its version 1.0 adds the decision rules the two pilot coders agreed
   on.
 - **A gold set** of 300 works and a 30-work pilot, seeded and weighted. Two coders have coded
-  the pilot, and their agreement is measured. The gold set is drawn again (v2) on the
-  population the language check settled.
+  the pilot, and their agreement is measured. The gold set was drawn again (v2) on the
+  population the language check settled, and its blank sheets are made for both coders.
 - **A coding kit** for the coders (S3b): spreadsheet sheets with a dropdown per variable, a
   check for returned sheets, a measure of two coders' agreement, and a coder guide
   ([docs/share/coder-guide.pdf](docs/share/coder-guide.pdf)).

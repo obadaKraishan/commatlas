@@ -6,6 +6,37 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed (codebook 1.0 final, 2026-11-21)
+- **Codebook 1.0, two sentences** before any gold sheet was made. The version stays 1.0; the
+  hash goes from `sha256:e3b6f6c0…278181de` (the first 1.0, under which no sheet was made and
+  nothing was coded) to `sha256:3741e213…08616d8a`.
+  - **`method_secondary_archival`** gets its own rule list: the rule every flag has, then
+    "Mark method_secondary_archival present only for empirical analysis of existing datasets
+    or of historical or archival records. An established approach not listed here, such as
+    doctrinal legal analysis, is method_other." It is the maintainer's decision of 2026-11-19,
+    which extends the coders' rule to the flag. The other flags keep their rule.
+  - **`unit_of_analysis`** says "articles and reviews with an English abstract", where it said
+    "in English with an abstract": the language check is on the abstract.
+- **The coder guide** is regenerated from the final codebook (US Letter, 13 pages).
+- **A detected language is named only when the corpus holds it.** A work found not English
+  gets py3langid's label in `tag_language` only for a language that OpenAlex declares for at
+  least 100 of the in-scope articles and reviews with an abstract, and `und` otherwise. The
+  library's label is kept as `library_language`, a guess, in `data/language_changes.csv`. Of
+  the 810 works that leave the population, 487 keep a name and 323 are `und`; no work changes
+  side of the English line. `normalize` refuses a changes file written before the rule.
+
+### Added (2026-11-21)
+- **`commatlas language names [--write]`** applies the naming rule to the language check's
+  per-work results without running the check again. It refuses to write when any work would
+  change side of the English line, and it writes `results/language_names.json` (counts only).
+- **Gold sample v2** (`data/gold/samples_v2.csv`, ids and weights). It holds 300 gold works
+  drawn from the population with the checked languages (189,516 works in 15 cells), with seed
+  20261111. The 30 pilot works of v1 are kept and left out of the frame. The allocation equals
+  the one computed beforehand from the language check's counts. The blank gold sheets for both
+  coders are made from it under the final codebook 1.0 (gitignored).
+- **The low-share review list** gains the v2 sample columns, and its gold-population counts use
+  the checked languages; every decision is kept.
+
 ### Changed (codebook 1.0, 2026-11-19)
 - **Codebook 1.0** (`codebooks/commatlas_v0.yaml`, the file name kept; hash
   `sha256:e3b6f6c0…278181de`, was `sha256:974d23ab…c1a3304`). Its provenance is
