@@ -137,6 +137,10 @@ abstract.
   - **The 810 works that leave:** 487 keep a name and 323 are `und`. The library guessed
     Chinese for 126 of the `und` works, Malay for 96, Russian for 67, and 16 other labels for
     34.
+  - **Version 1 keeps them `und`** (the maintainer, 2026-11-21). The rule is there so that
+    the dataset never names a language wrongly. The library's guess is in its own column, and
+    these works are outside the population, so no tag and no sample depends on their name. A
+    finer rule would be a later version of its own.
   - **The guess is kept** in `data/language_changes.csv`, as `library_language`; the counts are
     in `results/language_names.json`.
   - **What it does not change:** no work changes side of the English line, so the population
