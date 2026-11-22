@@ -55,6 +55,32 @@ def _values(unit: Sequence[str | None]) -> list[str]:
     return [v for v in unit if v not in (None, "")]
 
 
+#: One unit's part of alpha: the coincidences of each value with itself, summed, and the
+#: counts of its pairable values. Parts add up, so a resample sums them instead of recounting.
+Stats = tuple[float, Mapping[str, float]]
+
+
+def unit_stats(unit: Sequence[str | None]) -> Stats:
+    """A unit's part of alpha. A unit with fewer than two values contributes nothing."""
+    values = _values(unit)
+    m = len(values)
+    if m < 2:
+        return 0.0, {}
+    counts = Counter(values)
+    return sum(k * (k - 1) / (m - 1) for k in counts.values()), dict(counts)
+
+
+def combine_stats(parts: Iterable[Stats]) -> Stats:
+    """The sum of several units' parts: for example every topic indicator of one work."""
+    same = 0.0
+    totals: defaultdict[str, float] = defaultdict(float)
+    for s, counts in parts:
+        same += s
+        for code, k in counts.items():
+            totals[code] += k
+    return same, dict(totals)
+
+
 def alpha_nominal(units: Iterable[Sequence[str | None]]) -> float | None:
     """Krippendorff's alpha for nominal data.
 
@@ -66,17 +92,12 @@ def alpha_nominal(units: Iterable[Sequence[str | None]]) -> float | None:
     With n pairable values, n_c of them code c, and o_cc the coincidences of c with itself:
     alpha = ((n - 1) * sum(o_cc) - sum(n_c * (n_c - 1))) / (n * (n - 1) - sum(n_c * (n_c - 1))).
     """
-    same = 0.0
-    totals: defaultdict[str, float] = defaultdict(float)
-    for unit in units:
-        values = _values(unit)
-        m = len(values)
-        if m < 2:
-            continue
-        counts = Counter(values)
-        for code, k in counts.items():
-            totals[code] += k
-            same += k * (k - 1) / (m - 1)
+    return alpha_from_stats(unit_stats(u) for u in units)
+
+
+def alpha_from_stats(parts: Iterable[Stats]) -> float | None:
+    """Nominal alpha from units' parts (``unit_stats``); the same figure as ``alpha_nominal``."""
+    same, totals = combine_stats(parts)
     n = sum(totals.values())
     if n < 2:
         return None
@@ -174,12 +195,13 @@ def variable_agreement(
                 result.note, f"fewer than {MIN_POSITIVES} works marked present: no alpha"
             )
             return result
-    result.alpha = alpha_nominal(units)
+    parts = [unit_stats(u) for u in units]
+    result.alpha = alpha_from_stats(parts)
     if result.alpha is None:
         result.note = _join(result.note, "alpha not defined: no variation")
         return result
     result.low, result.high, result.resamples_defined = bootstrap(
-        lambda idx: alpha_nominal([units[i] for i in idx]), indices
+        lambda idx: alpha_from_stats(parts[i] for i in idx), indices
     )
     return result
 
@@ -219,9 +241,12 @@ class Comparison:
     differences: list[dict[str, str]] = field(default_factory=list)
     agreed_ids: list[str] = field(default_factory=list)
     settings: dict[str, Any] = field(default_factory=dict)
+    #: The works compared, in coder_1's order. Never written out.
+    compared_ids: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         out = asdict(self)
+        out.pop("compared_ids")
         out.pop("differences")
         out["differences"] = {
             "rows": len(self.differences),
@@ -342,6 +367,7 @@ def compare(
         pairs=pairs,
         differences=differences,
         agreed_ids=[w for w in works if w not in differing],
+        compared_ids=works,
         settings={
             "alpha": "Krippendorff's alpha, nominal",
             "interval": f"bootstrap percentile {LEVEL:.0%}, resampling works",
@@ -374,10 +400,14 @@ def topic_agreement(
         if r.either_present:
             per_topic.append(asdict(r))
 
-    def pooled(idx: Sequence[int]) -> float | None:
-        return alpha_nominal(
-            [(indicator(t, sets_1[i]), indicator(t, sets_2[i])) for i in idx for t in topics]
-        )
+    # One part per work: the sum over every topic indicator of that work.
+    parts = [
+        combine_stats(unit_stats((indicator(t, a), indicator(t, b))) for t in topics)
+        for a, b in zip(sets_1, sets_2, strict=True)
+    ]
+
+    def pooled(idx: Iterable[int]) -> float | None:
+        return alpha_from_stats(parts[i] for i in idx)
 
     alpha = pooled(range(n)) if n else None
     low = high = None
@@ -399,6 +429,230 @@ def topic_agreement(
         },
         "per_topic": per_topic,
     }
+
+
+# -- weights, distributions and the spread of differences (the gold set) -----------------------
+
+
+def paired_codes(
+    sheet_1: Sequence[Mapping[str, str]],
+    sheet_2: Sequence[Mapping[str, str]],
+    ids: Sequence[str],
+    codebook: Any,
+) -> dict[str, list[tuple[str | None, str | None]]]:
+    """Per variable, the (coder_1, coder_2) codes of the given works, in their order. A value
+    that is not one of its variable's codes is None, as in ``compare``."""
+    rows = [{r["id"]: r for r in s if r.get("id")} for s in (sheet_1, sheet_2)]
+    out = {}
+    for v in codebook.variables:
+        codes = set(v.codes)
+
+        def cell(k: int, w: str, name: str = v.name, codes: set[str] = codes) -> str | None:
+            value = rows[k][w].get(name) or ""
+            return value if value in codes else None
+
+        out[v.name] = [(cell(0, w), cell(1, w)) for w in ids]
+    return out
+
+
+def design_cell(row: Mapping[str, str]) -> str:
+    """A design row's stratum: its ``cell`` column, or its quartile group and decade."""
+    return row.get("cell") or "/".join(row.get(k, "") for k in ("quartile_group", "decade"))
+
+
+def stratified_indices(
+    cells: Sequence[str], resamples: int = RESAMPLES, seed: int = SEED
+) -> list[list[int]]:
+    """Bootstrap resamples that keep every cell's size: within each cell, its works are drawn
+    with replacement. This follows a stratified sample such as the gold set."""
+    groups: defaultdict[str, list[int]] = defaultdict(list)
+    for i, c in enumerate(cells):
+        groups[c].append(i)
+    rng = random.Random(seed)
+    out = []
+    for _ in range(resamples):
+        idx: list[int] = []
+        for c in sorted(groups):
+            members = groups[c]
+            idx.extend(members[rng.randrange(len(members))] for _ in members)
+        out.append(idx)
+    return out
+
+
+def weighted_share(
+    hits: Sequence[bool | None], weights: Sequence[float], idx: Iterable[int]
+) -> float | None:
+    """The weighted share of True among the works of ``idx`` whose hit is not None."""
+    num = den = 0.0
+    for i in idx:
+        if hits[i] is None:
+            continue
+        num += weights[i] * hits[i]
+        den += weights[i]
+    return num / den if den else None
+
+
+def weighted_agreement(
+    sheet_1: Sequence[Mapping[str, str]],
+    sheet_2: Sequence[Mapping[str, str]],
+    comparison: Comparison,
+    codebook: Any,
+    design: Sequence[Mapping[str, str]],
+    *,
+    resamples: int = RESAMPLES,
+    seed: int = SEED,
+) -> dict[str, Any]:
+    """Percent agreement with the design weights: an estimate for the population the sample
+    was drawn from, beside the unweighted figure. Each work counts with its design weight
+    (cell population over cell sample). The interval resamples works within each cell.
+
+    The works left out (``cannot_code``) take their weight with them, so the estimate is for
+    the works that can be coded."""
+    ids = comparison.compared_ids
+    by_id = {r["id"]: r for r in design}
+    if not ids or any(not (by_id.get(w) or {}).get("weight") for w in ids):
+        return {"note": "not computed: a compared work has no design weight"}
+    weights = [float(by_id[w]["weight"]) for w in ids]
+    cells = [design_cell(by_id[w]) for w in ids]
+    indices = stratified_indices(cells, resamples, seed)
+    units = paired_codes(sheet_1, sheet_2, ids, codebook)
+    unweighted = {r.variable: r.percent for r in comparison.variables}
+
+    def figure(hits: Sequence[bool | None]) -> dict[str, Any]:
+        value = weighted_share(hits, weights, range(len(ids)))
+        low, high, _ = bootstrap(lambda idx: weighted_share(hits, weights, idx), indices)
+        return {"weighted": value, "low": low, "high": high}
+
+    variables = []
+    for v, pairs in units.items():
+        hits = [None if a is None or b is None else a == b for a, b in pairs]
+        variables.append({"variable": v, "percent": unweighted.get(v), **figure(hits)})
+    rows = [{r["id"]: r for r in s if r.get("id")} for s in (sheet_1, sheet_2)]
+    sets = [topic_set(rows[0][w]) == topic_set(rows[1][w]) for w in ids]
+    total, squares = sum(weights), sum(w * w for w in weights)
+    return {
+        "works": len(ids),
+        "cells": len(set(cells)),
+        "weight_total": total,
+        "effective_works": total * total / squares,
+        "weights": "the design weight of each work: its cell's population over its cell's sample",
+        "interval": f"bootstrap percentile {LEVEL:.0%}, resampling works within each cell",
+        "resamples": resamples,
+        "seed": seed,
+        "variables": variables,
+        "topic_sets_exact": {"percent": sum(sets) / len(sets), **figure(sets)},
+    }
+
+
+def code_distributions(
+    sheet_1: Sequence[Mapping[str, str]],
+    sheet_2: Sequence[Mapping[str, str]],
+    comparison: Comparison,
+    codebook: Any,
+) -> dict[str, list[dict[str, Any]]]:
+    """Each coder's count of every code, per variable, over the works compared, side by side
+    and in codebook order (a code neither coder used shows 0). A value that is not a code is
+    counted under "not a code"."""
+    units = paired_codes(sheet_1, sheet_2, comparison.compared_ids, codebook)
+    out = {}
+    for v in codebook.variables:
+        c1 = Counter(a for a, _ in units[v.name])
+        c2 = Counter(b for _, b in units[v.name])
+        rows = [{"code": c, CODERS[0]: c1.get(c, 0), CODERS[1]: c2.get(c, 0)} for c in v.codes]
+        if c1.get(None) or c2.get(None):
+            rows.append({"code": "not a code", CODERS[0]: c1[None], CODERS[1]: c2[None]})
+        out[v.name] = rows
+    return out
+
+
+def difference_spread(
+    sheet_1: Sequence[Mapping[str, str]],
+    sheet_2: Sequence[Mapping[str, str]],
+    comparison: Comparison,
+) -> dict[str, Any]:
+    """How the differing cells spread over the works compared: how many works differ on 0, 1,
+    2, or 3 or more of the variables, cell by cell. Also how many works agree on everything
+    once the topics are read as a set, where a difference only in the order of the secondary
+    topics does not count."""
+    per_work = Counter(d["id"] for d in comparison.differences)
+    variables = defaultdict(set)
+    for d in comparison.differences:
+        variables[d["id"]].add(d["variable"])
+    ids = comparison.compared_ids
+    histogram = Counter(per_work.get(w, 0) for w in ids)
+    rows = [{r["id"]: r for r in s if r.get("id")} for s in (sheet_1, sheet_2)]
+    as_set = sum(
+        1
+        for w in ids
+        if variables[w] <= set(TOPIC_VARIABLES[1:])
+        and topic_set(rows[0][w]) == topic_set(rows[1][w])
+    )
+    return {
+        "works": len(ids),
+        "differing_cells": sum(per_work.values()),
+        "works_by_differing_cells": {
+            "0": histogram.get(0, 0),
+            "1": histogram.get(1, 0),
+            "2": histogram.get(2, 0),
+            "3_or_more": sum(n for k, n in histogram.items() if k >= 3),
+        },
+        "histogram": {str(k): n for k, n in sorted(histogram.items())},
+        "agreed_on_everything": histogram.get(0, 0),
+        "agreed_on_everything_topics_as_a_set": as_set,
+    }
+
+
+def beside(earlier: Mapping[str, Any], now: Mapping[str, Any]) -> dict[str, Any]:
+    """An earlier agreement record (the pilot) beside this one, variable by variable."""
+
+    def side(r: Mapping[str, Any] | None) -> dict[str, Any] | None:
+        if r is None:
+            return None
+        keys = ("rows", "percent", "alpha", "low", "high")
+        return {"works" if k == "rows" else k: r.get(k) for k in keys}
+
+    def topics(t: Mapping[str, Any]) -> dict[str, Any]:
+        n = t.get("works") or 0
+        return {
+            "works": n,
+            "percent": t["exact_match"] / n if n else None,
+            "alpha": t.get("pooled_alpha"),
+            "low": t.get("pooled_low"),
+            "high": t.get("pooled_high"),
+        }
+
+    old = {v["variable"]: v for v in earlier.get("variables", [])}
+    rows = [
+        {"variable": v["variable"], "earlier": side(old.get(v["variable"])), "now": side(v)}
+        for v in now["variables"]
+    ]
+    rows.append(
+        {
+            "variable": "topics as a set (exact match; pooled alpha)",
+            "earlier": topics(earlier["topics"]) if earlier.get("topics") else None,
+            "now": topics(now["topics"]),
+        }
+    )
+    return {
+        "earlier": {k: earlier.get(k) for k in ("design", "sample", "codebook", "works")},
+        "now": {k: now.get(k) for k in ("design", "sample", "codebook", "works")},
+        "rows": rows,
+    }
+
+
+BLIND = (
+    "Blind: no work id is written, and no discussion workbook is made, until both coders' "
+    "recheck copies are scored. Works left out are counted by reason."
+)
+
+
+def blind_record(record: dict[str, Any]) -> dict[str, Any]:
+    """The record without a work id: the works left out become counts by reason."""
+    left_out = record.get("left_out") or []
+    reasons = Counter(item["reason"] for item in left_out)
+    record["left_out"] = {"works": len(left_out), "by_reason": dict(sorted(reasons.items()))}
+    record["blind"] = BLIND
+    return record
 
 
 # -- the discussion workbook -----------------------------------------------------------------
@@ -542,12 +796,17 @@ def _f(x: float | None, spec: str = ".2f") -> str:
     return "n/a" if x is None else format(x, spec)
 
 
-def summary_lines(c: Comparison) -> list[str]:
-    """The printed summary: counts and figures only, never a title, an abstract or a note."""
+def summary_lines(c: Comparison, *, blind: bool = False) -> list[str]:
+    """The printed summary: counts and figures only, never a title, an abstract or a note.
+    ``blind`` prints the works left out as counts by reason, without their ids."""
     out = [
         f"sample {c.sample}: {c.works} works coded by both coders; {len(c.left_out)} left out",
     ]
-    out += [f"  left out: {item['id']} ({item['reason']})" for item in c.left_out]
+    if blind:
+        reasons = Counter(item["reason"] for item in c.left_out)
+        out += [f"  left out: {n} ({reason})" for reason, n in sorted(reasons.items())]
+    else:
+        out += [f"  left out: {item['id']} ({item['reason']})" for item in c.left_out]
     out.append(f"  {'variable':<34}{'rows':>5}{'agree':>8}{'alpha':>8}  {'95% interval':<16}note")
     for r in c.variables:
         interval = f"[{_f(r.low)}, {_f(r.high)}]" if r.low is not None else ""
@@ -570,10 +829,11 @@ def summary_lines(c: Comparison) -> list[str]:
     )
     for p in t["per_topic"]:
         alpha = _f(p["alpha"]) if p["alpha"] is not None else "-"
+        interval = f" [{_f(p['low'])}, {_f(p['high'])}]" if p.get("low") is not None else ""
         out.append(
-            f"    {p['variable']:<28} coder_1 {p['coder_1_present']:>2}  coder_2 "
-            f"{p['coder_2_present']:>2}  both {p['both_present']:>2}  either "
-            f"{p['either_present']:>2}  alpha {alpha}"
+            f"    {p['variable']:<28} coder_1 {p['coder_1_present']:>3}  coder_2 "
+            f"{p['coder_2_present']:>3}  both {p['both_present']:>3}  either "
+            f"{p['either_present']:>3}  alpha {alpha}{interval}"
         )
     for v, rows in c.pairs.items():
         total = sum(r["works"] for r in rows)
@@ -585,6 +845,55 @@ def summary_lines(c: Comparison) -> list[str]:
         f"  differences: {d['rows']} rows on {d['works_with_a_difference']} works; "
         f"{d['works_agreed_on_everything']} works agreed on everything"
     )
+    return out
+
+
+def extra_lines(record: Mapping[str, Any]) -> list[str]:
+    """The printed weighted figures, the spread of differences, the code distributions of the
+    variables that are not flags, and the earlier record beside: counts and figures only."""
+    out = []
+    w = record.get("weighted") or {}
+    if w.get("variables"):
+        out.append(
+            f"  weighted percent agreement ({w['works']} works in {w['cells']} cells; "
+            f"effective works {w['effective_works']:.0f}): unweighted, weighted [95%]"
+        )
+        for r in [*w["variables"], {"variable": "topic sets, exact", **w["topic_sets_exact"]}]:
+            out.append(
+                f"    {r['variable']:<34}{_f(r['percent'], '.1%'):>7}{_f(r['weighted'], '.1%'):>8}"
+                f"  [{_f(r['low'], '.1%')}, {_f(r['high'], '.1%')}]"
+            )
+    elif w.get("note"):
+        out.append(f"  weighted percent agreement: {w['note']}")
+    s = record.get("spread")
+    if s:
+        g = s["works_by_differing_cells"]
+        out.append(
+            f"  works by differing cells: 0: {g['0']}, 1: {g['1']}, 2: {g['2']}, 3 or more: "
+            f"{g['3_or_more']} ({s['differing_cells']} cells on {s['works']} works); agreed on "
+            f"everything with the topics as a set: {s['agreed_on_everything_topics_as_a_set']}"
+        )
+    for v, rows in (record.get("distributions") or {}).items():
+        if v.startswith(METHOD_PREFIX):
+            continue
+        used = [r for r in rows if r[CODERS[0]] or r[CODERS[1]]]
+        out.append(f"  {v}, codes used (coder_1, coder_2):")
+        out += [f"    {r['code']:<30}{r[CODERS[0]]:>5}{r[CODERS[1]]:>6}" for r in used]
+    b = record.get("beside")
+    if b:
+        e = b["earlier"]
+        out.append(
+            f"  beside {e.get('sample')} ({e.get('design')}, {e.get('works')} works): earlier "
+            "works, percent, alpha | now works, percent, alpha [95%]"
+        )
+        for r in b["rows"]:
+            old, new = r["earlier"] or {}, r["now"]
+            out.append(
+                f"    {r['variable'][:34]:<34}{old.get('works') or '-':>4}"
+                f"{_f(old.get('percent'), '.0%'):>6}{_f(old.get('alpha')):>6} |"
+                f"{new['works']:>4}{_f(new['percent'], '.0%'):>6}{_f(new['alpha']):>6}"
+                f"  [{_f(new['low'])}, {_f(new['high'])}]"
+            )
     return out
 
 

@@ -2,6 +2,7 @@
 
 import csv
 import json
+import re
 
 import pytest
 
@@ -350,3 +351,167 @@ def test_the_consensus_codes_of_a_filled_workbook(tmp_path, monkeypatch, capsys)
     assert (
         out.read_text(encoding="utf-8").splitlines()[0] == "id,variable,coder_1,coder_2,agreed_code"
     )
+
+
+# -- the gold-set additions: parts, weights, distributions, spread, beside, blind ---------------
+
+
+def test_the_parts_of_alpha_add_up_to_alpha_nominal():
+    from commatlas.agreement import alpha_from_stats, combine_stats, unit_stats
+
+    units = [("a", "a"), ("a", "b"), ("b", "b"), ("c", "c"), ("a", None), ("c", "b")] * 4
+    assert alpha_from_stats(unit_stats(u) for u in units) == alpha_nominal(units)
+    three = [("a", "a", "b"), ("b", "b", "b"), ("a", "c", None), ("c", "c", "c")]
+    assert alpha_from_stats(unit_stats(u) for u in three) == pytest.approx(alpha_nominal(three))
+    # Combining a work's parts (for example its topic indicators) changes nothing.
+    pooled = [combine_stats(unit_stats(u) for u in units[i : i + 3]) for i in (0, 3)]
+    assert alpha_from_stats(pooled) == alpha_nominal(units[:6])
+    assert unit_stats(("a", None)) == (0.0, {})
+
+
+def test_the_weighted_share_worked_out_by_hand():
+    from commatlas.agreement import weighted_share
+
+    # Works 0, 1 and 2 count (work 3 has no pair): (1 + 2) / (1 + 3 + 2) = 0.5.
+    assert weighted_share([True, False, True, None], [1, 3, 2, 5], range(4)) == 0.5
+    assert weighted_share([None], [1], [0]) is None
+
+
+def test_stratified_resamples_keep_every_cell_and_its_size():
+    from commatlas.agreement import stratified_indices
+
+    cells = ["a", "b", "a", "b", "b"]
+    draws = stratified_indices(cells, 40, 7)
+    assert draws == stratified_indices(cells, 40, 7) and draws != stratified_indices(cells, 40, 8)
+    for idx in draws:
+        assert sorted(cells[i] for i in idx) == ["a", "a", "b", "b", "b"]
+
+
+def _gold_like(variables):
+    """Synthetic sheets: W1 to W6 as in _sheets, plus W7, which differs only in the order of
+    its secondary topics."""
+    ids = [f"W{i}" for i in range(1, 7)]
+    one, two = _sheets(variables, ids)
+    order = dict(primary_topic="journalism", secondary_topic_2="political")
+    one.append({"id": "W7", **_coded(variables, secondary_topic_1="health", **order)})
+    two.append({"id": "W7", **_coded(variables, secondary_topic_1="political")})
+    two[-1]["secondary_topic_2"] = "health"
+    two[-1]["primary_topic"] = "journalism"
+    return one, two
+
+
+def test_weights_distributions_and_the_spread(monkeypatch):
+    from commatlas.agreement import code_distributions, difference_spread, weighted_agreement
+
+    monkeypatch.chdir(ROOT)
+    cb = load(DEFAULT_CODEBOOK)
+    one, two = _gold_like(coding_columns(cb))
+    c = compare(one, two, cb, sample="gold", codebook_label=label(cb), resamples=20, seed=1)
+    assert c.compared_ids == ["W1", "W2", "W3", "W5", "W7"]
+    weight = {"W1": 1, "W2": 3, "W3": 1, "W4": 9, "W5": 5, "W6": 9, "W7": 2}
+    design = [
+        {"id": w, "quartile_group": "Q1" if w < "W4" else "Q2", "decade": "2010s", "weight": str(x)}
+        for w, x in weight.items()
+    ]
+    w = weighted_agreement(one, two, c, cb, design, resamples=50, seed=2)
+    by = {r["variable"]: r for r in w["variables"]}
+    # primary_topic differs only on W2 (weight 3 of 12): unweighted 4 of 5, weighted 9 / 12.
+    assert by["primary_topic"]["percent"] == 0.8
+    assert by["primary_topic"]["weighted"] == pytest.approx(9 / 12)
+    assert by["primary_topic"]["low"] <= by["primary_topic"]["weighted"] <= 1.0
+    assert w["works"] == 5 and w["cells"] == 2 and w["weight_total"] == 12
+    assert w["topic_sets_exact"]["weighted"] == 1.0  # W2 and W7 swap the same topics
+    assert "no design weight" in weighted_agreement(one, two, c, cb, design[:2])["note"]
+
+    dist = code_distributions(one, two, c, cb)
+    topics = {r["code"]: (r["coder_1"], r["coder_2"]) for r in dist["primary_topic"]}
+    assert topics["health"] == (3, 4) and topics["political"] == (1, 0)
+    assert topics["journalism"] == (1, 1) and topics["methods"] == (0, 0)
+    assert len(dist["primary_topic"]) == len(cb.variables[0].codes)
+
+    s = difference_spread(one, two, c)
+    # W1 and W5 agree; W7 differs on 2 cells (the order only); W2 on 2; W3 on 3.
+    assert s["works_by_differing_cells"] == {"0": 2, "1": 0, "2": 2, "3_or_more": 1}
+    assert s["agreed_on_everything"] == 2 and s["agreed_on_everything_topics_as_a_set"] == 3
+    assert s["differing_cells"] == 7
+
+
+def test_the_pilot_beside_and_the_blind_record(monkeypatch):
+    from commatlas.agreement import beside, blind_record
+
+    monkeypatch.chdir(ROOT)
+    cb = load(DEFAULT_CODEBOOK)
+    one, two = _gold_like(coding_columns(cb))
+    c = compare(one, two, cb, sample="gold", codebook_label=label(cb), resamples=20, seed=1)
+    now = {"design": "samples_v9.csv", **c.to_dict()}
+    earlier = {
+        "design": "samples_v8.csv",
+        "sample": "pilot",
+        "works": 29,
+        "variables": [{"variable": "primary_topic", "rows": 29, "percent": 0.9, "alpha": 0.8}],
+        "topics": {"works": 29, "exact_match": 29, "pooled_alpha": 1.0},
+    }
+    b = beside(earlier, now)
+    first, last = b["rows"][0], b["rows"][-1]
+    assert first["earlier"] == {
+        "works": 29,
+        "percent": 0.9,
+        "alpha": 0.8,
+        "low": None,
+        "high": None,
+    }
+    assert first["now"]["works"] == 5 and first["now"]["percent"] == 0.8
+    assert b["rows"][1]["earlier"] is None  # not in the earlier record
+    assert last["earlier"]["percent"] == 1.0 and last["now"]["percent"] == 1.0
+    assert b["earlier"]["sample"] == "pilot" and b["now"]["design"] == "samples_v9.csv"
+
+    record = blind_record(now)
+    assert record["left_out"] == {
+        "works": 2,
+        "by_reason": {
+            "coder_1: coded; coder_2: blank": 1,
+            "coder_1: not_english; coder_2: not_english": 1,
+        },
+    }
+    assert "Blind" in record["blind"]
+    assert not re.search(r"\bW\d+\b", json.dumps(record))
+
+
+def test_cli_coding_agree_blind_writes_no_id_and_no_workbook(tmp_path, monkeypatch, capsys):
+    data = kit(tmp_path, monkeypatch)
+    cb = load(DEFAULT_CODEBOOK)
+    variables = coding_columns(cb)
+    master = sheet(data / "interim" / "coding" / "gold_v0.csv")
+    one = [dict(r, **_coded(variables), coder="AB") for r in master]
+    two = [dict(r, **_coded(variables), coder="CD") for r in master]
+    two[0].update(primary_topic="political")
+    blank = {v: ("absent" if v.startswith("method_") else "") for v in variables}
+    two[1].update(blank, cannot_code="no_usable_abstract")
+    a, b = tmp_path / "gold_v0_AB.csv", tmp_path / "gold_v0_CD.csv"
+    _write(a, one)
+    _write(b, two)
+    pilot = tmp_path / "pilot.json"
+    pilot.write_text(
+        json.dumps({"sample": "pilot", "variables": [], "topics": None}), encoding="utf-8"
+    )
+    out = tmp_path / "results" / "agree.json"
+    args = ["--data-dir", str(data), "coding", "agree", str(a), str(b), "--json", str(out)]
+    extra = ["--blind", "--blocks", "2", "--beside", str(pilot), "--resamples", "30"]
+    assert main([*args, *extra, "--permutations", "30", "--seed", "5"]) == 0
+    printed = capsys.readouterr().out
+    text = out.read_text(encoding="utf-8")
+    ids = {r["id"] for r in master}
+    for where in (printed, text):
+        assert not ids & set(re.findall(r"\bW\d+\b", where))
+        assert "Invented" not in where and "AB" not in where.replace("ABSENT", "")
+    assert "left out: 1 (coder_1: coded; coder_2: no_usable_abstract)" in printed
+    assert "order check: 2 blocks" in printed and "blind: no discussion workbook" in printed
+    record = json.loads(text)
+    assert record["left_out"] == {
+        "works": 1,
+        "by_reason": {"coder_1: coded; coder_2: no_usable_abstract": 1},
+    }
+    assert record["sheets_same_ids"] and record["sheets_same_order"]
+    assert {"weighted", "distributions", "spread", "beside", "order", "blind"} <= set(record)
+    assert record["order"]["works_coded_by_both"] == 5
+    assert not (data / "interim" / "coding" / "gold_v0_differences.xlsx").exists()

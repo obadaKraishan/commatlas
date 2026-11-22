@@ -772,14 +772,31 @@ def cmd_coding_agree(args: argparse.Namespace, paths: Paths) -> int:
     """Agreement between two coders' sheets of one sample (provisional; see
     ``commatlas.agreement``): a tracked JSON of ids, codes and counts, a printed summary, and
     the coders' discussion workbook in data/interim/coding/ (gitignored, with titles and
-    abstracts). Nothing is printed but ids, codes and counts."""
+    abstracts). Nothing is printed but ids, codes and counts.
+
+    The JSON also holds the weighted percent agreement, each coder's code distributions, the
+    spread of differences over works, an earlier record beside this one (``--beside``) and the
+    order check (``--blocks``). ``--blind`` writes no work id and no workbook, for the time
+    before the coders may see where they differ."""
     import hashlib
 
     import reliacode
 
-    from commatlas.agreement import compare, summary_lines, write_differences
+    from commatlas.agreement import (
+        beside,
+        blind_record,
+        code_distributions,
+        compare,
+        difference_spread,
+        extra_lines,
+        summary_lines,
+        weighted_agreement,
+        write_differences,
+    )
     from commatlas.codebook import label
     from commatlas.coding import CodingError, check_rows, read_design, read_sheet
+    from commatlas.order_effects import order_check
+    from commatlas.order_effects import summary_lines as order_lines
 
     version = _version(args, paths)
     files = [Path(args.coder_1), Path(args.coder_2)]
@@ -787,7 +804,8 @@ def cmd_coding_agree(args: argparse.Namespace, paths: Paths) -> int:
         codebook = _codebook(args)
         sheets = [read_sheet(f) for f in files]
         design = read_design(paths.data / "gold" / f"samples_{version}.csv")
-    except (reliacode.CodebookError, CodingError, OSError) as exc:
+        earlier = json.loads(Path(args.beside).read_text(encoding="utf-8")) if args.beside else None
+    except (reliacode.CodebookError, CodingError, OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_INPUT
     current = label(codebook)
@@ -815,14 +833,54 @@ def cmd_coding_agree(args: argparse.Namespace, paths: Paths) -> int:
     )
     for name, digest in zip(("coder_1", "coder_2"), hashes, strict=True):
         print(f"{name}: sheet sha256 {digest[:12]}…")
-    for line in summary_lines(result):
+    ids = [[r["id"] for r in s if r.get("id")] for s in sheets]
+    record = {
+        "design": f"samples_{version}.csv",
+        **result.to_dict(),
+        "sheets_same_ids": set(ids[0]) == set(ids[1]),
+        "sheets_same_order": ids[0] == ids[1],
+    }
+    sampled = [r for r in design if r.get("sample") == sample]
+    record["weighted"] = weighted_agreement(
+        sheets[0],
+        sheets[1],
+        result,
+        codebook,
+        sampled,
+        resamples=args.resamples,
+        seed=args.seed,
+    )
+    record["distributions"] = code_distributions(sheets[0], sheets[1], result, codebook)
+    record["spread"] = difference_spread(sheets[0], sheets[1], result)
+    if earlier is not None:
+        record["beside"] = beside(earlier, record)
+    if args.blocks:
+        record["order"] = order_check(
+            sheets[0],
+            sheets[1],
+            codebook,
+            blocks=args.blocks,
+            resamples=args.resamples,
+            permutations=args.permutations,
+            seed=args.seed,
+        )
+    if args.blind:
+        blind_record(record)
+    for line in summary_lines(result, blind=args.blind):
         print(line)
+    for line in extra_lines(record):
+        print(line)
+    if "order" in record:
+        for line in order_lines(record["order"]):
+            print(line)
     out = Path(args.json) if args.json else paths.results / f"{sample}_{version}_agreement.json"
-    record = {"design": f"samples_{version}.csv", **result.to_dict()}
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"wrote {out} (ids, codes and counts)")
-    if args.no_differences:
+    kind = "codes and counts, no work id" if args.blind else "ids, codes and counts"
+    print(f"wrote {out} ({kind})")
+    if args.no_differences or args.blind:
+        if args.blind:
+            print("blind: no discussion workbook is made until both recheck copies are scored")
         return 0
     coding = paths.interim / "coding"
     target = (
@@ -1986,6 +2044,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--force", action="store_true", help="replace an existing discussion workbook")
     p.add_argument("--resamples", type=int, default=2000, help="bootstrap resamples (2000)")
     p.add_argument("--seed", type=int, default=20261111, help="bootstrap seed (20261111)")
+    p.add_argument(
+        "--blind",
+        action="store_true",
+        help="no work id in the JSON or the printout, and no discussion workbook",
+    )
+    p.add_argument(
+        "--blocks", type=int, default=0, help="the order check, with this many blocks (off: 0)"
+    )
+    p.add_argument("--permutations", type=int, default=2000, help="order-check permutations")
+    p.add_argument("--beside", help="an earlier agreement JSON (the pilot's) to show beside")
     p.set_defaults(func=cmd_coding_agree)
 
     p = csub.add_parser(
