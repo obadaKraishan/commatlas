@@ -6,6 +6,49 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added (gold agreement and the recheck, 2026-11-22)
+- **`commatlas coding agree --blind`** writes no work id in the JSON or the printout, and no
+  discussion workbook. The works left out become counts by reason. It is for the time
+  before the coders may see where they differ.
+- **More figures in the agreement record:**
+  - the percent agreement with the design weights, an estimate for the population, with a
+    bootstrap interval that resamples works within each design cell
+  - each coder's count of every code, per variable
+  - how the differing cells spread over works (0, 1, 2, 3 or more), and how many works agree
+    on everything once the topics are read as a set
+  - same-ids and same-order checks of the two sheets
+  - `--beside JSON` puts an earlier record, such as the pilot's, beside this one
+- **The order check, `coding agree --blocks N`** (`commatlas.order_effects`). It splits the
+  sheets' shared order into N blocks and gives, per block:
+  - the agreement on `primary_topic`, `primary_method`, `empirical` and the topics as a set
+  - each coder's share of `other`, the share with no secondary topic, the mean number of
+    flags present, and the `cannot_code` count
+  - Wilson and bootstrap intervals, and a seeded permutation test of the range across
+    blocks, Holm-adjusted
+- **`commatlas coding recheck`** (`commatlas.recheck`). It draws, with a seed, the same works
+  for both coders from those both coded with no problem in either sheet. It writes:
+  - the tracked design file `data/gold/recheck_<sample>_<version>.csv` (ids, seed, each
+    coder's order, the date)
+  - one blank copy per coder, in a new order, named
+    `DO-NOT-OPEN-BEFORE-<date>_<sample>_<version>_recheck_XX.xlsx`, with a read-me line on
+    its about sheet
+
+  It never replaces a copy that holds a code.
+- **`commatlas coding recheck-score`** sets one coder's gold sheet against the same coder's
+  recheck copy: percent agreement and alpha per variable, and the topics as a set, as figures
+  and counts. It refuses sheets of two different coders, or a copy in another coder's order.
+- **`coding check --design`** checks a sheet against another design file, such as the
+  recheck's.
+- **`write_xlsx(about_lines=…)`** puts lines at the top of a sheet's about tab.
+- **The gold v2 agreement (provisional, blind)** on the 294 works both coders coded, in
+  `results/gold_v2_agreement.json`, and the recheck design for 30 works, in
+  `data/gold/recheck_gold_v2.csv`.
+
+### Changed (2026-11-22)
+- **The bootstrap sums each unit's part of alpha** (`unit_stats`, `alpha_from_stats`), with
+  no recounting. The figures do not change: the pilot recomputes to the same record.
+- **The per-topic lines of the printout** show the bootstrap interval.
+
 ### Changed (codebook 1.0 final, 2026-11-21)
 - **Codebook 1.0, two sentences** before any gold sheet was made. The version stays 1.0; the
   hash goes from `sha256:e3b6f6c0…278181de` (the first 1.0, under which no sheet was made and

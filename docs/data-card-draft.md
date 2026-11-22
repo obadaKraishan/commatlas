@@ -212,6 +212,23 @@ so later releases can add fields without a new download:
 A separate **reliability table** gives, for each tag, Krippendorff's alpha against the gold
 set and the PPI-corrected prevalence (via reliacode). A tag below alpha 0.70 is not released.
 
+**The gold set (in progress).** It is 300 works, a seeded sample stratified by SJR quartile
+and decade (sample v2), coded by two people under codebook 1.0.
+- **Coding.** Each coder coded the 300 works alone, in one long sitting, and both returned
+  their sheets on 2026-11-22.
+- **The works left out.** Both left out the same 6 works, with the same reasons: 4 without a
+  usable abstract, 1 whose abstract is not in English, and 1 other. So 294 works are
+  compared.
+- **The agreement.** The two coders' agreement on those works is measured and kept as codes
+  and counts. It is provisional: CommAtlas computes it until reliacode's reliability module
+  can, and the two must then match.
+- **The order of the sheet.** A check by blocks of 100 found no change beyond chance.
+- **Next.**
+  - From 2026-11-28, each coder codes 30 of the works again, alone and in a new order, to
+    measure how steady one person's coding is.
+  - Then the two coders talk through the works on which they differ and agree on a code for
+    each. Those agreed codes are the final gold file the model's tags are measured against.
+
 ## Licenses
 | Part | License |
 |---|---|
@@ -280,6 +297,9 @@ The S1 comparison that led to this choice is below.
 - **Abstract coverage** varies by year and publisher, and the open-license share decides how
   many abstracts the release can ship.
 - **Counts drift:** OpenAlex changes daily, so each release records its harvest dates.
+- **The gold set was coded in one long sitting per coder.** A check by blocks of the sheet's
+  order found no change beyond chance, and a recheck of 30 works measures each coder's own
+  consistency.
 
 ## Ethics
 - No human subjects; all data is published bibliographic metadata.

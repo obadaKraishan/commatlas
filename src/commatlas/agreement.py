@@ -12,7 +12,11 @@ can compute it, every figure is computed again with reliacode, and the two must 
 
 **Reading the figures.** On a pilot of about 30 works every figure is rough: the intervals are
 wide, and a rare code may appear only a few times. A figure here is a description, not a
-pass or a fail; the alpha 0.70 bar belongs to the gold set.
+pass or a fail; the alpha 0.70 bar is for the model's tags against the final gold codes.
+
+**The gold set** adds the weighted percent agreement (the design weights), each coder's code
+counts, how the differing cells spread over works, an earlier record beside (the pilot), and
+a blind record without work ids, for the time before the coders may see where they differ.
 
 Nothing here reads or returns a title, an abstract or a note's text: only ids, codes and
 counts. The coders are ``coder_1`` and ``coder_2``, never their initials.

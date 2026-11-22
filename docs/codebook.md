@@ -173,7 +173,7 @@ the pilot revises the codebook first.
      guide is in `docs/share/obsolete/`.
    - **Final (2026-11-21).** Two sentences were added before any gold sheet was made (see the
      top), and the guide was regenerated from the final codebook (13 pages).
-5. **Gold coding** (next).
+5. **Gold coding.**
    - **The sheets: made on 2026-11-21.** The v2 draw wrote the blank gold sheet, `gold_v2.csv`,
      under the final codebook 1.0. `commatlas coding sheet --sample gold --version v2 --coder
      XX` then wrote each coder's xlsx, with the same 300 works in the same order and the
@@ -182,6 +182,19 @@ the pilot revises the codebook first.
      changes again.
    - **Coding.** Both coders code the 300 gold works independently.
    - **Checking.** `commatlas coding check FILE --version v2 --complete` checks each.
+   - **Returned on 2026-11-22.**
+     - **How it was coded.** Each coder coded the 300 works alone, in one long sitting. That is
+       a fact about this gold set: a long sitting can leave a trace along the order, and a
+       coder's own consistency caps any agreement measured against that coder. Hence the
+       order check and the recheck in step 6.
+     - **The check.** Both sheets pass `coding check --version v2 --complete`: every cell is
+       coded and there is no problem. They hold the same 300 works, in the same order, under
+       the final 1.0 hash.
+     - **The works left out.** Both coders marked the same 6 works in `cannot_code`, with the
+       same reasons: 4 `no_usable_abstract`, 1 `not_english` and 1 `other`. So 294 works are
+       compared, and no work was marked by one coder and coded by the other.
+     - **The returned sheets are never changed.** Their SHA-256 hashes are recorded when they
+       come back and checked again after each step.
 6. **Reliability.** Krippendorff's alpha (nominal), through reliacode.
    - **For now, provisional.** reliacode has no reliability module yet, so `coding agree`
      computes agreement inside CommAtlas (`src/commatlas/agreement.py`, no new dependency):
@@ -197,9 +210,55 @@ the pilot revises the codebook first.
      [reliacode-gaps/](reliacode-gaps/README.md)), so the sets are built outside it, for
      example as one present-or-absent indicator per topic.
    - **The threshold.** A variable or a method flag below alpha 0.70 is dropped or merged,
-     the roadmap's rule.
+     the roadmap's rule. The bar applies to the model's tags against the final gold codes. The
+     two coders' own agreement is reported with its interval, without a pass or a fail, and
+     the maintainer decides what a low figure means for a variable (2026-11-22).
    - **Estimates.** The weights in `data/gold/samples_v2.csv` give population estimates with
      prediction-powered inference.
+   - **The gold agreement (2026-11-22), provisional and blind.** It is measured on the 294
+     works both coders coded, with `commatlas coding agree SHEET_1 SHEET_2 --version v2
+     --blind --blocks 3 --beside results/pilot_v1_agreement.json --seed 20261122`. The command
+     writes `results/gold_v2_agreement.json`: codes and counts, no work id. It holds:
+     - per variable, the percent agreement, the nominal alpha and a bootstrap 95% interval
+       (2,000 resamples)
+     - the flags and the topics as a set, per topic where at least five works carry it
+     - the percent agreement with the design weights
+     - the pair tables of `primary_topic` and `primary_method`
+     - both coders' code counts
+     - how the differing cells spread over works
+     - the pilot's figures beside
+     - **Blind** means that neither coder learns which works differ until both recheck copies
+       are scored. So the agreement step makes no discussion workbook and no list of differing
+       works.
+   - **The order check.** The two sheets hold the works in the same order. `--blocks 3` splits
+     it into three blocks of 100 and gives, per block:
+     - the agreement on `primary_topic`, `primary_method`, `empirical` and the topics as a set
+     - each coder's share of `other`, the share with no secondary topic, the mean number of
+       flags present, and the `cannot_code` count
+     - **"More than the noise"** is a permutation test of the range across blocks, with the
+       p-values Holm-adjusted over the 16 figures tested.
+     - **The result.** No figure moves by more than the noise. The one pattern is
+       `primary_topic`: agreement is 90%, 97% and 99% in the three blocks, lowest in the first
+       100 works (raw p 0.009, Holm-adjusted 0.14).
+   - **The recheck: not before 2026-11-28.** `commatlas coding recheck SHEET_1 SHEET_2
+     --version v2` draws 30 works with seed 20261122 from the works both coders coded with no
+     problem in either sheet. It gives each coder a blank copy of those works in a new order,
+     a different one for each, under the final codebook:
+     - **The copy.** It is named `DO-NOT-OPEN-BEFORE-2026-11-28_gold_v2_recheck_XX.xlsx`, in
+       `data/interim/coding/recheck/`.
+     - **The design.** The ids, the seed and each coder's order are tracked in
+       `data/gold/recheck_gold_v2.csv`.
+     - **The coding.** Each coder codes the 30 works alone, as any others, without looking at
+       the gold sheet; nobody is graded. Whether the second coder codes the copy is that coder's
+       and the maintainer's choice.
+     - **The score.** `commatlas coding recheck-score GOLD_SHEET RECHECK_SHEET --coder
+       coder_1` sets each coder's first pass against the same coder's second: the percent
+       agreement and the alpha per variable.
+   - **Then:**
+     - the discussion workbook for all 300 works (`coding agree` without `--blind`) and the
+       coders' talk
+     - the consensus codes (`coding consensus`) and the final gold file
+     - every figure computed again with reliacode's reliability module, which must match
 
 ## The coding kit
 The sheets hold titles and abstracts, so they live in `data/interim/coding/` (gitignored) and go
@@ -211,6 +270,10 @@ to the coders **as files, by email, never through the repository**.
 | `commatlas coding check FILE --version v1 [--complete]` | Checks a returned .xlsx or .csv. It prints problems by work id and variable, never a title, an abstract or a note, and exits 1 when there are problems |
 | `commatlas coding consensus WORKBOOK --sheets SHEET_1 SHEET_2` | Reads the agreed codes of a filled discussion workbook (ids, variables and codes only), checks them against the codebook and, with both sheets, each work's full consensus row against the rules. It writes `results/<sample>_<version>_consensus.csv` |
 | `commatlas coding agree SHEET_1 SHEET_2 --version v1` | Agreement between two coders' sheets (provisional; see the reliability step). It writes `results/<sample>_<version>_agreement.json` (ids, codes and counts) and the coders' discussion workbook, `data/interim/coding/<sample>_<version>_differences.xlsx`, which it never replaces without `--force` |
+| `commatlas coding agree SHEET_1 SHEET_2 --blind [--blocks 3] [--beside JSON]` | The same figures, with no work id in the JSON or the printout and no discussion workbook: for the time before the coders may see where they differ. `--blocks` adds the order check, and `--beside` an earlier record, such as the pilot's. The JSON also holds the weighted percent agreement, both coders' code counts and the spread of differences |
+| `commatlas coding recheck SHEET_1 SHEET_2 [--n 30] [--seed 20261122] [--not-before DATE]` | Draws the recheck works from those both coders coded with no problem in either sheet, writes the tracked design file `data/gold/recheck_<sample>_<version>.csv` (ids, seed, each coder's order, the date) and one blank copy per coder in `data/interim/coding/recheck/`, in a new order with a read-me line. It never replaces a copy that holds a code |
+| `commatlas coding recheck-score GOLD_SHEET RECHECK_SHEET --coder coder_1\|coder_2` | One coder's first pass against the second, on the recheck works: percent agreement and alpha per variable, and the topics as a set. It writes `results/recheck_<sample>_<version>_<coder>.json` (figures and counts) and refuses two sheets of different coders, or a copy in another coder's order |
+| `commatlas coding check FILE --design data/gold/recheck_gold_v2.csv` | Checks a recheck copy against the recheck's design file |
 | `commatlas coding guide` | Writes [`docs/share/coder-guide.html`](share/coder-guide.html) from the codebook, and prints [`coder-guide.pdf`](share/coder-guide.pdf) on US Letter paper with headless Chrome |
 | `commatlas coding csv --version v1 [--sample …] --force` | Rewrites blank CSV sheets with the current codebook: the same works, in the same order. It never replaces a sheet that holds a code |
 

@@ -50,9 +50,13 @@ following:
   on.
 - **A gold set** of 300 works and a 30-work pilot, seeded and weighted. Two coders have coded
   the pilot, and their agreement is measured. The gold set was drawn again (v2) on the
-  population the language check settled, and its blank sheets are made for both coders.
+  population the language check settled.
+  - **Coding.** Both coders have coded it. Their agreement is measured, provisionally and
+    without showing either coder where they differ.
+  - **The recheck.** Each coder codes 30 of the works a second time.
 - **A coding kit** for the coders (S3b): spreadsheet sheets with a dropdown per variable, a
-  check for returned sheets, a measure of two coders' agreement, and a coder guide
+  check for returned sheets, a measure of two coders' agreement, a blind recheck, and a coder
+  guide
   ([docs/share/coder-guide.pdf](docs/share/coder-guide.pdf)).
 - **A draft data card** ([docs/data-card-draft.md](docs/data-card-draft.md)) and the license
   plan ([docs/licenses.md](docs/licenses.md)).
