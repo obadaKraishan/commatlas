@@ -726,10 +726,13 @@ def cmd_coding_check(args: argparse.Namespace, paths: Paths) -> int:
     from commatlas.coding import CodingError, check_rows, read_design, read_sheet
 
     path = Path(args.file)
+    design_path = (
+        Path(args.design) if args.design else paths.data / "gold" / f"samples_{args.version}.csv"
+    )
     try:
         codebook = _codebook(args)
         rows = read_sheet(path)
-        design = read_design(paths.data / "gold" / f"samples_{args.version}.csv")
+        design = read_design(design_path)
     except (reliacode.CodebookError, CodingError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_INPUT
@@ -907,6 +910,190 @@ def cmd_coding_agree(args: argparse.Namespace, paths: Paths) -> int:
         f"wrote {target}: {n} rows on {len({d['id'] for d in result.differences})} works, and "
         f"{len(result.agreed_ids)} works agreed on everything"
     )
+    return 0
+
+
+def cmd_coding_recheck(args: argparse.Namespace, paths: Paths) -> int:
+    """Make the blind recheck copies (see ``commatlas.recheck``): a tracked design file of ids,
+    seed and orders, and one blank xlsx per coder in data/interim/coding/recheck/, from the
+    sample's CSV sheet. A copy that holds any code is never replaced."""
+    version = _version(args, paths)
+    import reliacode
+
+    from commatlas.codebook import coding_columns, label
+    from commatlas.coding import (
+        CodingError,
+        check_rows,
+        coded_cells,
+        read_design,
+        read_sheet,
+        write_xlsx,
+    )
+    from commatlas.recheck import (
+        DESIGN_COLUMNS,
+        SAMPLE,
+        about_lines,
+        design_rows,
+        draw,
+        eligible,
+        sheet_coder,
+        sheet_name,
+    )
+    from commatlas.sample import write_rows
+
+    files = [Path(args.coder_1), Path(args.coder_2)]
+    try:
+        codebook = _codebook(args)
+        sheets = [read_sheet(f) for f in files]
+        design = read_design(paths.data / "gold" / f"samples_{version}.csv")
+    except (reliacode.CodebookError, CodingError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    current, variables = label(codebook), coding_columns(codebook)
+    checks = [
+        check_rows(rows, design, codebook, codebook_label=current, complete=True) for rows in sheets
+    ]
+    sample = checks[0].sample
+    if not sample or checks[1].sample != sample:
+        print("error: the two sheets are not of one sample of the design", file=sys.stderr)
+        return EXIT_INPUT
+    try:
+        initials = [sheet_coder(c) for c in checks]
+    except CodingError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    if initials[0] == initials[1]:
+        print("error: the two sheets name the same coder", file=sys.stderr)
+        return EXIT_INPUT
+    source = f"{sample}_{version}"
+    design_path = paths.data / "gold" / f"recheck_{source}.csv"
+    folder = paths.interim / "coding" / "recheck"
+    targets = [folder / sheet_name(args.not_before, source, i) for i in initials]
+    if design_path.exists() and not args.force:
+        print(f"error: {design_path} exists; pass --force to draw again", file=sys.stderr)
+        return EXIT_INPUT
+    for target in targets:
+        if target.exists():
+            filled = coded_cells(target, variables)
+            if filled:
+                print(
+                    f"error: a recheck copy holds {filled} codes; move it away first",
+                    file=sys.stderr,
+                )
+                return EXIT_INPUT
+            if not args.force:
+                print("error: a recheck copy exists; pass --force to rewrite it", file=sys.stderr)
+                return EXIT_INPUT
+    try:
+        master = read_sheet(paths.interim / "coding" / f"{source}.csv")
+    except (CodingError, OSError) as exc:
+        print(
+            f"error: the sample's CSV sheet, for the titles and abstracts: {exc}", file=sys.stderr
+        )
+        return EXIT_INPUT
+    if sorted({r.get("codebook", "") for r in master}) != [current] or coded_cells(
+        paths.interim / "coding" / f"{source}.csv", variables
+    ):
+        print(
+            f"error: {source}.csv is not a blank sheet under {current}; rewrite it first with "
+            "`commatlas coding csv --force`",
+            file=sys.stderr,
+        )
+        return EXIT_INPUT
+    pool = eligible(sheets[0], sheets[1], checks, variables)
+    try:
+        works, orders = draw(pool, args.n, args.seed)
+    except CodingError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    by_id = {r["id"]: r for r in master}
+    rows = design_rows(works, orders, source=source, seed=args.seed, not_before=args.not_before)
+    write_rows(design_path, rows, DESIGN_COLUMNS, overwrite=True)
+    print(
+        f"eligible: {len(pool)} works coded by both coders with no problem in either sheet; "
+        f"drew {len(works)} with seed {args.seed}"
+    )
+    print(f"wrote {design_path} (ids, seed and each coder's order)")
+    for name, coder, order, target in zip(
+        ("coder_1", "coder_2"), initials, orders, targets, strict=True
+    ):
+        write_xlsx(
+            target,
+            [by_id[w] for w in order],
+            codebook,
+            coder=coder,
+            sample=f"{SAMPLE} of {sample} {version}",
+            codebook_label=current,
+            about_lines=about_lines(len(order), args.not_before),
+        )
+        print(f"wrote {name}'s recheck copy, {target.parent}/{target.name.rsplit('_', 1)[0]}_…")
+    print(f"  not to be opened before {args.not_before}; codebook {current}")
+    return 0
+
+
+def cmd_coding_recheck_score(args: argparse.Namespace, paths: Paths) -> int:
+    """Score one coder's recheck: the gold sheet (first pass) against the recheck copy (second
+    pass) on the recheck works; a tracked JSON of figures and counts, no work id."""
+    import reliacode
+
+    from commatlas.codebook import label
+    from commatlas.coding import CodingError, check_rows, read_design, read_sheet
+    from commatlas.recheck import coder_order, score, sheet_coder, summary_lines
+
+    design_path = (
+        Path(args.design)
+        if args.design
+        else paths.data / "gold" / f"recheck_gold_{newest_design(paths)}.csv"
+    )
+    try:
+        codebook = _codebook(args)
+        first, second = read_sheet(Path(args.gold_sheet)), read_sheet(Path(args.recheck_sheet))
+        design = read_design(design_path)
+    except (reliacode.CodebookError, CodingError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    current = label(codebook)
+    ids = {r["id"] for r in design}
+    check_2 = check_rows(second, design, codebook, codebook_label=current, complete=True)
+    first_rows = [r for r in first if r.get("id") in ids]
+    check_1 = check_rows(first_rows, design, codebook, codebook_label=current, complete=True)
+    try:
+        coders = {sheet_coder(check_1), sheet_coder(check_2)}
+    except CodingError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    if len(coders) != 1:
+        print(
+            "error: the two sheets name different coders; a recheck is one coder's", file=sys.stderr
+        )
+        return EXIT_INPUT
+    if [r["id"] for r in second] != coder_order(design, args.coder):
+        print(
+            f"error: the recheck copy's order is not {args.coder}'s order in {design_path.name}",
+            file=sys.stderr,
+        )
+        return EXIT_INPUT
+    for name, check in (("gold sheet", check_1), ("recheck copy", check_2)):
+        if check.problems:
+            print(f"note: the {name} has {len(check.problems)} problems in `coding check`:")
+            for problem in check.problems:
+                print(f"  {problem}")
+    result = score(
+        first,
+        second,
+        design,
+        codebook,
+        coder=args.coder,
+        codebook_label=current,
+        resamples=args.resamples,
+        seed=args.seed,
+    )
+    for line in summary_lines(result):
+        print(line)
+    out = Path(args.json) if args.json else paths.results / f"{design_path.stem}_{args.coder}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"wrote {out} (figures and counts, no work id)")
     return 0
 
 
@@ -2028,7 +2215,40 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--version", help="the design version (default: the newest in data/gold)")
     p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
     p.add_argument("--complete", action="store_true", help="a blank cell is a problem too")
+    p.add_argument("--design", help="another design file, such as a recheck's (data/gold/…)")
     p.set_defaults(func=cmd_coding_check)
+    p = csub.add_parser(
+        "recheck", help="make each coder's blind recheck copy and its tracked design file"
+    )
+    p.add_argument("coder_1", help="coder_1's returned sheet")
+    p.add_argument("coder_2", help="coder_2's returned sheet")
+    p.add_argument("--version", help="the design version (default: the newest in data/gold)")
+    p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
+    p.add_argument("--n", type=int, default=30, help="works in the recheck (30)")
+    p.add_argument("--seed", type=int, default=20261122, help="the draw's seed (20261122)")
+    p.add_argument(
+        "--not-before",
+        default="2026-11-28",
+        help="the date in the file names: the copies are opened on or after it (2026-11-28)",
+    )
+    p.add_argument("--force", action="store_true", help="draw again; never replaces a coded copy")
+    p.set_defaults(func=cmd_coding_recheck)
+    p = csub.add_parser(
+        "recheck-score", help="score one coder's recheck: first pass against second pass"
+    )
+    p.add_argument("gold_sheet", help="the coder's returned gold sheet (the first pass)")
+    p.add_argument("recheck_sheet", help="the coder's returned recheck copy (the second pass)")
+    p.add_argument("--coder", choices=["coder_1", "coder_2"], required=True)
+    p.add_argument(
+        "--design", help="the recheck design file (default data/gold/recheck_gold_<version>.csv)"
+    )
+    p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
+    p.add_argument(
+        "--json", help="the result (default results/recheck_<sample>_<version>_<coder>.json)"
+    )
+    p.add_argument("--resamples", type=int, default=2000, help="bootstrap resamples (2000)")
+    p.add_argument("--seed", type=int, default=20261122, help="bootstrap seed (20261122)")
+    p.set_defaults(func=cmd_coding_recheck_score)
     p = csub.add_parser(
         "agree", help="agreement between two coders' sheets (provisional); never prints text"
     )

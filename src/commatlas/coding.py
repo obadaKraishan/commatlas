@@ -183,11 +183,13 @@ def write_xlsx(
     coder: str,
     sample: str,
     codebook_label: str,
+    about_lines: Sequence[tuple[str, str]] = (),
 ) -> None:
     """Write a coder's sheet: the rows of the CSV sheet, in its order, with dropdowns.
 
     The dropdowns validate against ranges of a hidden ``codes`` sheet, not inline lists, which
     Excel caps at 255 characters; Google Sheets keeps range validations on import.
+    ``about_lines`` go at the top of the about sheet, under its title (the recheck's read-me).
     """
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
@@ -282,6 +284,7 @@ def write_xlsx(
     about = wb.create_sheet(ABOUT_NAME, 1)
     for line in (
         ("CommAtlas coding sheet", ""),
+        *about_lines,
         ("sample", sample),
         ("coder", coder),
         ("works", len(rows)),
