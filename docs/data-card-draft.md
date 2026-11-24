@@ -271,6 +271,15 @@ The S1 comparison that led to this choice is below.
 | Legal risk | Highest: redistributing copyrighted text | Lowest | Low: CommAtlas redistributes no text |
 | Reproducibility of tags | Best | Weaker: OpenAlex can change or drop an abstract | Good with a SHA-256 of each tagged abstract |
 
+## Where the texts were processed
+A work's title and abstract are sent to a model only to tag it. Where each went:
+
+| Texts | Sent to | When |
+|---|---|---|
+| The 29 pilot works (the development set) | Claude Haiku 5.5, through Anthropic's API | 2026-11-24 |
+| The 29 pilot works and the 294 gold works (ids, titles, abstracts only) | A private Kaggle dataset, read by a private Kaggle kernel that runs the open models on Kaggle's GPUs. Nothing the kernel reads or writes is public, and its logs hold no title or abstract | 2026-11-24 |
+| The rest of the population | Nowhere yet; only with the maintainer's approval, when the population is tagged | |
+
 ## Authors: what CommAtlas never does
 - **Authors' race, ethnicity, gender, sex, religion, nationality or any other personal
   attribute is never inferred**: not from names, photos, affiliations or text, not by a
