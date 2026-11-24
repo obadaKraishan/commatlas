@@ -204,7 +204,7 @@ so later releases can add fields without a new download:
 ### Added by CommAtlas (CC BY 4.0)
 | Field | Notes |
 |---|---|
-| `topic_tags` | Labels from the CommAtlas codebook (S3), for articles and reviews. Each tag records `provenance` (`human_written`, `llm_drafted_human_edited` or `llm_drafted_human_validated`; a model's tag on a work no person looked at needs a fourth value, proposed as `llm_generated_unreviewed` and pending), the model name and license when a model was involved, and the prompt and codebook hashes |
+| `topic_tags` | Labels from the CommAtlas codebook (S3), for articles and reviews. Each tag records `provenance` (`human_written`, `llm_drafted_human_edited` or `llm_drafted_human_validated` or, for a model's tag on a work no person looked at, `llm_generated_unreviewed`, whose validity is the tag's score on the gold set), the model name and license when a model was involved, and the prompt and codebook hashes |
 | `method_tags` | Same structure: for example survey, experiment, content analysis, interviews, computational |
 | `in_gold_set` | Whether the work is in the human-coded gold set (S3) |
 | `harvest` | Harvest run id, harvest date, and the CommAtlas version |
