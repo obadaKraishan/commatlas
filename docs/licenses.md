@@ -49,6 +49,15 @@ default plan:
   maintainer's approval first.
 - **Provenance.** Every tag records its provenance, its model name and the model's license.
 
+**Still pending (2026-11-24).** The options, with measured token counts and the prices read on
+2026-11-24, are in [tagging-model-options.md](tagging-model-options.md); the maintainer
+chooses. Two points from that page bear on licensing:
+- Claude Haiku is not an open model, so its tags are not released under this rule. It serves as
+  the second coder, on the gold set.
+- A model's tag on a work no person looked at needs a provenance value of its own. The three
+  values describe rows a person looked at. `commatlas tag` writes `llm_generated_unreviewed`
+  as a proposal, pending the maintainer's decision.
+
 If the Apache-2.0 model falls short of alpha 0.70 on a tag where Haiku reaches it, S4 chooses
 one of two paths:
 - drop or merge the tag, as the roadmap's quality rule says, or

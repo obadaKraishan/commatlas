@@ -1,0 +1,420 @@
+{
+ "population": 189516,
+ "pilot": 29,
+ "gold": 294,
+ "codebook_hash": "sha256:3741e213cb94bebaced3a1645ce1cd10626b82058862e31282195b6e08616d8a",
+ "user_message_characters": {
+  "n": 189516,
+  "sum": 233815349,
+  "mean": 1233.7499155744106,
+  "median": 1139.0,
+  "p95": 2005,
+  "max": 26329
+ },
+ "tokenizers": {
+  "qwen3": {
+   "file": "Qwen/Qwen3-4B-Instruct-2507/tokenizer.json",
+   "frame_tokens_per_call": 13,
+   "system_tokens": {
+    "primary_topic": 2678,
+    "secondary_topic_1": 2446,
+    "secondary_topic_2": 2419,
+    "empirical": 483,
+    "primary_method": 1024,
+    "method_survey": 402,
+    "method_experiment": 399,
+    "method_manual_content_analysis": 405,
+    "method_computational": 401,
+    "method_interviews_focus_groups": 405,
+    "method_ethnography_observation": 406,
+    "method_case_study": 407,
+    "method_rhetorical_critical_textual": 409,
+    "method_meta_analysis_review": 409,
+    "method_secondary_archival": 442,
+    "method_other": 425
+   },
+   "system_tokens_total": 13560,
+   "shared_header_tokens": 270,
+   "answer_tokens_mean": {
+    "primary_topic": 8.17,
+    "secondary_topic_1": 8.08,
+    "secondary_topic_2": 8.08,
+    "empirical": 8.5,
+    "primary_method": 8.77,
+    "method_survey": 7.5,
+    "method_experiment": 7.5,
+    "method_manual_content_analysis": 7.5,
+    "method_computational": 7.5,
+    "method_interviews_focus_groups": 7.5,
+    "method_ethnography_observation": 7.5,
+    "method_case_study": 7.5,
+    "method_rhetorical_critical_textual": 7.5,
+    "method_meta_analysis_review": 7.5,
+    "method_secondary_archival": 7.5,
+    "method_other": 7.5
+   },
+   "sets": {
+    "population": {
+     "works": 189516,
+     "user_tokens": {
+      "n": 189516,
+      "sum": 44092748,
+      "mean": 232.65976487473353,
+      "median": 209.0,
+      "p95": 379,
+      "max": 5846
+     },
+     "per_variable_calls": 3032256,
+     "per_variable_input_tokens": 3314740256,
+     "per_variable_output_tokens": 23519422,
+     "per_variable_uncached_input_tokens": 744903296,
+     "per_work_calls": 189516,
+     "per_work_input_tokens": 1848853616,
+     "per_work_output_tokens": 35648446,
+     "per_work_system_tokens": 9510
+    },
+    "pilot": {
+     "works": 29,
+     "user_tokens": {
+      "n": 29,
+      "sum": 8167,
+      "mean": 281.62068965517244,
+      "median": 192,
+      "p95": 338,
+      "max": 2808
+     },
+     "per_variable_calls": 464,
+     "per_variable_input_tokens": 529944,
+     "per_variable_output_tokens": 3599,
+     "per_variable_uncached_input_tokens": 136704,
+     "per_work_calls": 29,
+     "per_work_input_tokens": 284334,
+     "per_work_output_tokens": 5455,
+     "per_work_system_tokens": 9510
+    },
+    "gold": {
+     "works": 294,
+     "user_tokens": {
+      "n": 294,
+      "sum": 67512,
+      "mean": 229.6326530612245,
+      "median": 213.0,
+      "p95": 378,
+      "max": 971
+     },
+     "per_variable_calls": 4704,
+     "per_variable_input_tokens": 5127984,
+     "per_variable_output_tokens": 36486,
+     "per_variable_uncached_input_tokens": 1141344,
+     "per_work_calls": 294,
+     "per_work_input_tokens": 2867274,
+     "per_work_output_tokens": 55302,
+     "per_work_system_tokens": 9510
+    }
+   }
+  },
+  "qwen3.5": {
+   "file": "Qwen/Qwen3.5-9B/tokenizer.json",
+   "frame_tokens_per_call": 17,
+   "system_tokens": {
+    "primary_topic": 2744,
+    "secondary_topic_1": 2507,
+    "secondary_topic_2": 2478,
+    "empirical": 496,
+    "primary_method": 1056,
+    "method_survey": 413,
+    "method_experiment": 410,
+    "method_manual_content_analysis": 416,
+    "method_computational": 412,
+    "method_interviews_focus_groups": 416,
+    "method_ethnography_observation": 417,
+    "method_case_study": 418,
+    "method_rhetorical_critical_textual": 420,
+    "method_meta_analysis_review": 420,
+    "method_secondary_archival": 454,
+    "method_other": 437
+   },
+   "system_tokens_total": 13914,
+   "shared_header_tokens": 274,
+   "answer_tokens_mean": {
+    "primary_topic": 8.12,
+    "secondary_topic_1": 8.04,
+    "secondary_topic_2": 8.04,
+    "empirical": 8.5,
+    "primary_method": 8.77,
+    "method_survey": 7.5,
+    "method_experiment": 7.5,
+    "method_manual_content_analysis": 7.5,
+    "method_computational": 7.5,
+    "method_interviews_focus_groups": 7.5,
+    "method_ethnography_observation": 7.5,
+    "method_case_study": 7.5,
+    "method_rhetorical_critical_textual": 7.5,
+    "method_meta_analysis_review": 7.5,
+    "method_secondary_archival": 7.5,
+    "method_other": 7.5
+   },
+   "sets": {
+    "population": {
+     "works": 189516,
+     "user_tokens": {
+      "n": 189516,
+      "sum": 44045577,
+      "mean": 232.41086240739568,
+      "median": 210.0,
+      "p95": 378,
+      "max": 5792
+     },
+     "per_variable_calls": 3032256,
+     "per_variable_input_tokens": 3393203208,
+     "per_variable_output_tokens": 23495732,
+     "per_variable_uncached_input_tokens": 756277584,
+     "per_work_calls": 189516,
+     "per_work_input_tokens": 1905282213,
+     "per_work_output_tokens": 35624756,
+     "per_work_system_tokens": 9804
+    },
+    "pilot": {
+     "works": 29,
+     "user_tokens": {
+      "n": 29,
+      "sum": 8127,
+      "mean": 280.2413793103448,
+      "median": 193,
+      "p95": 339,
+      "max": 2757
+     },
+     "per_variable_calls": 464,
+     "per_variable_input_tokens": 541426,
+     "per_variable_output_tokens": 3595,
+     "per_variable_uncached_input_tokens": 137920,
+     "per_work_calls": 29,
+     "per_work_input_tokens": 292936,
+     "per_work_output_tokens": 5451,
+     "per_work_system_tokens": 9804
+    },
+    "gold": {
+     "works": 294,
+     "user_tokens": {
+      "n": 294,
+      "sum": 67373,
+      "mean": 229.15986394557822,
+      "median": 213.5,
+      "p95": 378,
+      "max": 968
+     },
+     "per_variable_calls": 4704,
+     "per_variable_input_tokens": 5248652,
+     "per_variable_output_tokens": 36449,
+     "per_variable_uncached_input_tokens": 1157936,
+     "per_work_calls": 294,
+     "per_work_input_tokens": 2954747,
+     "per_work_output_tokens": 55265,
+     "per_work_system_tokens": 9804
+    }
+   }
+  },
+  "qwen3.8": {
+   "file": "Qwen/Qwen3.8-27B/tokenizer.json",
+   "frame_tokens_per_call": 17,
+   "system_tokens": {
+    "primary_topic": 2744,
+    "secondary_topic_1": 2507,
+    "secondary_topic_2": 2478,
+    "empirical": 496,
+    "primary_method": 1056,
+    "method_survey": 413,
+    "method_experiment": 410,
+    "method_manual_content_analysis": 416,
+    "method_computational": 412,
+    "method_interviews_focus_groups": 416,
+    "method_ethnography_observation": 417,
+    "method_case_study": 418,
+    "method_rhetorical_critical_textual": 420,
+    "method_meta_analysis_review": 420,
+    "method_secondary_archival": 454,
+    "method_other": 437
+   },
+   "system_tokens_total": 13914,
+   "shared_header_tokens": 274,
+   "answer_tokens_mean": {
+    "primary_topic": 8.12,
+    "secondary_topic_1": 8.04,
+    "secondary_topic_2": 8.04,
+    "empirical": 8.5,
+    "primary_method": 8.77,
+    "method_survey": 7.5,
+    "method_experiment": 7.5,
+    "method_manual_content_analysis": 7.5,
+    "method_computational": 7.5,
+    "method_interviews_focus_groups": 7.5,
+    "method_ethnography_observation": 7.5,
+    "method_case_study": 7.5,
+    "method_rhetorical_critical_textual": 7.5,
+    "method_meta_analysis_review": 7.5,
+    "method_secondary_archival": 7.5,
+    "method_other": 7.5
+   },
+   "sets": {
+    "population": {
+     "works": 189516,
+     "user_tokens": {
+      "n": 189516,
+      "sum": 44045577,
+      "mean": 232.41086240739568,
+      "median": 210.0,
+      "p95": 378,
+      "max": 5792
+     },
+     "per_variable_calls": 3032256,
+     "per_variable_input_tokens": 3393203208,
+     "per_variable_output_tokens": 23495732,
+     "per_variable_uncached_input_tokens": 756277584,
+     "per_work_calls": 189516,
+     "per_work_input_tokens": 1905282213,
+     "per_work_output_tokens": 35624756,
+     "per_work_system_tokens": 9804
+    },
+    "pilot": {
+     "works": 29,
+     "user_tokens": {
+      "n": 29,
+      "sum": 8127,
+      "mean": 280.2413793103448,
+      "median": 193,
+      "p95": 339,
+      "max": 2757
+     },
+     "per_variable_calls": 464,
+     "per_variable_input_tokens": 541426,
+     "per_variable_output_tokens": 3595,
+     "per_variable_uncached_input_tokens": 137920,
+     "per_work_calls": 29,
+     "per_work_input_tokens": 292936,
+     "per_work_output_tokens": 5451,
+     "per_work_system_tokens": 9804
+    },
+    "gold": {
+     "works": 294,
+     "user_tokens": {
+      "n": 294,
+      "sum": 67373,
+      "mean": 229.15986394557822,
+      "median": 213.5,
+      "p95": 378,
+      "max": 968
+     },
+     "per_variable_calls": 4704,
+     "per_variable_input_tokens": 5248652,
+     "per_variable_output_tokens": 36449,
+     "per_variable_uncached_input_tokens": 1157936,
+     "per_work_calls": 294,
+     "per_work_input_tokens": 2954747,
+     "per_work_output_tokens": 55265,
+     "per_work_system_tokens": 9804
+    }
+   }
+  },
+  "gpt-oss (o200k_harmony)": {
+   "file": "openai/gpt-oss-20b/tokenizer.json",
+   "frame_tokens_per_call": 74,
+   "system_tokens": {
+    "primary_topic": 2652,
+    "secondary_topic_1": 2419,
+    "secondary_topic_2": 2392,
+    "empirical": 483,
+    "primary_method": 1029,
+    "method_survey": 403,
+    "method_experiment": 401,
+    "method_manual_content_analysis": 406,
+    "method_computational": 402,
+    "method_interviews_focus_groups": 405,
+    "method_ethnography_observation": 407,
+    "method_case_study": 409,
+    "method_rhetorical_critical_textual": 411,
+    "method_meta_analysis_review": 410,
+    "method_secondary_archival": 443,
+    "method_other": 426
+   },
+   "system_tokens_total": 13498,
+   "shared_header_tokens": 270,
+   "answer_tokens_mean": {
+    "primary_topic": 8.29,
+    "secondary_topic_1": 8.21,
+    "secondary_topic_2": 8.21,
+    "empirical": 8.5,
+    "primary_method": 8.85,
+    "method_survey": 7.5,
+    "method_experiment": 7.5,
+    "method_manual_content_analysis": 7.5,
+    "method_computational": 7.5,
+    "method_interviews_focus_groups": 7.5,
+    "method_ethnography_observation": 7.5,
+    "method_case_study": 7.5,
+    "method_rhetorical_critical_textual": 7.5,
+    "method_meta_analysis_review": 7.5,
+    "method_secondary_archival": 7.5,
+    "method_other": 7.5
+   },
+   "sets": {
+    "population": {
+     "works": 189516,
+     "user_tokens": {
+      "n": 189516,
+      "sum": 43126224,
+      "mean": 227.5598049768885,
+      "median": 206.0,
+      "p95": 369,
+      "max": 5725
+     },
+     "per_variable_calls": 3032256,
+     "per_variable_input_tokens": 3472493496,
+     "per_variable_output_tokens": 23605068,
+     "per_variable_uncached_input_tokens": 914406528,
+     "per_work_calls": 189516,
+     "per_work_input_tokens": 1847697576,
+     "per_work_output_tokens": 35734092,
+     "per_work_system_tokens": 9448
+    },
+    "pilot": {
+     "works": 29,
+     "user_tokens": {
+      "n": 29,
+      "sum": 7942,
+      "mean": 273.86206896551727,
+      "median": 183,
+      "p95": 322,
+      "max": 2728
+     },
+     "per_variable_calls": 464,
+     "per_variable_input_tokens": 552850,
+     "per_variable_output_tokens": 3612,
+     "per_variable_uncached_input_tokens": 161408,
+     "per_work_calls": 29,
+     "per_work_input_tokens": 284080,
+     "per_work_output_tokens": 5468,
+     "per_work_system_tokens": 9448
+    },
+    "gold": {
+     "works": 294,
+     "user_tokens": {
+      "n": 294,
+      "sum": 66030,
+      "mean": 224.59183673469389,
+      "median": 209.0,
+      "p95": 375,
+      "max": 956
+     },
+     "per_variable_calls": 4704,
+     "per_variable_input_tokens": 5372988,
+     "per_variable_output_tokens": 36619,
+     "per_variable_uncached_input_tokens": 1404576,
+     "per_work_calls": 294,
+     "per_work_input_tokens": 2865498,
+     "per_work_output_tokens": 55435,
+     "per_work_system_tokens": 9448
+    }
+   }
+  }
+ }
+}

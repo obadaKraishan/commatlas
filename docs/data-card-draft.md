@@ -204,30 +204,32 @@ so later releases can add fields without a new download:
 ### Added by CommAtlas (CC BY 4.0)
 | Field | Notes |
 |---|---|
-| `topic_tags` | Labels from the CommAtlas codebook (S3), for articles and reviews. Each tag records `provenance` (`human_written`, `llm_drafted_human_edited` or `llm_drafted_human_validated`), the model name and license when a model was involved, and the prompt and codebook versions |
+| `topic_tags` | Labels from the CommAtlas codebook (S3), for articles and reviews. Each tag records `provenance` (`human_written`, `llm_drafted_human_edited` or `llm_drafted_human_validated`; a model's tag on a work no person looked at needs a fourth value, proposed as `llm_generated_unreviewed` and pending), the model name and license when a model was involved, and the prompt and codebook hashes |
 | `method_tags` | Same structure: for example survey, experiment, content analysis, interviews, computational |
 | `in_gold_set` | Whether the work is in the human-coded gold set (S3) |
 | `harvest` | Harvest run id, harvest date, and the CommAtlas version |
 
 A separate **reliability table** gives, for each tag, Krippendorff's alpha against the gold
 set and the PPI-corrected prevalence (via reliacode). A tag below alpha 0.70 is not released.
+The gold codes are the cells on which the two coders agree (see below).
 
-**The gold set (in progress).** It is 300 works, a seeded sample stratified by SJR quartile
-and decade (sample v2), coded by two people under codebook 1.0.
-- **Coding.** Each coder coded the 300 works alone, in one long sitting, and both returned
-  their sheets on 2026-11-22.
+**The gold set.** It is 300 works, a seeded sample stratified by SJR quartile and decade
+(sample v2), coded by two people under codebook 1.0.
+- **Coding.** Each coder coded the 300 works alone, in one sitting, on 2026-11-21 and
+  2026-11-22, and both returned their sheets on 2026-11-22.
 - **The works left out.** Both left out the same 6 works, with the same reasons: 4 without a
   usable abstract, 1 whose abstract is not in English, and 1 other. So 294 works are
   compared.
-- **The agreement.** The two coders' agreement on those works is measured and kept as codes
-  and counts. It is provisional: CommAtlas computes it until reliacode's reliability module
-  can, and the two must then match.
-- **The order of the sheet.** A check by blocks of 100 found no change beyond chance.
-- **Next.**
-  - From 2026-11-28, each coder codes 30 of the works again, alone and in a new order, to
-    measure how steady one person's coding is.
-  - Then the two coders talk through the works on which they differ and agree on a code for
-    each. Those agreed codes are the final gold file the model's tags are measured against.
+- **The agreement** between the two coders is measured on those works and kept as codes and
+  counts, computed with reliacode: Krippendorff's alpha, Cohen's kappa and percent agreement
+  per variable, with bootstrap intervals.
+- **Hand coding is finished** (the maintainer's decision, 2026-11-22). There is no recheck and
+  no discussion of the differences.
+- **The gold standard** for scoring the model's tags is the cells on which the two coders
+  agree. A cell on which they differ is left out, so each variable is scored on the works
+  where the two coders gave the same code.
+- **Not measured:** each coder's own consistency, since no work was coded twice by the same
+  person.
 
 ## Licenses
 | Part | License |
@@ -239,9 +241,11 @@ and decade (sample v2), coded by two people under codebook 1.0.
 
 See [licenses.md](licenses.md) for the details, including the SJR columns of the journal list.
 
-**Decision (model license, D6), pending until S4.** The released tags are planned to come
-from an Apache-2.0 model on Kaggle, with Claude Haiku as a second coder for agreement. S4
-decides from gold-set reliability, and records the choice in [licenses.md](licenses.md).
+**Decision (model license, D6), pending.** The released tags are planned to come from an
+Apache-2.0 model on Kaggle, with Claude Haiku as a second coder for agreement. The options,
+with measured costs, are in [tagging-model-options.md](tagging-model-options.md). The choice is
+recorded in [licenses.md](licenses.md), and the tags are scored by the
+[validation plan](validation-plan.md), fixed before any model tag existed.
 
 ## Abstracts (decision D4: options A and C combined)
 Abstracts are the richest input for tagging and the most useful field for readers, but they
@@ -297,9 +301,11 @@ The S1 comparison that led to this choice is below.
 - **Abstract coverage** varies by year and publisher, and the open-license share decides how
   many abstracts the release can ship.
 - **Counts drift:** OpenAlex changes daily, so each release records its harvest dates.
-- **The gold set was coded in one long sitting per coder.** A check by blocks of the sheet's
-  order found no change beyond chance, and a recheck of 30 works measures each coder's own
-  consistency.
+- **The gold set was coded in one sitting per coder**, and each coder's own consistency was
+  not measured. A check by blocks of the sheet's order found no change beyond chance.
+- **The gold standard keeps only the cells on which the two coders agree.** The works on which
+  they differ are often the harder ones, so a model's agreement with the gold standard can be
+  higher than it would be on every work.
 
 ## Ethics
 - No human subjects; all data is published bibliographic metadata.

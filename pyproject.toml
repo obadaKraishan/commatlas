@@ -27,12 +27,14 @@ classifiers = [
 ]
 # pyalex builds the OpenAlex queries; requests carries them (see src/commatlas/client.py);
 # pyarrow writes the normalized works as Parquet (src/commatlas/normalize.py); reliacode loads
-# and validates the codebook (codebooks/), pinned to a commit until it is on PyPI.
+# and validates the codebook (codebooks/), computes the agreement (alpha, kappa, intervals) and
+# runs the tagging (code(), the ledger, the budget stop), pinned to a commit until it is on PyPI.
+# httpx comes with reliacode, for its OpenAI-compatible backend.
 dependencies = [
     "openpyxl>=3.1",
     "pyalex>=0.21,<0.22",
     "pyarrow>=17",
-    "reliacode @ git+https://github.com/obadaKraishan/reliacode@5fc23bacb5a839364c1c1666162e7198d566ccf8",
+    "reliacode @ git+https://github.com/obadaKraishan/reliacode@60410f5e66993eab5de986f812dc679e88ce5c22",
     "requests>=2.31",
 ]
 

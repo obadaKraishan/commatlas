@@ -1,0 +1,523 @@
+"""Tagging works with the codebook: reliacode's ``code()`` through an OpenAI-compatible endpoint.
+
+**The unit** is what the coders saw: a work's title and abstract (``unit_text``). **The
+population** is the tagging scope: articles and reviews in journals with ``tag_scope=yes``,
+with an English abstract by ``tag_language``, not excluded; the same works the gold set was
+drawn from (``commatlas.sample.gold_population``). A run may also take only the pilot's works
+(the development set), only the gold set's, or a list of ids.
+
+**The engine** is ``reliacode.code()``: one prompt per variable, built from the codebook alone,
+each answer checked against the variable's codes and asked again once when it cannot be used.
+Every call goes into reliacode's ledger, and the ledger's budget stops the run before a call
+that would pass a limit on cost, tokens or calls. The backend is
+``reliacode.OpenAICompatibleBackend``, so a local Ollama server, vLLM in a Kaggle kernel and a
+hosted service all run the same code; only ``--base-url``, ``--model`` and the name of the
+key's environment variable change. The key itself is never read here.
+
+**How it runs.** A run lives in ``data/interim/tags/<run id>/`` (gitignored):
+- ``manifest.json``, written once at the start: the model, its license, the endpoint, the
+  settings, the codebook hash, every variable's prompt hash and the works selected. A later
+  start with other settings is refused, so one run never mixes two set-ups.
+- ``ledger.jsonl``: reliacode's ledger, one line per call. It never holds a text.
+- ``parts/part-NNNNN.parquet``: one row per work and variable, with the code (or none and the
+  reason), the model asked and the model that answered, its license, the prompt hash, the
+  codebook hash, the provenance, the tokens and the time. Each part is written to a temporary
+  file, moved into place, then read back and checked: every code is one of its variable's
+  codes, no work and variable is coded twice, and the hashes and the model are the manifest's.
+- ``invocations.jsonl``: one line per start, with the budget and what came of it.
+
+Within a part the works are coded one variable at a time, so consecutive calls share their
+system prompt and a server's prefix cache can reuse it. **Resuming** reads the parts, keeps
+every work and variable already coded, and codes only the rest, so a stop at the budget, a
+failed server or a closed laptop loses at most the calls of the variable in progress. A part
+that fails its check stops the run until it is moved away.
+
+**Nothing is printed but ids, counts and paths**: never a title, an abstract or a model's
+answer.
+
+**Provenance.** The three values of the workspace rule (``human_written``,
+``llm_drafted_human_edited``, ``llm_drafted_human_validated``) describe rows a person looked at.
+A model's tag on a work no person looked at needs a fourth value; ``PROVENANCE`` is the one
+proposed, pending the maintainer's decision.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections import Counter
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from dataclasses import asdict, dataclass, field
+from datetime import date, datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+import reliacode
+from reliacode.coding import build_prompt
+
+from commatlas import __version__
+
+#: Proposed for a model's tag on a work no person looked at (pending the maintainer's decision).
+PROVENANCE = "llm_generated_unreviewed"
+PART_SIZE = 200
+SELECTIONS = ("pilot", "gold", "population")
+MANIFEST = "manifest.json"
+LEDGER = "ledger.jsonl"
+INVOCATIONS = "invocations.jsonl"
+PARTS = "parts"
+
+ROW_SCHEMA = pa.schema(
+    [
+        ("id", pa.string()),
+        ("variable", pa.string()),
+        ("code", pa.string()),
+        ("missing_reason", pa.string()),
+        ("answers", pa.int16()),
+        ("model_requested", pa.string()),
+        ("model_returned", pa.string()),
+        ("model_license", pa.string()),
+        ("provenance", pa.string()),
+        ("prompt_hash", pa.string()),
+        ("codebook_hash", pa.string()),
+        ("reliacode_version", pa.string()),
+        ("commatlas_version", pa.string()),
+        ("run_id", pa.string()),
+        ("endpoint", pa.string()),
+        ("temperature", pa.float64()),
+        ("seed", pa.int64()),
+        ("prompt_tokens", pa.int64()),
+        ("completion_tokens", pa.int64()),
+        ("finish_reason", pa.string()),
+        ("answered_utc", pa.string()),
+    ]
+)
+#: The manifest's fields that a resumed run must share with the run it resumes.
+FIXED = (
+    "run_id",
+    "model",
+    "model_license",
+    "base_url",
+    "api_key_env",
+    "temperature",
+    "seed",
+    "max_tokens",
+    "structured_output",
+    "attempts",
+    "part_size",
+    "variables",
+    "codebook",
+    "codebook_hash",
+    "prompt_hashes",
+    "reliacode_version",
+    "provenance",
+    "selection",
+)
+
+
+class TaggingError(RuntimeError):
+    """A run cannot start or go on: its settings differ from its manifest, or a part fails."""
+
+
+# -- the unit and the works ------------------------------------------------------------------------
+
+
+def unit_text(title: str | None, abstract: str) -> str:
+    """What the coders saw, and all a model sees: the title, then the abstract."""
+    title = (title or "").strip()
+    body = f"Abstract: {abstract.strip()}"
+    return f"Title: {title}\n\n{body}" if title else body
+
+
+def population_ids(table: Path) -> list[str]:
+    """The tagging population's ids, sorted: the gold set's population."""
+    from commatlas.sample import gold_population
+
+    return sorted(w for ids in gold_population(table).values() for w in ids)
+
+
+def select_ids(
+    kind: str | None,
+    table: Path,
+    *,
+    design: Sequence[Mapping[str, str]] = (),
+    ids: Sequence[str] | None = None,
+) -> list[str]:
+    """The works of a run, sorted: the whole population, the design's ``pilot`` or ``gold``
+    sample, or the ``ids`` given. Every id must be in the population."""
+    population = population_ids(table)
+    if ids is not None:
+        chosen = sorted(set(ids))
+        outside = sorted(set(chosen) - set(population))
+        if outside:
+            raise TaggingError(
+                f"{len(outside)} of the ids are not in the tagging population, for example "
+                f"{outside[0]}"
+            )
+        return chosen
+    if kind == "population":
+        return population
+    if kind in ("pilot", "gold"):
+        members = set(population)
+        return sorted(r["id"] for r in design if r.get("sample") == kind and r["id"] in members)
+    raise TaggingError(f"choose the works: one of {', '.join(SELECTIONS)}, or a list of ids")
+
+
+def read_units(table: Path, ids: Sequence[str]) -> list[tuple[str, str]]:
+    """(id, unit text) for the ids, in their order. The texts stay in memory only."""
+    wanted = set(ids)
+    t = pq.read_table(table, columns=["id", "title", "abstract"])
+    texts = {}
+    for batch in t.to_batches(max_chunksize=20_000):
+        for r in batch.to_pylist():
+            if r["id"] in wanted:
+                texts[r["id"]] = unit_text(r["title"], r["abstract"] or "")
+    missing = [w for w in ids if w not in texts]
+    if missing:
+        raise TaggingError(f"{len(missing)} works are not in the table, for example {missing[0]}")
+    return [(w, texts[w]) for w in ids]
+
+
+def selection_record(kind: str, ids: Sequence[str]) -> dict[str, Any]:
+    digest = hashlib.sha256("\n".join(ids).encode("utf-8")).hexdigest()
+    return {"kind": kind, "works": len(ids), "ids_sha256": digest}
+
+
+# -- the settings and the manifest -----------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Settings:
+    """How a run calls the model. Everything here is fixed for the life of a run."""
+
+    run_id: str
+    model: str
+    model_license: str
+    base_url: str
+    api_key_env: str | None = None
+    temperature: float = 0.0
+    seed: int | None = None
+    max_tokens: int | None = None
+    structured_output: bool = True
+    attempts: int = 2
+    part_size: int = PART_SIZE
+    variables: tuple[str, ...] = ()
+
+
+def make_backend(settings: Settings) -> Any:
+    """The OpenAI-compatible backend. The key is read by reliacode, from the variable named."""
+    return reliacode.OpenAICompatibleBackend(
+        settings.base_url,
+        settings.model,
+        api_key_env=settings.api_key_env,
+        temperature=settings.temperature,
+        seed=settings.seed,
+        max_tokens=settings.max_tokens,
+        structured_output=settings.structured_output,
+    )
+
+
+def variable_names(codebook: Any, settings: Settings) -> list[str]:
+    names = list(settings.variables) or [v.name for v in codebook.variables]
+    for name in names:
+        codebook.variable(name)  # a KeyError that lists the codebook's variables
+    return names
+
+
+def manifest_for(
+    codebook: Any, settings: Settings, selection: Mapping[str, Any], label: str
+) -> dict[str, Any]:
+    names = variable_names(codebook, settings)
+    record = asdict(settings)
+    record["variables"] = names
+    return {
+        **record,
+        "codebook": label,
+        "codebook_hash": codebook.content_hash(),
+        "prompt_hashes": {name: build_prompt(codebook, name).hash for name in names},
+        "reliacode_version": reliacode.__version__,
+        "commatlas_version": __version__,
+        "provenance": PROVENANCE,
+        "selection": dict(selection),
+        "created_utc": _now(),
+    }
+
+
+def open_run(run_dir: Path, manifest: Mapping[str, Any]) -> dict[str, Any]:
+    """Write the manifest of a new run, or check a resumed run's against it."""
+    path = run_dir / MANIFEST
+    if not path.exists():
+        (run_dir / PARTS).mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        return dict(manifest)
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    differ = [k for k in FIXED if _plain(stored.get(k)) != _plain(manifest.get(k))]
+    if differ:
+        raise TaggingError(
+            f"the run {stored.get('run_id')} was started with other settings "
+            f"({', '.join(differ)}); start a new run id, or resume with the same settings"
+        )
+    return stored
+
+
+def _plain(value: Any) -> Any:
+    return json.loads(json.dumps(value))
+
+
+# -- the parts ------------------------------------------------------------------------------------
+
+
+def rows_of(results: Iterable[Any], manifest: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """One output row per reliacode result."""
+    rows = []
+    for r in results:
+        # A count is kept only when the server reported both counts for every answer: a missing
+        # count is never taken as zero.
+        counted = all(
+            x.prompt_tokens is not None and x.completion_tokens is not None for x in r.responses
+        )
+        prompt = sum(x.prompt_tokens or 0 for x in r.responses)
+        completion = sum(x.completion_tokens or 0 for x in r.responses)
+        last = r.responses[-1]
+        rows.append(
+            {
+                "id": str(r.unit),
+                "variable": r.variable,
+                "code": r.code,
+                "missing_reason": r.missing_reason,
+                "answers": len(r.answers),
+                "model_requested": last.parameters.model,
+                "model_returned": last.model,
+                "model_license": manifest["model_license"],
+                "provenance": manifest["provenance"],
+                "prompt_hash": r.prompt_hash,
+                "codebook_hash": r.codebook_hash,
+                "reliacode_version": manifest["reliacode_version"],
+                "commatlas_version": manifest["commatlas_version"],
+                "run_id": manifest["run_id"],
+                "endpoint": last.parameters.endpoint,
+                "temperature": last.parameters.temperature,
+                "seed": last.parameters.seed,
+                "prompt_tokens": prompt if counted else None,
+                "completion_tokens": completion if counted else None,
+                "finish_reason": last.finish_reason,
+                "answered_utc": last.created_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            }
+        )
+    return rows
+
+
+def check_part(
+    path: Path,
+    codebook: Any,
+    manifest: Mapping[str, Any],
+    ids: set[str],
+    already: set[tuple[str, str]],
+) -> tuple[list[str], set[tuple[str, str]]]:
+    """A part's problems (ids and variables only, never a text) and the pairs it holds."""
+    try:
+        table = pq.read_table(path)
+    except (OSError, pa.ArrowException) as exc:
+        return [f"{path.name}: cannot be read ({type(exc).__name__})"], set()
+    if table.schema.names != ROW_SCHEMA.names:
+        return [f"{path.name}: its columns are not the tagging columns"], set()
+    codes = {v.name: set(v.codes) for v in codebook.variables}
+    problems: list[str] = []
+    pairs: set[tuple[str, str]] = set()
+    fixed = {
+        "codebook_hash": manifest["codebook_hash"],
+        "model_requested": manifest["model"],
+        "model_license": manifest["model_license"],
+        "provenance": manifest["provenance"],
+        "run_id": manifest["run_id"],
+    }
+    for r in table.to_pylist():
+        where = f"{path.name}: {r['id']} {r['variable']}"
+        key = (r["id"], r["variable"])
+        if r["variable"] not in manifest["prompt_hashes"]:
+            problems.append(f"{where}: not a variable of this run")
+            continue
+        if r["id"] not in ids:
+            problems.append(f"{where}: not a work of this run")
+        if key in pairs or key in already:
+            problems.append(f"{where}: coded twice")
+        pairs.add(key)
+        if r["code"] is None:
+            if not r["missing_reason"]:
+                problems.append(f"{where}: no code and no reason")
+        elif r["code"] not in codes[r["variable"]]:
+            problems.append(f"{where}: the code is not one of the variable's codes")
+        if r["prompt_hash"] != manifest["prompt_hashes"][r["variable"]]:
+            problems.append(f"{where}: another prompt hash")
+        for name, expected in fixed.items():
+            if r[name] != expected:
+                problems.append(f"{where}: another {name}")
+    return problems, pairs
+
+
+def part_paths(run_dir: Path) -> list[Path]:
+    return sorted((run_dir / PARTS).glob("part-*.parquet"))
+
+
+def done_pairs(
+    run_dir: Path, codebook: Any, manifest: Mapping[str, Any], ids: set[str]
+) -> set[tuple[str, str]]:
+    """Every work and variable already coded in the run's parts, each part checked again."""
+    done: set[tuple[str, str]] = set()
+    for path in part_paths(run_dir):
+        problems, pairs = check_part(path, codebook, manifest, ids, done)
+        if problems:
+            raise TaggingError(
+                f"{path} fails its check ({len(problems)} problems, the first: {problems[0]}); "
+                "move it out of the run's parts folder, then resume"
+            )
+        done |= pairs
+    return done
+
+
+def write_part(
+    run_dir: Path,
+    rows: Sequence[Mapping[str, Any]],
+    codebook: Any,
+    manifest: Mapping[str, Any],
+    ids: set[str],
+    done: set[tuple[str, str]],
+) -> tuple[Path, set[tuple[str, str]]]:
+    """Write the next part, move it into place, then read it back and check it. A part that
+    fails is renamed ``.bad`` and stops the run."""
+    numbers = [int(p.stem.split("-")[1]) for p in part_paths(run_dir)]
+    path = run_dir / PARTS / f"part-{max(numbers, default=0) + 1:05d}.parquet"
+    tmp = path.with_suffix(".tmp")
+    pq.write_table(pa.Table.from_pylist(list(rows), schema=ROW_SCHEMA), tmp)
+    tmp.replace(path)
+    problems, pairs = check_part(path, codebook, manifest, ids, done)
+    if problems or len(pairs) != len(rows):
+        bad = path.with_suffix(".bad")
+        path.replace(bad)
+        first = problems[0] if problems else "rows lost on reading back"
+        raise TaggingError(f"{bad} failed its check after writing: {first}")
+    return path, pairs
+
+
+# -- the run --------------------------------------------------------------------------------------
+
+
+@dataclass
+class Outcome:
+    """What one start of a run did: counts only."""
+
+    works: int
+    variables: int
+    pairs_before: int
+    pairs_coded: int = 0
+    missing: int = 0
+    parts_written: list[str] = field(default_factory=list)
+    stopped: str | None = None
+    detail: str = ""
+
+    @property
+    def pairs_total(self) -> int:
+        return self.works * self.variables
+
+    @property
+    def pairs_done(self) -> int:
+        return self.pairs_before + self.pairs_coded
+
+
+def _chunks(items: Sequence[Any], size: int) -> Iterator[Sequence[Any]]:
+    for start in range(0, len(items), size):
+        yield items[start : start + size]
+
+
+def tag(
+    codebook: Any,
+    units: Sequence[tuple[str, str]],
+    run_dir: Path,
+    manifest: Mapping[str, Any],
+    *,
+    backend: Any,
+    ledger: reliacode.Ledger,
+    on_part: Callable[[Path, int], None] | None = None,
+) -> Outcome:
+    """Code every (work, variable) of ``units`` not yet in the run's parts.
+
+    Stops cleanly when the ledger's budget refuses a call (``stopped="budget"``) or the
+    backend fails (``stopped="backend"``), after writing what was coded."""
+    ids = {w for w, _ in units}
+    names = list(manifest["variables"])
+    done = done_pairs(run_dir, codebook, manifest, ids)
+    outcome = Outcome(len(units), len(names), len(done))
+    pending = [(w, text) for w, text in units if any((w, v) not in done for v in names)]
+    for chunk in _chunks(pending, int(manifest["part_size"])):
+        results: list[Any] = []
+        try:
+            for name in names:
+                texts = {w: text for w, text in chunk if (w, name) not in done}
+                if not texts:
+                    continue
+                run = reliacode.code(
+                    codebook,
+                    texts,
+                    backend=backend,
+                    variables=[name],
+                    attempts=int(manifest["attempts"]),
+                    ledger=ledger,
+                )
+                results.extend(run.results)
+        except reliacode.BudgetError as error:
+            if error.run is not None:
+                results.extend(error.run.results)
+            outcome.stopped, outcome.detail = "budget", f"the {error.limit} limit"
+        except reliacode.BackendError as error:
+            outcome.stopped, outcome.detail = "backend", error.reason or "failed"
+        if results:
+            rows = rows_of(results, manifest)
+            path, pairs = write_part(run_dir, rows, codebook, manifest, ids, done)
+            done |= pairs
+            outcome.pairs_coded += len(rows)
+            outcome.missing += sum(r["code"] is None for r in rows)
+            outcome.parts_written.append(path.name)
+            if on_part is not None:
+                on_part(path, len(rows))
+        if outcome.stopped:
+            break
+    return outcome
+
+
+def record_invocation(run_dir: Path, entry: Mapping[str, Any]) -> None:
+    with (run_dir / INVOCATIONS).open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps({"at_utc": _now(), **entry}) + "\n")
+
+
+def run_summary(run_dir: Path) -> dict[str, Any]:
+    """Counts over every part of a run: pairs, missing codes, and codes per variable."""
+    rows = 0
+    missing: Counter[str] = Counter()
+    for path in part_paths(run_dir):
+        t = pq.read_table(path, columns=["variable", "code"])
+        rows += t.num_rows
+        for r in t.to_pylist():
+            if r["code"] is None:
+                missing[r["variable"]] += 1
+    return {
+        "parts": len(part_paths(run_dir)),
+        "rows": rows,
+        "missing": dict(sorted(missing.items())),
+    }
+
+
+def price_table(model: str, read_on: date, per_million_in: float, per_million_out: float) -> Any:
+    return reliacode.PriceTable(
+        currency="USD",
+        read_on=read_on,
+        prices={
+            model: reliacode.ModelPrice(
+                input_per_million=per_million_in, output_per_million=per_million_out
+            )
+        },
+    )
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

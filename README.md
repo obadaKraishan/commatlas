@@ -51,13 +51,19 @@ following:
 - **A gold set** of 300 works and a 30-work pilot, seeded and weighted. Two coders have coded
   the pilot, and their agreement is measured. The gold set was drawn again (v2) on the
   population the language check settled.
-  - **Coding.** Both coders have coded it. Their agreement is measured, provisionally and
-    without showing either coder where they differ.
-  - **The recheck.** Each coder codes 30 of the works a second time.
+  - **Coding.** Both coders have coded it, and hand coding is finished. Their agreement is
+    measured with reliacode (alpha, kappa and intervals, per variable).
+  - **The gold standard** for scoring model tags is the cells on which the two coders agree.
 - **A coding kit** for the coders (S3b): spreadsheet sheets with a dropdown per variable, a
   check for returned sheets, a measure of two coders' agreement, a blind recheck, and a coder
   guide
   ([docs/share/coder-guide.pdf](docs/share/coder-guide.pdf)).
+- **A tagging script** (`commatlas tag`, S4a): reliacode's `code()` through any
+  OpenAI-compatible endpoint (Ollama, vLLM on Kaggle, a hosted service), with a ledger, a
+  budget on calls, tokens and cost, checked parts and resume. It has not been run on real works
+  yet. The model is not chosen yet: the options are in
+  [docs/tagging-model-options.md](docs/tagging-model-options.md), and the scoring plan in
+  [docs/validation-plan.md](docs/validation-plan.md).
 - **A draft data card** ([docs/data-card-draft.md](docs/data-card-draft.md)) and the license
   plan ([docs/licenses.md](docs/licenses.md)).
 

@@ -194,7 +194,7 @@ def test_cli_recheck_score_sets_a_coders_passes_side_by_side(tmp_path, monkeypat
     by = {r["variable"]: r for r in record["variables"]}
     assert by["primary_topic"]["works"] == 3 and by["primary_topic"]["percent"] == 2 / 3
     assert by["method_survey"]["first_present"] == 3
-    assert record["topics"]["exact_match"] == 2 and "Provisional" in record["note"]
+    assert record["topics"]["exact_match"] == 2 and "reliacode" in record["note"]
     # The default output path, from the design file's name.
     assert main([*base, "recheck-score", str(a), str(filled), "--coder", "coder_1"]) == 0
     assert (tmp_path / "results" / "recheck_gold_v0_coder_1.json").is_file()

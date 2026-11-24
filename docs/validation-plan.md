@@ -1,0 +1,125 @@
+# The validation plan for the model's tags
+
+Fixed on 2026-11-24, before any model tag exists. It says how the tags will be scored, against
+what, and what follows from the score. A change to this plan after the first model tag is seen
+is recorded here with its date and its reason, and the change is reported with the results.
+
+## 1. The gold standard
+- **What it is.** Two coders coded the gold set: 300 works drawn by seed, stratified by SJR
+  quartile and decade (sample v2), under codebook 1.0 (`sha256:3741e213…08616d8a`).
+  - Each coder coded alone, in one sitting, on 2026-11-21 and 2026-11-22.
+  - Both left out the same 6 works, so 294 works are compared.
+  - Hand coding is finished. The coders' own consistency was not measured.
+- **The gold codes** are the cells on which the two coders agree. A cell on which they differ
+  is left out (the maintainer's decision, 2026-11-22). `commatlas coding gold-standard` writes
+  them, in reliacode's long form, to `data/interim/gold/gold_v2_agreed.csv` and
+  `gold_v2_agreed_topics.csv` (ids and codes only, gitignored). The topics file reads the topics as
+  a set: a topic is present or absent where both coders' sets agree on it.
+- **The works per variable.** Each variable is scored on the works with an agreed code: 294
+  less the works where the coders differ.
+
+| Variable | Works with an agreed code | Variable | Works with an agreed code |
+|---|---|---|---|
+| `primary_topic` | 280 | `method_computational` | 292 |
+| `secondary_topic_1` (diagnostic) | 273 | `method_interviews_focus_groups` | 294 |
+| `secondary_topic_2` (diagnostic) | 277 | `method_ethnography_observation` | 294 |
+| `empirical` | 291 | `method_case_study` | 287 |
+| `primary_method` | 268 | `method_rhetorical_critical_textual` | 289 |
+| `method_survey` | 292 | `method_meta_analysis_review` | 294 |
+| `method_experiment` | 294 | `method_secondary_archival` | 291 |
+| `method_manual_content_analysis` | 290 | `method_other` | 294 |
+
+The topic indicators have 289 to 294 agreed works each (`identity` 289, `rhetoric` 291,
+`political` 292, `journalism` and `popular_culture` 293, all others 294).
+
+- **A known bias.** The cells on which the coders differ are often the harder works, so a
+  model's agreement with these gold codes can be higher than its agreement would be on every
+  work. The reliability table says so.
+
+## 2. What is scored, and how
+- **The tags scored:**
+  - `primary_topic`
+  - the topics as a set, one present/absent indicator per topic
+  - `empirical`
+  - `primary_method`
+  - the eleven method flags
+
+  `secondary_topic_1` and `secondary_topic_2` are scored for diagnosis only, since their order
+  is arbitrary. They are released only as part of the topic set.
+- **The figures**, all from reliacode's `codebook_reliability`, with the model as one coder
+  (`model`) and the gold codes as the other (`gold`):
+  - Krippendorff's alpha (nominal), with a 95% percentile bootstrap interval over works
+    (2,000 resamples, **seed 20261124**)
+  - Cohen's kappa, with its interval
+  - the percent agreement and the works compared
+  - each side's count of every code
+- **A code the model could not give** (no usable answer after reliacode's second ask) is a
+  missing value. It is left out of that variable's figures, and the count of missing values is
+  reported beside them.
+- **The rule of few positives.** A flag or topic marked present on fewer than 5 works, by
+  either side, gets its counts and no alpha. It cannot pass the bar; it is reported as "not
+  validated". On the gold codes this already covers `method_other` (2 works) and the topics
+  `not_communication` (2) and `other` (0).
+
+## 3. The bar, and what follows from it
+- **Passing.** A tag passes when its alpha against the gold codes is **at least 0.70** (the
+  point estimate). When the interval's lower end is under 0.70, the reliability table marks the
+  tag "passes, interval below 0.70".
+- **Failing.** A tag below 0.70, or not validated, is not released as it is. For each one, the
+  report makes proposals only, and the maintainer decides:
+  - **a flag or a topic:** drop it, or merge it into a broader one;
+  - **`primary_method` or `primary_topic`:** merge the categories that the confusion table
+    shows the model mixing up.
+- **A merge** is scored again on the same tags and the same gold codes, mapped to the merged
+  categories. No new model call is made, and the merged figure is reported as decided after
+  the scoring.
+
+## 4. The order of the work
+1. **Development on the pilot only.**
+   - **The works.** The pilot's 29 works are the development set. They are none of the gold
+     works, and no gold work is ever used for development.
+   - **Their codes.** Where the two pilot coders agreed, their code. On the 4 works where they
+     differed, the code they agreed on afterwards (`results/pilot_v1_consensus.csv`). The pilot
+     was coded under codebook v0.2. Version 1.0 changed no code list, but it added decision
+     rules, so the pilot is a rough guide, not a score.
+   - **What may change.** The codebook stays 1.0, because the gold set was coded under it.
+     Development may change only:
+     - the model and its settings (temperature, seed, structured output, the second ask)
+     - the framing of the unit (`Title:` / `Abstract:`)
+     - whether a call asks for one variable or for all of them
+2. **The freeze.** Before the gold run, a tracked file records:
+   - the model and its pinned revision, the endpoint and the settings
+   - the prompt hash of every variable and the codebook hash
+   - the commits of reliacode and CommAtlas
+
+   It is `data/gold/freeze_<date>.json`.
+3. **The gold run, once.**
+   - **The run.** `commatlas tag --works gold` codes the 300 gold works under the frozen
+     set-up, in one run id. A resume after a stop keeps the same manifest, so it is the same
+     run.
+   - **The scoring.** The 294 compared works are scored once, by this plan, and the result is
+     tracked in `results/`.
+   - **After the scoring.** A set-up changed afterwards cannot be scored on this gold set
+     again as a confirmation. It would need new gold codes, or be reported as exploratory.
+4. **The second coder.** Claude Haiku codes the same gold works under the same codebook, if
+   the maintainer chooses it. It is scored against the gold codes, and against the open model
+   (model against model), with the same figures. It is reported beside the open model, and it
+   is not a release gate.
+5. **The batch.** The released tags come from one run over the population under the frozen
+   set-up. For the 294 gold works, the batch's tags are compared with the gold run's, as a
+   check that the model gives the same codes twice (alpha and percent agreement).
+
+## 5. Prevalence
+Prevalence estimates are corrected later with reliacode's prediction-powered inference, its
+next module (from 2026-12-01). The inputs are:
+- the gold codes;
+- the model's tags on the gold works;
+- the model's tags on the population;
+- the design weights of sample v2 (15 cells, `data/gold/samples_v2.csv`).
+
+**Open question for that module.** Prediction-powered inference needs gold labels on a random
+sample. The agreed cells are not one, since the differing cells are left out, and those are
+not left out at random. The choices, for the maintainer when the module comes:
+- (a) use only variables with few differing cells, and report the bias bound;
+- (b) count a differing cell as half each coder's code;
+- (c) estimate prevalence on the agreed cells and say what is left out.

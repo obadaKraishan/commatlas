@@ -5,14 +5,19 @@ import json
 import re
 
 import pytest
+import reliacode
 
 from commatlas.agreement import (
     alpha_nominal,
     bootstrap,
+    codes_rows,
     compare,
-    percent_agreement,
+    indicator_codebook,
     quantile,
+    reliability,
     resample_indices,
+    topic_agreement,
+    topic_codebook,
     variable_agreement,
     write_differences,
 )
@@ -24,7 +29,6 @@ from test_coding import kit, sheet
 
 def test_perfect_agreement_gives_one():
     assert alpha_nominal([("a", "a"), ("b", "b"), ("a", "a"), ("c", "c")]) == 1.0
-    assert percent_agreement([("a", "a"), ("b", "b")]) == (2, 2)
 
 
 def test_a_small_table_worked_out_by_hand():
@@ -36,7 +40,6 @@ def test_a_small_table_worked_out_by_hand():
     #       = (7 * 6 - (5 * 4 + 3 * 2)) / (8 * 7 - 26) = (42 - 26) / 30 = 8 / 15.
     units = [("a", "a"), ("a", "a"), ("b", "b"), ("a", "b")]
     assert alpha_nominal(units) == pytest.approx(8 / 15)
-    assert percent_agreement(units) == (4, 3)
 
 
 def test_krippendorffs_published_example_with_missing_values():
@@ -64,14 +67,15 @@ def test_krippendorffs_published_example_with_missing_values():
 def test_a_constant_column_is_not_defined():
     assert alpha_nominal([("absent", "absent")] * 5) is None
     assert alpha_nominal([]) is None and alpha_nominal([("a", None)]) is None
-    r = variable_agreement("empirical", [("x", "x")] * 4, resample_indices(4, 50, 1))
-    assert r.alpha is None and r.percent == 1.0 and "not defined" in r.note
+    units = [("present", "present")] * 4
+    figures = _figures("empirical", units, resamples=50, seed=1)
+    r = variable_agreement("empirical", units, figures)
+    assert r.alpha is None and r.kappa is None and r.percent == 1.0 and "not defined" in r.note
 
 
 def test_a_missing_cell_leaves_its_work_out():
     units = [("a", "a"), ("a", "a"), ("b", "b"), ("a", "b")]
     assert alpha_nominal([*units, ("b", None), (None, "")]) == alpha_nominal(units)
-    assert percent_agreement([*units, ("b", None)]) == (4, 3)
 
 
 def test_the_bootstrap_is_the_same_on_every_run_with_the_same_seed():
@@ -88,12 +92,22 @@ def test_the_bootstrap_is_the_same_on_every_run_with_the_same_seed():
     assert quantile([1.0, 2.0, 3.0, 4.0], 0.5) == 2.5
 
 
+def _figures(name, units, *, resamples=20, seed=1):
+    """reliacode's figures for one present/absent variable."""
+    ids = [f"W{i}" for i in range(len(units))]
+    return reliability(
+        indicator_codebook("test", [name]), {name: units}, ids, resamples=resamples, seed=seed
+    )[name]
+
+
 def test_a_rare_flag_gets_its_counts_and_no_alpha():
-    idx = resample_indices(6, 20, 1)
     units = [("present", "present"), ("present", "absent")] + [("absent", "absent")] * 4
-    r = variable_agreement("method_survey", units, idx, flag=True)
+    figures = _figures("method_survey", units)
+    assert figures.alpha.value is not None  # reliacode gives one; the rule withholds it
+    r = variable_agreement("method_survey", units, figures, flag=True)
     assert (r.coder_1_present, r.coder_2_present, r.both_present, r.either_present) == (2, 1, 1, 2)
-    assert r.alpha is None and "fewer than 5" in r.note and r.rows == 6
+    assert r.alpha is None and r.kappa is None and r.low is None
+    assert "fewer than 5" in r.note and r.rows == 6 and r.agree == 5
 
 
 def _coded(variables, **codes):
@@ -187,7 +201,8 @@ def test_compare_two_sheets(monkeypatch):
         ("W3", "method_interviews_focus_groups"),
     }
     record = c.to_dict()
-    assert record["differences"]["rows"] == 5 and "Provisional" in record["note"]
+    assert record["differences"]["rows"] == 5 and "reliacode" in record["note"]
+    assert record["settings"]["reliacode_version"] == reliacode.__version__
     assert record["sheets"][1]["not_coded"] == {"blank": 1, "not_english": 1}
     assert "Danish" not in json.dumps(record) and "Invented" not in json.dumps(record)
 
@@ -505,7 +520,7 @@ def test_cli_coding_agree_blind_writes_no_id_and_no_workbook(tmp_path, monkeypat
         assert not ids & set(re.findall(r"\bW\d+\b", where))
         assert "Invented" not in where and "AB" not in where.replace("ABSENT", "")
     assert "left out: 1 (coder_1: coded; coder_2: no_usable_abstract)" in printed
-    assert "order check: 2 blocks" in printed and "blind: no discussion workbook" in printed
+    assert "order check: 2 blocks" in printed and "no discussion workbook is made" in printed
     record = json.loads(text)
     assert record["left_out"] == {
         "works": 1,
@@ -515,3 +530,189 @@ def test_cli_coding_agree_blind_writes_no_id_and_no_workbook(tmp_path, monkeypat
     assert {"weighted", "distributions", "spread", "beside", "order", "blind"} <= set(record)
     assert record["order"]["works_coded_by_both"] == 5
     assert not (data / "interim" / "coding" / "gold_v0_differences.xlsx").exists()
+
+
+# -- reliacode's figures ---------------------------------------------------------------------------
+
+
+def _random_table(rng, works, codes, missing=0.1):
+    def value():
+        return None if rng.random() < missing else rng.choice(codes)
+
+    return [(value(), value()) for _ in range(works)]
+
+
+def test_commatlas_alpha_equals_reliacodes_on_random_tables():
+    """The pooled topic-set alpha and the order check keep commatlas's own alpha; it must stay
+    equal to reliacode's."""
+    import random
+
+    rng = random.Random(20261124)
+    codebook = reliacode.Codebook(
+        name="t",
+        variables=(
+            reliacode.Variable(
+                name="v",
+                definition="A test variable.",
+                categories=tuple(
+                    reliacode.Category(code=c, definition=f"Code {c}.") for c in "abcde"
+                ),
+            ),
+        ),
+    )
+    for trial in range(40):
+        units = _random_table(rng, rng.randint(2, 60), list("abcde"[: rng.randint(1, 5)]))
+        ids = [f"W{i:03d}" for i in range(len(units))]
+        ours = alpha_nominal(units)
+        theirs = reliability(codebook, {"v": units}, ids, resamples=0)["v"].alpha.value
+        if ours is None or theirs is None:
+            assert ours is None and theirs is None, trial
+        else:
+            assert abs(ours - theirs) < 1e-12, trial
+
+
+def test_codes_rows_are_reliacodes_long_form():
+    rows = codes_rows({"empirical": [("empirical", None)]}, ["W1"])
+    assert rows == [
+        {"unit": "W1", "coder": "coder_1", "variable": "empirical", "value": "empirical"},
+        {"unit": "W1", "coder": "coder_2", "variable": "empirical", "value": None},
+    ]
+
+
+def test_compare_takes_every_figure_from_reliacode(monkeypatch):
+    monkeypatch.chdir(ROOT)
+    cb = load(DEFAULT_CODEBOOK)
+    variables = coding_columns(cb)
+    ids = [f"W{i}" for i in range(1, 7)]
+    one, two = _sheets(variables, ids)
+    c = compare(one, two, cb, sample="pilot", codebook_label=label(cb), resamples=200, seed=9)
+    works = c.compared_ids
+    rows = [{r["id"]: r for r in s} for s in (one, two)]
+    long = [
+        {"unit": w, "coder": f"coder_{k + 1}", "variable": v, "value": rows[k][w][v] or None}
+        for w in works
+        for v in variables
+        for k in (0, 1)
+    ]
+    direct = reliacode.codebook_reliability(
+        cb, reliacode.read_codes(cb, long), resamples=200, seed=9
+    )
+    for r in c.variables:
+        d = direct.variable(r.variable)
+        assert r.rows == d.alpha.units
+        assert r.percent == pytest.approx(d.alpha.percent_agreement / 100, abs=1e-15)
+        if r.alpha is not None:
+            assert r.alpha == d.alpha.value and r.kappa == d.kappa.value
+            assert (r.low, r.high) == (d.alpha.interval.low, d.alpha.interval.high)
+            assert (r.kappa_low, r.kappa_high) == (d.kappa.interval.low, d.kappa.interval.high)
+    primary = {r.variable: r for r in c.variables}["primary_topic"]
+    assert primary.alpha is not None and primary.kappa is not None and primary.low <= primary.high
+
+
+def test_the_topics_as_a_set_go_through_reliacode():
+    import random
+
+    rng = random.Random(3)
+    topics = ["health", "political", "journalism"]
+    sets_1 = [frozenset(rng.sample(topics, rng.randint(1, 2))) for _ in range(40)]
+    sets_2 = [s if rng.random() < 0.8 else frozenset(rng.sample(topics, 1)) for s in sets_1]
+    ids = [f"W{i:02d}" for i in range(40)]
+    t = topic_agreement(sets_1, sets_2, topics, resample_indices(40, 100, 4), ids=ids, seed=4)
+    cb = topic_codebook(topics)
+    long = [
+        {
+            "unit": w,
+            "coder": c,
+            "variable": f"topic_{x}",
+            "value": "present" if x in s else "absent",
+        }
+        for w, a, b in zip(ids, sets_1, sets_2, strict=True)
+        for c, s in (("coder_1", a), ("coder_2", b))
+        for x in topics
+    ]
+    direct = reliacode.codebook_reliability(cb, reliacode.read_codes(cb, long), seed=4)
+    by = {p["variable"]: p for p in t["per_topic"]}
+    for x in topics:
+        d = direct.variable(f"topic_{x}")
+        assert by[x]["alpha"] == d.alpha.value and by[x]["kappa"] == d.kappa.value
+        assert by[x]["low"] == d.alpha.interval.low
+    pooled = [
+        ("present" if x in a else "absent", "present" if x in b else "absent")
+        for a, b in zip(sets_1, sets_2, strict=True)
+        for x in topics
+    ]
+    assert t["pooled_alpha"] == pytest.approx(alpha_nominal(pooled), abs=1e-12)
+
+
+# -- the gold standard: the agreed cells ----------------------------------------------------------
+
+
+def test_the_gold_standard_keeps_only_the_cells_both_coders_agree_on(monkeypatch):
+    from commatlas.agreement import agreed_cells, agreed_counts
+
+    monkeypatch.chdir(ROOT)
+    cb = load(DEFAULT_CODEBOOK)
+    variables = coding_columns(cb)
+    ids = [f"W{i}" for i in range(1, 7)]
+    one, two = _sheets(variables, ids)
+    cells, topics, pairing = agreed_cells(one, two, cb)
+    assert pairing.works == ["W1", "W2", "W3", "W5"]  # W4 cannot_code, W6 blank in one sheet
+    assert len(cells) == 4 * len(variables) and {r["coder"] for r in cells} == {"gold"}
+    value = {(r["unit"], r["variable"]): r["value"] for r in cells}
+    assert value["W1", "primary_topic"] == "health"
+    assert value["W2", "primary_topic"] == "" and value["W2", "secondary_topic_1"] == ""
+    assert value["W3", "primary_method"] == "" and value["W3", "method_survey"] == ""
+    assert value["W3", "empirical"] == "empirical"
+    # W2's topics are the same set in another order, so every topic indicator agrees.
+    marks = {(r["unit"], r["variable"]): r["value"] for r in topics}
+    assert marks["W2", "topic_health"] == marks["W2", "topic_political"] == "present"
+    assert marks["W2", "topic_journalism"] == "absent"
+    assert all(v for v in marks.values())
+    counts = {c["variable"]: c for c in agreed_counts(cells)}
+    assert counts["primary_topic"] == {
+        "variable": "primary_topic",
+        "works": 4,
+        "agreed": 3,
+        "codes": {"health": 3},
+        "differ": 1,
+    }
+    assert counts["method_survey"]["agreed"] == 3 and counts["empirical"]["differ"] == 0
+
+
+def test_cli_coding_gold_standard(tmp_path, monkeypatch, capsys):
+    data = kit(tmp_path, monkeypatch)
+    cb = load(DEFAULT_CODEBOOK)
+    variables = coding_columns(cb)
+    master = sheet(data / "interim" / "coding" / "gold_v0.csv")
+    one = [dict(r, **_coded(variables), coder="AB") for r in master]
+    two = [dict(r, **_coded(variables), coder="CD") for r in master]
+    two[0].update(primary_topic="political")
+    a, b = tmp_path / "gold_v0_AB.csv", tmp_path / "gold_v0_CD.csv"
+    _write(a, one)
+    _write(b, two)
+    args = ["--data-dir", str(data), "coding", "gold-standard", str(a), str(b)]
+    assert main(args) == 0
+    printed = capsys.readouterr().out
+    folder = data / "interim" / "gold"
+    target = folder / "gold_v0_agreed.csv"
+    assert f"wrote {target}" in printed
+    assert re.search(r"primary_topic\s+5\s+1", printed)
+    assert "Invented" not in printed and "AB" not in printed.replace("ABSENT", "")
+    codes = reliacode.read_codes(cb, target)
+    assert codes.coders == ("gold",) and len(codes.units) == 6
+    topics = reliacode.read_codes(
+        topic_codebook(cb.variables[0].codes), folder / "gold_v0_agreed_topics.csv"
+    )
+    assert len(topics.values) == 6 * len(cb.variables[0].codes)
+    record = json.loads((folder / "gold_v0_agreed.json").read_text(encoding="utf-8"))
+    assert record["works"] == 6 and record["left_out"]["works"] == 0
+    assert not re.search(r"\bW\d+\b", json.dumps(record)) and "AB" not in json.dumps(record)
+    # Never written again without --force.
+    assert main(args) == 2
+    assert "pass --force" in capsys.readouterr().err
+    assert main([*args, "--force"]) == 0
+    # A sheet with a problem is refused.
+    two[1].update(primary_topic="not-a-code")
+    _write(b, two)
+    assert main([*args, "--force"]) == 2
+    assert "problems" in capsys.readouterr().err
