@@ -39,3 +39,6 @@ htmlcov/
 
 # Session report bundles: local evidence for each report, never committed
 reports/bundles/
+
+# The generated Kaggle kernel and dataset (wheels, ids, texts): never tracked
+kaggle/tag/build/
