@@ -480,6 +480,141 @@ def cmd_quality(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
+    """Tag works with the codebook through an OpenAI-compatible endpoint (see
+    ``commatlas.tagging``): resumable, written in checked parts, with reliacode's ledger and a
+    budget. Nothing is printed but ids, counts and paths. ``--dry-run`` makes no call."""
+    from datetime import date
+
+    import reliacode
+
+    from commatlas import tagging
+    from commatlas.codebook import label
+    from commatlas.coding import CodingError, read_design
+
+    table = paths.interim / "works.parquet"
+    try:
+        codebook = _codebook(args)
+        if args.ids:
+            wanted = [
+                line.strip()
+                for line in Path(args.ids).read_text(encoding="utf-8").splitlines()
+                if line.strip() and not line.startswith("#")
+            ]
+            ids = tagging.select_ids(None, table, ids=wanted)
+            kind = f"ids:{Path(args.ids).name}"
+        else:
+            design = (
+                read_design(paths.data / "gold" / f"samples_{_version(args, paths)}.csv")
+                if args.works in ("pilot", "gold")
+                else []
+            )
+            ids = tagging.select_ids(args.works, table, design=design)
+            kind = args.works
+        settings = tagging.Settings(
+            run_id=args.run_id,
+            model=args.model,
+            model_license=args.model_license,
+            base_url=args.base_url,
+            api_key_env=args.api_key_env,
+            temperature=args.temperature,
+            seed=args.seed,
+            max_tokens=args.max_tokens,
+            structured_output=not args.no_structured_output,
+            attempts=args.attempts,
+            part_size=args.part_size,
+            variables=tuple(args.variables or ()),
+        )
+        manifest = tagging.manifest_for(
+            codebook, settings, tagging.selection_record(kind, ids), label(codebook)
+        )
+        if args.cost_limit is not None and (args.price_in is None or args.price_out is None):
+            raise ValueError("a cost limit needs --price-in and --price-out (USD per million)")
+        prices = None
+        if args.price_in is not None or args.price_out is not None:
+            if args.price_in is None or args.price_out is None or not args.prices_read_on:
+                raise ValueError("give --price-in, --price-out and --prices-read-on together")
+            prices = tagging.price_table(
+                args.model, date.fromisoformat(args.prices_read_on), args.price_in, args.price_out
+            )
+        budget = reliacode.Budget(
+            cost_limit=args.cost_limit, token_limit=args.token_limit, call_limit=args.call_limit
+        )
+    except (reliacode.CodebookError, CodingError, tagging.TaggingError, OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    names = manifest["variables"]
+    print(
+        f"run {args.run_id}: {len(ids)} works ({kind}) x {len(names)} variables = "
+        f"{len(ids) * len(names)} codes; model {args.model} ({args.model_license})"
+    )
+    run_dir = paths.interim / "tags" / args.run_id
+    if args.dry_run:
+        print(f"dry run: no call is made and nothing is written; the run would go to {run_dir}")
+        return 0
+    try:
+        units = tagging.read_units(table, ids)
+        manifest = tagging.open_run(run_dir, manifest)
+        ledger = reliacode.Ledger(run_dir / tagging.LEDGER, prices=prices, budget=budget)
+        backend = tagging.make_backend(settings)
+    except (tagging.TaggingError, reliacode.LedgerError, OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    tagging.record_invocation(
+        run_dir,
+        {
+            "event": "start",
+            "budget": budget.model_dump(),
+            "prices_read_on": args.prices_read_on,
+            "calls_in_ledger": ledger.calls,
+        },
+    )
+    try:
+        outcome = tagging.tag(
+            codebook,
+            units,
+            run_dir,
+            manifest,
+            backend=backend,
+            ledger=ledger,
+            on_part=lambda path, n: print(f"  wrote {path.name}: {n} codes", flush=True),
+        )
+    except tagging.TaggingError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        tagging.record_invocation(run_dir, {"event": "error", "detail": "a part failed its check"})
+        return EXIT_INPUT
+    summary = ledger.summary()
+    tagging.record_invocation(
+        run_dir,
+        {
+            "event": "end",
+            "stopped": outcome.stopped,
+            "detail": outcome.detail,
+            "codes_this_start": outcome.pairs_coded,
+            "codes_done": outcome.pairs_done,
+            "codes_total": outcome.pairs_total,
+            "calls_in_ledger": ledger.calls,
+        },
+    )
+    print(
+        f"coded {outcome.pairs_coded} this start ({outcome.missing} without a usable answer); "
+        f"{outcome.pairs_done} of {outcome.pairs_total} done; ledger: {ledger.calls} calls"
+    )
+    totals = summary.total
+    cost = "n/a" if totals.cost is None else f"{totals.cost:.4f} USD"
+    print(
+        f"  ledger totals: tokens in {totals.input_tokens}, out {totals.output_tokens}; "
+        f"cost {cost}; {totals.failed} failed calls"
+    )
+    if outcome.stopped == "budget":
+        print(f"stopped at {outcome.detail}: raise it and run the same command to resume")
+        return EXIT_BUDGET
+    if outcome.stopped == "backend":
+        print(f"stopped: the server failed ({outcome.detail}); run the same command to resume")
+        return EXIT_INPUT
+    return 0
+
+
 def cmd_codebook(args: argparse.Namespace, paths: Paths) -> int:
     """Validate the codebook with reliacode and print its content hash and variables."""
     import reliacode
@@ -2422,6 +2557,35 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=20261111, help="random seed (default 20261111)")
     p.add_argument("--force", action="store_true", help="replace an existing workbook")
     p.set_defaults(func=cmd_language_glance)
+
+    p = sub.add_parser(
+        "tag", help="tag works with the codebook through an OpenAI-compatible endpoint"
+    )
+    p.add_argument("--run-id", required=True, help="the run, in data/interim/tags/<run id>/")
+    p.add_argument("--model", required=True, help="the model's name as the server knows it")
+    p.add_argument("--model-license", required=True, help="the model's license, e.g. apache-2.0")
+    p.add_argument("--base-url", required=True, help="e.g. http://localhost:8000/v1")
+    p.add_argument("--api-key-env", help="the NAME of the variable that holds the key, if any")
+    which = p.add_mutually_exclusive_group(required=True)
+    which.add_argument("--works", choices=["pilot", "gold", "population"], help="which works")
+    which.add_argument("--ids", help="a file of work ids, one per line")
+    p.add_argument("--version", help="the design version for pilot and gold (default: newest)")
+    p.add_argument("--variables", nargs="+", help="only these variables (default: all)")
+    p.add_argument("--call-limit", type=int, required=True, help="the most calls in the ledger")
+    p.add_argument("--token-limit", type=int, help="the most tokens, input and output")
+    p.add_argument("--cost-limit", type=float, help="the most USD (needs the prices)")
+    p.add_argument("--price-in", type=float, help="USD per million input tokens")
+    p.add_argument("--price-out", type=float, help="USD per million output tokens")
+    p.add_argument("--prices-read-on", help="the date the prices were read (YYYY-MM-DD)")
+    p.add_argument("--temperature", type=float, default=0.0)
+    p.add_argument("--seed", type=int)
+    p.add_argument("--max-tokens", type=int, help="a limit on each answer's tokens")
+    p.add_argument("--no-structured-output", action="store_true", help="send no JSON schema")
+    p.add_argument("--attempts", type=int, default=2, help="answers per code (2)")
+    p.add_argument("--part-size", type=int, default=200, help="works per part (200)")
+    p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
+    p.add_argument("--dry-run", action="store_true", help="count the work; make no call")
+    p.set_defaults(func=cmd_tag)
 
     p = sub.add_parser("codebook", help="validate the codebook (reliacode) and print its hash")
     p.add_argument("--path", help="the codebook (default codebooks/commatlas_v0.yaml)")
