@@ -272,9 +272,13 @@ def rows_of(results: Iterable[Any], manifest: Mapping[str, Any]) -> list[dict[st
     """One output row per reliacode result."""
     rows = []
     for r in results:
+        # A count is kept only when the server reported both counts for every answer: a missing
+        # count is never taken as zero.
+        counted = all(
+            x.prompt_tokens is not None and x.completion_tokens is not None for x in r.responses
+        )
         prompt = sum(x.prompt_tokens or 0 for x in r.responses)
         completion = sum(x.completion_tokens or 0 for x in r.responses)
-        counted = all(x.prompt_tokens is not None for x in r.responses)
         last = r.responses[-1]
         rows.append(
             {

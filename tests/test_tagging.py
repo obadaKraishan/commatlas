@@ -319,3 +319,16 @@ def test_the_backend_is_reliacodes_openai_compatible_one_and_sends_nothing_when_
     assert backend.endpoint == "http://localhost:11434/v1/chat/completions"
     assert (backend.model, backend.api_key_env, backend.seed) == ("qwen3:4b", "SOME_KEY_NAME", 7)
     backend.close()
+
+
+def test_a_missing_token_count_is_never_written_as_zero(tmp_path, codebook):
+    _, run_dir, manifest = _run(tmp_path, codebook)
+    manifest = tagging.open_run(run_dir, manifest)
+    run = reliacode.code(
+        codebook,
+        {"W1": "Abstract: invented"},
+        backend=reliacode.FakeBackend(_answer(codebook), model=MODEL),
+        variables=["empirical"],
+    )
+    row = tagging.rows_of(run.results, manifest)[0]
+    assert row["prompt_tokens"] is None and row["completion_tokens"] is None
