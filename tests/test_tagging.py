@@ -471,3 +471,59 @@ def test_the_ledger_counters_the_lock_reads_still_exist(tmp_path):
     ledger = tagging.LockedLedger(tmp_path / "l.jsonl", budget=reliacode.Budget(call_limit=1))
     for name in ("_calls", "_tokens", "_cost", "_largest_tokens", "_largest_cost"):
         assert hasattr(ledger, name), name
+
+
+def test_the_token_counter_renders_the_template_then_tokenizes():
+    class Tok:
+        """A fake tokenizer whose apply_chat_template(tokenize=True) returns a dict, as
+        transformers 5 does: len() of that would count its keys."""
+
+        def apply_chat_template(self, messages, tokenize=False, add_generation_prompt=True):
+            text = "".join(f"<s>{m['role']}\n{m['content']}</s>" for m in messages) + "<s>a\n"
+            return {"input_ids": [1, 2], "attention_mask": [1, 1]} if tokenize else text
+
+        def __call__(self, text, add_special_tokens=False):
+            return {"input_ids": text.split()}
+
+    count = tagging.token_counter_for(Tok())
+    messages = [{"role": "system", "content": "a b c"}, {"role": "user", "content": "d e"}]
+    assert count(messages) == len(Tok().apply_chat_template(messages).split()) == 6  # not 2 keys
+
+
+def test_a_model_that_refuses_temperature_gets_none_sent_and_recorded():
+    import httpx
+
+    sent = []
+
+    def handler(request):
+        sent.append(json.loads(request.content))
+        body = {
+            "id": "x",
+            "model": "claude-haiku-5-5",
+            "choices": [
+                {
+                    "message": {"role": "assistant", "content": '{"code": "x"}'},
+                    "finish_reason": "stop",
+                }
+            ],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 3, "total_tokens": 13},
+        }
+        return httpx.Response(200, json=body)
+
+    settings = tagging.Settings(
+        run_id="r",
+        model="claude-haiku-5-5",
+        model_license="x",
+        base_url="https://example.invalid/v1",
+        temperature=None,
+    )
+    backend = tagging.make_backend(settings)
+    assert isinstance(backend, tagging.NoTemperatureBackend)
+    backend._client = httpx.Client(transport=httpx.MockTransport(handler))
+    response = backend.complete([{"role": "user", "content": "invented"}])
+    assert "temperature" not in sent[0] and "seed" not in sent[0]
+    assert response.parameters.temperature is None and response.text == '{"code": "x"}'
+    # With a temperature, reliacode's own backend is used and the field is sent.
+    plain = tagging.make_backend(tagging.Settings(**{**settings.__dict__, "temperature": 0.0}))
+    assert type(plain) is reliacode.OpenAICompatibleBackend
+    assert hasattr(reliacode.OpenAICompatibleBackend, "_send")

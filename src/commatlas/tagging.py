@@ -220,19 +220,25 @@ def longest_unit(codebook: Any, table: Path, ids: Sequence[str]) -> dict[str, An
     }
 
 
-def hf_token_counter(tokenizer: str) -> TokenCounter:
-    """The exact prompt tokens of a call, with a Hugging Face tokenizer and its chat template.
-    ``transformers`` is imported here only: it is not a dependency of CommAtlas (the Kaggle
-    kernel has it, with vLLM)."""
-    from transformers import AutoTokenizer  # type: ignore[import-not-found]
-
-    tok = AutoTokenizer.from_pretrained(tokenizer)
+def token_counter_for(tok: Any) -> TokenCounter:
+    """The exact prompt tokens of a call with a Hugging Face tokenizer: the chat template is
+    rendered as text, then tokenized with its special tokens. This does not depend on what
+    ``apply_chat_template(tokenize=True)`` returns, which changed between transformers versions
+    (a list of ids, or a dict of them)."""
 
     def count(messages: Sequence[Mapping[str, str]]) -> int:
-        ids = tok.apply_chat_template(list(messages), tokenize=True, add_generation_prompt=True)
-        return len(ids)
+        text = tok.apply_chat_template(list(messages), tokenize=False, add_generation_prompt=True)
+        return len(tok(text, add_special_tokens=False)["input_ids"])
 
     return count
+
+
+def hf_token_counter(tokenizer: str) -> TokenCounter:
+    """``token_counter_for`` a Hugging Face tokenizer. ``transformers`` is imported here only:
+    it is not a dependency of CommAtlas (the Kaggle kernel has it, with vLLM)."""
+    from transformers import AutoTokenizer  # type: ignore[import-not-found]
+
+    return token_counter_for(AutoTokenizer.from_pretrained(tokenizer))
 
 
 def selection_record(kind: str, ids: Sequence[str]) -> dict[str, Any]:
@@ -252,7 +258,8 @@ class Settings:
     model_license: str
     base_url: str
     api_key_env: str | None = None
-    temperature: float = 0.0
+    #: None: the field is not sent (for a model that refuses it).
+    temperature: float | None = 0.0
     seed: int | None = None
     max_tokens: int | None = None
     structured_output: bool = True
@@ -269,16 +276,39 @@ class Settings:
     workers: int = 1
 
 
+class NoTemperatureBackend(reliacode.OpenAICompatibleBackend):
+    """reliacode's OpenAI-compatible backend for a model that refuses the ``temperature`` field
+    (Claude Haiku 5.5: "`temperature` is deprecated for this model"). The field is not sent, so
+    the model samples by its own default, and every response records the temperature as None.
+
+    It overrides reliacode's ``_send``; a test fails if a reliacode version renames it. A
+    request option in reliacode itself is to replace this.
+    """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        kwargs["temperature"] = 0.0  # reliacode checks a number here; none is sent
+        super().__init__(*args, **kwargs)
+        self.temperature = None  # type: ignore[assignment]
+
+    def _send(self, body: dict[str, Any], headers: dict[str, str], key: str | None) -> Any:
+        if body.get("temperature") is None:
+            body = {k: v for k, v in body.items() if k != "temperature"}
+        return super()._send(body, headers, key)
+
+
 def make_backend(settings: Settings) -> Any:
-    """The OpenAI-compatible backend. The key is read by reliacode, from the variable named."""
+    """The OpenAI-compatible backend. The key is read by reliacode, from the variable named.
+    With ``temperature=None`` the field is not sent (``NoTemperatureBackend``)."""
+    options: dict[str, Any] = {
+        "api_key_env": settings.api_key_env,
+        "seed": settings.seed,
+        "max_tokens": settings.max_tokens,
+        "structured_output": settings.structured_output,
+    }
+    if settings.temperature is None:
+        return NoTemperatureBackend(settings.base_url, settings.model, **options)
     return reliacode.OpenAICompatibleBackend(
-        settings.base_url,
-        settings.model,
-        api_key_env=settings.api_key_env,
-        temperature=settings.temperature,
-        seed=settings.seed,
-        max_tokens=settings.max_tokens,
-        structured_output=settings.structured_output,
+        settings.base_url, settings.model, temperature=settings.temperature, **options
     )
 
 

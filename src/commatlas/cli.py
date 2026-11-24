@@ -525,7 +525,7 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
             model_license=args.model_license,
             base_url=args.base_url,
             api_key_env=args.api_key_env,
-            temperature=args.temperature,
+            temperature=None if args.no_temperature else args.temperature,
             seed=args.seed,
             max_tokens=args.max_tokens,
             structured_output=not args.no_structured_output,
@@ -2609,6 +2609,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--price-out", type=float, help="USD per million output tokens")
     p.add_argument("--prices-read-on", help="the date the prices were read (YYYY-MM-DD)")
     p.add_argument("--temperature", type=float, default=0.0)
+    p.add_argument(
+        "--no-temperature",
+        action="store_true",
+        help="send no temperature (for a model that refuses it); recorded as not sent",
+    )
     p.add_argument("--seed", type=int)
     p.add_argument("--max-tokens", type=int, help="a limit on each answer's tokens")
     p.add_argument("--no-structured-output", action="store_true", help="send no JSON schema")
