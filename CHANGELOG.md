@@ -6,6 +6,16 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed (reliacode's reliability, 2026-11-24)
+- **reliacode is pinned to commit `60410f5`**, which adds its reliability module
+  (`read_codes`, `variable_reliability`, `codebook_reliability`) to `code()`, the ledger and the
+  budget stop. The codebook's content hash is unchanged (`sha256:3741e213…08616d8a`; reliacode's
+  hash version is still 1).
+- **New indirect dependency: httpx** (with httpcore and h11), which reliacode now requires. The
+  reason: reliacode's reliability module computes the agreement figures, and its `code()`,
+  `OpenAICompatibleBackend` and ledger run the tagging; the backend talks to the model server
+  through httpx. CommAtlas itself does not import httpx.
+
 ### Added (gold agreement and the recheck, 2026-11-22)
 - **`commatlas coding agree --blind`** writes no work id in the JSON or the printout, and no
   discussion workbook. The works left out become counts by reason. It is for the time
