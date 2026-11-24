@@ -611,62 +611,31 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
         return 0
     try:
         units = tagging.read_units(table, ids)
-        manifest = tagging.open_run(run_dir, manifest)
-        ledger = tagging.LockedLedger(run_dir / tagging.LEDGER, prices=prices, budget=budget)
-        backend = tagging.make_backend(settings)
-    except (tagging.TaggingError, reliacode.LedgerError, OSError, ValueError) as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return EXIT_INPUT
-    tagging.record_invocation(
-        run_dir,
-        {
-            "event": "start",
-            "budget": budget.model_dump(),
-            "prices_read_on": args.prices_read_on,
-            "calls_in_ledger": ledger.calls,
-        },
-    )
-    try:
-        outcome = tagging.tag(
+        done = tagging.execute(
             codebook,
             units,
             run_dir,
             manifest,
-            backend=backend,
-            ledger=ledger,
-            on_part=lambda path, n: print(f"  wrote {path.name}: {n} codes", flush=True),
+            budget=budget,
+            prices=prices,
+            backend_factory=tagging.make_backend,
+            settings=settings,
             count_tokens=counter,
-            workers=args.workers,
+            on_part=lambda path, n: print(f"  wrote {path.name}: {n} codes", flush=True),
         )
-    except tagging.TaggingError as exc:
+    except (tagging.TaggingError, reliacode.LedgerError, OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
-        tagging.record_invocation(run_dir, {"event": "error", "detail": "a part failed its check"})
         return EXIT_INPUT
-    summary = ledger.summary()
-    tagging.record_invocation(
-        run_dir,
-        {
-            "event": "end",
-            "stopped": outcome.stopped,
-            "detail": outcome.detail,
-            "codes_this_start": outcome.pairs_coded,
-            "codes_done": outcome.pairs_done,
-            "codes_total": outcome.pairs_total,
-            "refused": outcome.refused,
-            "workers": args.workers,
-            "calls_in_ledger": ledger.calls,
-        },
-    )
+    outcome, totals = done.outcome, done.totals
     print(
         f"coded {outcome.pairs_coded} this start ({outcome.missing} without a code, "
         f"{outcome.refused} of them refused for the context); "
-        f"{outcome.pairs_done} of {outcome.pairs_total} done; ledger: {ledger.calls} calls"
+        f"{outcome.pairs_done} of {outcome.pairs_total} done; ledger: {done.calls_in_ledger} calls"
     )
-    totals = summary.total
     cost = "n/a" if totals.cost is None else f"{totals.cost:.4f} USD"
     print(
         f"  ledger totals: tokens in {totals.input_tokens}, out {totals.output_tokens}; "
-        f"cost {cost}; {totals.failed} failed calls"
+        f"cost {cost}; {totals.failed} failed calls; {done.seconds:.0f} s this start"
     )
     if outcome.stopped == "budget":
         print(f"stopped at {outcome.detail}: raise it and run the same command to resume")

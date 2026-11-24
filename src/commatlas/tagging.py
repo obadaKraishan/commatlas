@@ -571,21 +571,47 @@ def refused_row(
 
 
 class LockedLedger(reliacode.Ledger):
-    """reliacode's ledger, safe for several threads of one process: one line at a time, and
-    the budget checked under the same lock. Up to ``workers - 1`` calls already sent can pass a
-    limit; a budget for many workers should keep that margin."""
+    """reliacode's ledger, safe for several threads of one process, with an exact budget.
+
+    Each call reserves its place before it is sent and frees it when its line is written, so
+    the budget counts the calls in flight: as calls for the call limit, and, for the token and
+    cost limits, as large as the largest call so far (reliacode's own rule for the next call).
+    With a token or cost limit, only one call is in flight until the first one has a size. So
+    no limit is passed by calls already sent, whatever the number of workers.
+
+    It reads reliacode's counters (``_calls``, ``_tokens``, ``_cost``, ``_largest_tokens``,
+    ``_largest_cost``); a test fails if a reliacode version renames them.
+    """
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        self._lock = threading.RLock()
-
-    def record(self, entry: Any) -> None:
-        with self._lock:
-            super().record(entry)
+        self._turn = threading.Condition(threading.RLock())
+        self._in_flight = 0
 
     def check(self) -> None:
-        with self._lock:
-            super().check()
+        with self._turn:
+            budget = self.budget
+            sized = budget is not None and (
+                budget.token_limit is not None or budget.cost_limit is not None
+            )
+            while sized and self._in_flight and not self._largest_tokens:
+                self._turn.wait()
+            n = self._in_flight
+            saved = (self._calls, self._tokens, self._cost)
+            self._calls += n
+            self._tokens += n * self._largest_tokens
+            self._cost += n * self._largest_cost
+            try:
+                super().check()
+            finally:
+                self._calls, self._tokens, self._cost = saved
+            self._in_flight += 1
+
+    def record(self, entry: Any) -> None:
+        with self._turn:
+            super().record(entry)
+            self._in_flight = max(0, self._in_flight - 1)
+            self._turn.notify_all()
 
 
 def _split(texts: Mapping[str, str], n: int) -> list[dict[str, str]]:
@@ -686,6 +712,84 @@ def tag(
         if outcome.stopped:
             break
     return outcome
+
+
+@dataclass
+class Execution:
+    """What ``execute`` did: the outcome, the ledger's totals, and the run's place."""
+
+    outcome: Outcome
+    calls_in_ledger: int
+    totals: Any
+    run_dir: Path
+    manifest: dict[str, Any]
+    started_utc: str
+    ended_utc: str
+    seconds: float
+
+
+def execute(
+    codebook: Any,
+    units: Sequence[tuple[str, str]],
+    run_dir: Path,
+    manifest: Mapping[str, Any],
+    *,
+    budget: Any,
+    prices: Any = None,
+    backend_factory: Callable[[Settings], Any] = make_backend,
+    settings: Settings,
+    count_tokens: TokenCounter | None = None,
+    on_part: Callable[[Path, int], None] | None = None,
+) -> Execution:
+    """One start of a run, the same from the command line and from the Kaggle kernel: open
+    (or resume) the run, code what is missing with a locked ledger, and record the start and
+    its end in ``invocations.jsonl``. Counts only; no text is printed or written."""
+    import time
+
+    manifest = open_run(run_dir, manifest)
+    ledger = LockedLedger(run_dir / LEDGER, prices=prices, budget=budget)
+    backend = backend_factory(settings)
+    started, clock = _now(), time.monotonic()
+    record_invocation(
+        run_dir,
+        {
+            "event": "start",
+            "budget": budget.model_dump(),
+            "prices_read_on": str(prices.read_on) if prices is not None else None,
+            "workers": settings.workers,
+            "calls_in_ledger": ledger.calls,
+        },
+    )
+    outcome = tag(
+        codebook,
+        units,
+        run_dir,
+        manifest,
+        backend=backend,
+        ledger=ledger,
+        on_part=on_part,
+        count_tokens=count_tokens,
+        workers=settings.workers,
+    )
+    seconds = time.monotonic() - clock
+    totals = ledger.summary().total
+    record_invocation(
+        run_dir,
+        {
+            "event": "end",
+            "stopped": outcome.stopped,
+            "detail": outcome.detail,
+            "codes_this_start": outcome.pairs_coded,
+            "codes_done": outcome.pairs_done,
+            "codes_total": outcome.pairs_total,
+            "refused": outcome.refused,
+            "missing": outcome.missing,
+            "workers": settings.workers,
+            "seconds": round(seconds, 1),
+            "calls_in_ledger": ledger.calls,
+        },
+    )
+    return Execution(outcome, ledger.calls, totals, run_dir, manifest, started, _now(), seconds)
 
 
 def record_invocation(run_dir: Path, entry: Mapping[str, Any]) -> None:

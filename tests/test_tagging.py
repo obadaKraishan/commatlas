@@ -433,3 +433,41 @@ def test_the_longest_unit_is_counted_without_its_text(tmp_path, codebook):
         tagging.unit_text("Invented title 1", "Invented text 1")
     )
     assert record["largest_call_byte_bound_tokens"] > record["longest_unit_bytes"]
+
+
+def test_the_budget_stays_exact_with_calls_in_flight(tmp_path, codebook):
+    import threading
+    import time
+
+    lock = threading.Lock()
+    seen = {"now": 0, "most": 0}
+
+    def slow(messages):
+        with lock:
+            seen["now"] += 1
+            seen["most"] = max(seen["most"], seen["now"])
+        time.sleep(0.01)
+        with lock:
+            seen["now"] -= 1
+        return _answer(codebook)(messages)
+
+    for limit, kwargs in ((7, {"call_limit": 7}), (4, {"token_limit": 500})):
+        (tmp_path / str(limit)).mkdir()
+        units, run_dir, manifest = _run(tmp_path / str(limit), codebook, part_size=5)
+        manifest = tagging.open_run(run_dir, manifest)
+        backend = reliacode.FakeBackend(slow, model=MODEL, tokens=(100, 5))
+        ledger = tagging.LockedLedger(run_dir / tagging.LEDGER, budget=reliacode.Budget(**kwargs))
+        outcome = tagging.tag(
+            codebook, units, run_dir, manifest, backend=backend, ledger=ledger, workers=4
+        )
+        # 7 calls for a call limit of 7; for 500 tokens of 105-token calls, 4 (a fifth would
+        # pass it). Never one more, though 4 threads ask at once.
+        assert outcome.stopped == "budget" and len(backend.calls) == limit, kwargs
+        assert len(reliacode.read_ledger(run_dir / tagging.LEDGER)) == limit
+    assert seen["most"] > 1  # the calls did overlap
+
+
+def test_the_ledger_counters_the_lock_reads_still_exist(tmp_path):
+    ledger = tagging.LockedLedger(tmp_path / "l.jsonl", budget=reliacode.Budget(call_limit=1))
+    for name in ("_calls", "_tokens", "_cost", "_largest_tokens", "_largest_cost"):
+        assert hasattr(ledger, name), name
