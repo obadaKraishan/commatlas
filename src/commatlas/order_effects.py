@@ -17,7 +17,9 @@ dealt into blocks at random. The p-values are given raw and Holm-adjusted over e
 tested, since some test comes out small by chance when many are run.
 
 Only counts, shares and figures are returned: no work id, no title, no abstract, no note.
-Provisional, like ``commatlas.agreement``.
+Its alphas use ``commatlas.agreement``'s own alpha, which equals reliacode's (a test holds
+them equal): the permutation test recomputes alpha many thousand times, and reliacode has no
+permutation test.
 """
 
 from __future__ import annotations

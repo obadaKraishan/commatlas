@@ -18,7 +18,7 @@ alone and without looking at the gold sheet.
   nominal alpha with a bootstrap interval, and the topics as a set. It returns figures and
   counts, never an id or a code of a work.
 
-Provisional, like ``commatlas.agreement``.
+Its figures are reliacode's, as in ``commatlas.agreement``.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from typing import Any
 
-from commatlas.agreement import PROVISIONAL, RESAMPLES, SEED, compare, row_status
+from commatlas.agreement import NOTE, RESAMPLES, SEED, compare, row_status
 from commatlas.coding import CODER_RE, CheckResult, CodingError
 
 SAMPLE = "recheck"
@@ -197,7 +197,7 @@ def score(
         },
         "works_agreed_on_everything": len(c.agreed_ids),
         "settings": {**c.settings, "first": "the gold sheet", "second": "the recheck copy"},
-        "note": PROVISIONAL,
+        "note": NOTE,
     }
 
 

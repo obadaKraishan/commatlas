@@ -772,7 +772,7 @@ def cmd_coding_check(args: argparse.Namespace, paths: Paths) -> int:
 
 
 def cmd_coding_agree(args: argparse.Namespace, paths: Paths) -> int:
-    """Agreement between two coders' sheets of one sample (provisional; see
+    """Agreement between two coders' sheets of one sample, with reliacode's figures (see
     ``commatlas.agreement``): a tracked JSON of ids, codes and counts, a printed summary, and
     the coders' discussion workbook in data/interim/coding/ (gitignored, with titles and
     abstracts). Nothing is printed but ids, codes and counts.
@@ -883,7 +883,7 @@ def cmd_coding_agree(args: argparse.Namespace, paths: Paths) -> int:
     print(f"wrote {out} ({kind})")
     if args.no_differences or args.blind:
         if args.blind:
-            print("blind: no discussion workbook is made until both recheck copies are scored")
+            print("blind: no work id is written and no discussion workbook is made")
         return 0
     coding = paths.interim / "coding"
     target = (
@@ -2250,7 +2250,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=20261122, help="bootstrap seed (20261122)")
     p.set_defaults(func=cmd_coding_recheck_score)
     p = csub.add_parser(
-        "agree", help="agreement between two coders' sheets (provisional); never prints text"
+        "agree", help="agreement between two coders' sheets (reliacode); never prints text"
     )
     p.add_argument("coder_1", help="coder_1's returned sheet")
     p.add_argument("coder_2", help="coder_2's returned sheet")

@@ -1,14 +1,26 @@
-"""Agreement between two coders on the same works (provisional).
+"""Agreement between two coders on the same works.
 
 For two returned coding sheets of one sample, this gives, per codebook variable, the number
 of works both coders coded, the percent agreement, Krippendorff's alpha for nominal data and
-a seeded bootstrap 95% interval over works. It also gives the method flags' counts, the topics
-as a set (the reliability plan in ``docs/codebook.md``), and the pairs of codes on the works
-where the coders differ.
+Cohen's kappa, each with a seeded bootstrap 95% interval over works. It also gives the method
+flags' counts, the topics as a set (the reliability plan in ``docs/codebook.md``), and the
+pairs of codes on the works where the coders differ.
 
-**Provisional.** reliacode, which loads the codebook, has no reliability module yet. Until it
-has, agreement is computed here, in plain Python and with no new dependency. When reliacode
-can compute it, every figure is computed again with reliacode, and the two must match.
+**The figures are reliacode's.** Alpha, kappa, their intervals, the percent agreement and the
+counts of works and codes come from ``reliacode.codebook_reliability``, on the codes in
+reliacode's long form (``unit``, ``coder``, ``variable``, ``value``). The topics as a set go
+through a codebook of present/absent indicators, one per topic (``topic_codebook``). When
+reliacode's figures were first computed, every alpha, percent and count equalled the ones
+this module computed itself before (``results/gold_v2_reliacode_comparison.json``).
+
+CommAtlas's own code stays only for what reliacode does not do:
+- the rule of no alpha (and no kappa) for a flag or topic marked present on fewer than
+  ``MIN_POSITIVES`` works;
+- the design-weighted percent agreement (``weighted_agreement``);
+- the pooled topic-set alpha, whose bootstrap resamples works, not (work, topic) pairs;
+- the order check's permutation test (``commatlas.order_effects``), which recomputes alpha
+  many thousand times. ``alpha_nominal`` and ``alpha_from_stats`` serve these, and a test
+  holds them equal to reliacode's alpha.
 
 **Reading the figures.** On a pilot of about 30 works every figure is rough: the intervals are
 wide, and a rare code may appear only a few times. A figure here is a description, not a
@@ -32,6 +44,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+import reliacode
+
 from commatlas.coding import METHOD_PREFIX, cannot_code_of, row_is_blank
 
 CODERS = ("coder_1", "coder_2")
@@ -39,16 +53,16 @@ RESAMPLES = 2000
 SEED = 20261111
 LEVEL = 0.95
 #: A method flag, or a topic indicator, needs at least this many works marked present by
-#: either coder before an alpha is given.
+#: either coder before an alpha (or a kappa) is given.
 MIN_POSITIVES = 5
 PRESENT, ABSENT = "present", "absent"
 TOPIC_VARIABLES = ("primary_topic", "secondary_topic_1", "secondary_topic_2")
 NO_TOPIC = "none"
 PAIR_VARIABLES = ("primary_topic", "primary_method")
-PROVISIONAL = (
-    "Provisional: computed in commatlas (commatlas.agreement) because reliacode has no "
-    "reliability module yet. When reliacode can compute these, they are computed again with "
-    "it and must match."
+NOTE = (
+    "Alpha, kappa, their intervals, the percent agreement and the counts are reliacode's "
+    "(codebook_reliability). CommAtlas adds the rule of no alpha under 5 works marked present, "
+    "the design-weighted percent agreement and the pooled topic-set alpha."
 )
 
 
@@ -112,17 +126,6 @@ def alpha_from_stats(parts: Iterable[Stats]) -> float | None:
     return ((n - 1) * same - chance) / expected
 
 
-def percent_agreement(units: Iterable[Sequence[str | None]]) -> tuple[int, int]:
-    """(works with a code from both coders, works where the two codes are the same)."""
-    rows = agree = 0
-    for unit in units:
-        values = _values(unit)
-        if len(values) == 2:
-            rows += 1
-            agree += values[0] == values[1]
-    return rows, agree
-
-
 def quantile(sorted_values: Sequence[float], q: float) -> float:
     """The q-quantile of sorted values, interpolated linearly between order statistics."""
     pos = (len(sorted_values) - 1) * q
@@ -169,44 +172,117 @@ class VariableAgreement:
     coder_2_present: int | None = None
     both_present: int | None = None
     either_present: int | None = None
+    kappa: float | None = None
+    kappa_low: float | None = None
+    kappa_high: float | None = None
 
 
 def _pct(agree: int, rows: int) -> float | None:
     return agree / rows if rows else None
 
 
+# -- reliacode ------------------------------------------------------------------------------------
+
+Pairs = Sequence[tuple[str | None, str | None]]
+
+
+def codes_rows(
+    units: Mapping[str, Pairs], ids: Sequence[str], coders: Sequence[str] = CODERS
+) -> list[dict[str, str | None]]:
+    """reliacode's long form: one row per work, coder and variable. ``units`` maps a variable
+    to one (coder_1, coder_2) pair per work, in the order of ``ids``. None is a missing value."""
+    return [
+        {"unit": w, "coder": coders[k], "variable": v, "value": pair[k]}
+        for v, pairs in units.items()
+        for w, pair in zip(ids, pairs, strict=True)
+        for k in (0, 1)
+    ]
+
+
+def reliability(
+    codebook: reliacode.Codebook,
+    units: Mapping[str, Pairs],
+    ids: Sequence[str],
+    *,
+    resamples: int = RESAMPLES,
+    seed: int = SEED,
+) -> dict[str, reliacode.VariableReliability]:
+    """reliacode's figures for every variable of ``units``, by name, all with the same seed."""
+    codes = reliacode.read_codes(codebook, codes_rows(units, ids))
+    result = reliacode.codebook_reliability(
+        codebook, codes, variables=list(units), resamples=resamples, seed=seed
+    )
+    return {r.variable: r for r in result.variables}
+
+
+def indicator_codebook(name: str, labels: Sequence[str], *, version: str | None = None) -> Any:
+    """A codebook of present/absent variables, one per label, for reliacode."""
+    return reliacode.Codebook(
+        name=name,
+        version=version,
+        variables=tuple(
+            reliacode.Variable(
+                name=label,
+                definition=f"Whether {label} is marked present.",
+                categories=(
+                    reliacode.Category(code=PRESENT, definition="Marked present."),
+                    reliacode.Category(code=ABSENT, definition="Not marked present."),
+                ),
+            )
+            for label in labels
+        ),
+    )
+
+
+def topic_codebook(topics: Sequence[str], version: str | None = None) -> Any:
+    """The topics read as a set: one present/absent variable per topic, named ``topic_<code>``,
+    for reliacode. A topic is present for a work when it is any of its three topic variables."""
+    return indicator_codebook(
+        "commatlas_topic_sets", [f"topic_{t}" for t in topics], version=version
+    )
+
+
 def variable_agreement(
     name: str,
-    units: Sequence[tuple[str | None, str | None]],
-    indices: Sequence[Sequence[int]],
+    units: Pairs,
+    figures: reliacode.VariableReliability,
     *,
     flag: bool = False,
     note: str = "",
 ) -> VariableAgreement:
-    """The figures for one variable. ``units`` holds one (coder_1, coder_2) pair per work, in a
-    fixed order that ``indices`` resamples. A flag, or a topic indicator, with fewer than
-    ``MIN_POSITIVES`` works marked present by either coder gets its counts and no alpha."""
-    rows, agree = percent_agreement(units)
+    """The figures for one variable, from reliacode's ``figures`` for it. ``units`` holds one
+    (coder_1, coder_2) pair per work, for the counts of a flag. A flag, or a topic indicator,
+    with fewer than ``MIN_POSITIVES`` works marked present by either coder gets its counts and
+    no alpha or kappa."""
+    a, k = figures.alpha, figures.kappa
+    rows = a.units
+    # With two coders each work is one pair, so reliacode's percent counts agreeing works; the
+    # share is that count over the works, exactly as reliacode's percent divided by 100.
+    agree = round(a.percent_agreement * rows / 100) if a.percent_agreement is not None else 0
     result = VariableAgreement(name, rows, agree, _pct(agree, rows), None, note=note)
     if flag:
-        pairs = [(a, b) for a, b in units if a and b]
-        result.coder_1_present = sum(a == PRESENT for a, _ in pairs)
-        result.coder_2_present = sum(b == PRESENT for _, b in pairs)
-        result.both_present = sum(a == b == PRESENT for a, b in pairs)
-        result.either_present = sum(PRESENT in (a, b) for a, b in pairs)
+        counts = a.coder_counts
+        pairs = [(x, y) for x, y in units if x and y]
+        result.coder_1_present = counts.get(CODERS[0], {}).get(PRESENT, 0)
+        result.coder_2_present = counts.get(CODERS[1], {}).get(PRESENT, 0)
+        result.both_present = sum(x == y == PRESENT for x, y in pairs)
+        result.either_present = sum(PRESENT in (x, y) for x, y in pairs)
         if result.either_present < MIN_POSITIVES:
             result.note = _join(
                 result.note, f"fewer than {MIN_POSITIVES} works marked present: no alpha"
             )
             return result
-    parts = [unit_stats(u) for u in units]
-    result.alpha = alpha_from_stats(parts)
-    if result.alpha is None:
+    result.alpha = a.value
+    if a.value is None:
         result.note = _join(result.note, "alpha not defined: no variation")
         return result
-    result.low, result.high, result.resamples_defined = bootstrap(
-        lambda idx: alpha_from_stats(parts[i] for i in idx), indices
-    )
+    if a.interval is not None:
+        result.low, result.high = a.interval.low, a.interval.high
+        result.resamples_defined = a.interval.defined_resamples
+    if k is not None:
+        result.kappa = k.value
+        if k.interval is not None:
+            result.kappa_low, result.kappa_high = k.interval.low, k.interval.high
     return result
 
 
@@ -259,7 +335,7 @@ class Comparison:
             "by_variable": dict(Counter(d["variable"] for d in self.differences)),
         }
         out.pop("agreed_ids")
-        out["note"] = PROVISIONAL
+        out["note"] = NOTE
         return out
 
 
@@ -307,22 +383,27 @@ def compare(
         value = rows[k][w].get(v) or ""
         return value if value in codes[v] else None
 
-    indices = resample_indices(len(works), resamples, seed) if works else []
+    units = {v: [(cell(0, w, v), cell(1, w, v)) for w in works] for v in variables}
+    figures = reliability(codebook, units, works, resamples=resamples, seed=seed)
     results = []
     for v in variables:
-        units = [(cell(0, w, v), cell(1, w, v)) for w in works]
         note = ""
         if v in TOPIC_VARIABLES[1:]:
             note = "diagnostic only: the plan reads the topics as a set (their order is arbitrary)"
         results.append(
-            variable_agreement(v, units, indices, flag=v.startswith(METHOD_PREFIX), note=note)
+            variable_agreement(v, units[v], figures[v], flag=v.startswith(METHOD_PREFIX), note=note)
         )
 
+    # The pooled topic-set alpha resamples works with commatlas's own draws.
+    indices = resample_indices(len(works), resamples, seed) if works else []
     topics = topic_agreement(
         [topic_set(rows[0][w]) for w in works],
         [topic_set(rows[1][w]) for w in works],
         [c for c in codebook.variables[0].codes],
         indices,
+        ids=works,
+        resamples=resamples,
+        seed=seed,
     )
     pairs = {}
     for v in PAIR_VARIABLES:
@@ -373,11 +454,16 @@ def compare(
         agreed_ids=[w for w in works if w not in differing],
         compared_ids=works,
         settings={
-            "alpha": "Krippendorff's alpha, nominal",
-            "interval": f"bootstrap percentile {LEVEL:.0%}, resampling works",
+            "alpha": "Krippendorff's alpha, nominal (reliacode)",
+            "kappa": "Cohen's kappa, unweighted (reliacode)",
+            "interval": f"bootstrap percentile {LEVEL:.0%}, resampling works (reliacode)",
+            "pooled_topic_set_interval": (
+                f"bootstrap percentile {LEVEL:.0%}, resampling works (commatlas)"
+            ),
             "resamples": resamples,
             "seed": seed,
             "min_positives_for_alpha": MIN_POSITIVES,
+            "reliacode_version": reliacode.__version__,
         },
     )
 
@@ -387,20 +473,34 @@ def topic_agreement(
     sets_2: Sequence[frozenset[str]],
     topics: Sequence[str],
     indices: Sequence[Sequence[int]],
+    *,
+    ids: Sequence[str] | None = None,
+    resamples: int = RESAMPLES,
+    seed: int = SEED,
 ) -> dict[str, Any]:
     """The topics as a set (docs/codebook.md): a topic is present for a work when it appears in
-    any of the three topic variables. Per topic, one present-or-absent indicator per work; and
-    overall, the exact matches of the sets, their mean Jaccard similarity, and alpha pooled
-    over every topic indicator of every work."""
+    any of the three topic variables. Per topic, one present-or-absent indicator per work, with
+    reliacode's figures (``topic_codebook``); and overall, the exact matches of the sets, their
+    mean Jaccard similarity, and alpha pooled over every topic indicator of every work, whose
+    interval resamples works with ``indices``. ``ids`` names the works for reliacode (by
+    default their positions)."""
     n = len(sets_1)
+    ids = list(ids) if ids is not None else [f"{i:06d}" for i in range(n)]
 
     def indicator(t: str, s: frozenset[str]) -> str:
         return PRESENT if t in s else ABSENT
 
+    units = {
+        f"topic_{t}": [
+            (indicator(t, a), indicator(t, b)) for a, b in zip(sets_1, sets_2, strict=True)
+        ]
+        for t in topics
+    }
+    figures = reliability(topic_codebook(topics), units, ids, resamples=resamples, seed=seed)
     per_topic = []
     for t in topics:
-        units = [(indicator(t, a), indicator(t, b)) for a, b in zip(sets_1, sets_2, strict=True)]
-        r = variable_agreement(t, units, indices, flag=True)
+        name = f"topic_{t}"
+        r = variable_agreement(t, units[name], figures[name], flag=True)
         if r.either_present:
             per_topic.append(asdict(r))
 
@@ -645,8 +745,8 @@ def beside(earlier: Mapping[str, Any], now: Mapping[str, Any]) -> dict[str, Any]
 
 
 BLIND = (
-    "Blind: no work id is written, and no discussion workbook is made, until both coders' "
-    "recheck copies are scored. Works left out are counted by reason."
+    "Blind: no work id is written, and no discussion workbook is made. Works left out are "
+    "counted by reason."
 )
 
 
@@ -811,12 +911,16 @@ def summary_lines(c: Comparison, *, blind: bool = False) -> list[str]:
         out += [f"  left out: {n} ({reason})" for reason, n in sorted(reasons.items())]
     else:
         out += [f"  left out: {item['id']} ({item['reason']})" for item in c.left_out]
-    out.append(f"  {'variable':<34}{'rows':>5}{'agree':>8}{'alpha':>8}  {'95% interval':<16}note")
+    out.append(
+        f"  {'variable':<34}{'rows':>5}{'agree':>8}{'alpha':>8}  {'95% interval':<16}"
+        f"{'kappa':>6}  {'95% interval':<16}note"
+    )
     for r in c.variables:
         interval = f"[{_f(r.low)}, {_f(r.high)}]" if r.low is not None else ""
+        kappa = f"[{_f(r.kappa_low)}, {_f(r.kappa_high)}]" if r.kappa_low is not None else ""
         out.append(
             f"  {r.variable:<34}{r.rows:>5}{_f(r.percent, '.0%'):>8}{_f(r.alpha):>8}  "
-            f"{interval:<16}{r.note}"
+            f"{interval:<16}{_f(r.kappa):>6}  {kappa:<16}{r.note}"
         )
     out.append(f"  method flags: {'present by':>36} coder_1 coder_2  both  either")
     for r in c.variables:
