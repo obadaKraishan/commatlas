@@ -1,0 +1,117 @@
+{
+ "read_on": "2026-11-24",
+ "per_variable": {
+  "pilot": {
+   "calls": 464,
+   "qwen3_in": 529944,
+   "qwen3_out": 3599,
+   "qwen3_uncached_in": 136704,
+   "claude_in_low": 523912,
+   "claude_in_high": 681086,
+   "claude_out_low": 3599,
+   "claude_out_high": 4679,
+   "haiku55_standard_low": 0.0541907,
+   "haiku55_standard_high": 0.07044791,
+   "haiku55_batch_low": 0.02709535,
+   "haiku55_batch_high": 0.035223955,
+   "gptoss20b_deepinfra_low": 0.01709118,
+   "gptoss20b_deepinfra_high": 0.03008318,
+   "gptoss20b_deepinfra_cached_low": 0.01121955,
+   "qwen3_30b_a3b_openrouter": 0.0540741,
+   "qwen35_9b_deepinfra": 0.054681850000000004
+  },
+  "gold": {
+   "calls": 4704,
+   "qwen3_in": 5127984,
+   "qwen3_out": 36486,
+   "qwen3_uncached_in": 1141344,
+   "claude_in_low": 5066832,
+   "claude_in_high": 6586882,
+   "claude_out_low": 36486,
+   "claude_out_high": 47432,
+   "haiku55_standard_low": 0.5249261999999999,
+   "haiku55_standard_high": 0.6824040600000002,
+   "haiku55_batch_low": 0.26246309999999995,
+   "haiku55_batch_high": 0.3412020300000001,
+   "gptoss20b_deepinfra_low": 0.1663163,
+   "gptoss20b_deepinfra_high": 0.29802829999999997,
+   "gptoss20b_deepinfra_cached_low": 0.10679012,
+   "qwen3_30b_a3b_openrouter": 0.5237442,
+   "qwen35_9b_deepinfra": 0.53033255
+  },
+  "population": {
+   "calls": 3032256,
+   "qwen3_in": 3314740256,
+   "qwen3_out": 23519422,
+   "qwen3_uncached_in": 744903296,
+   "claude_in_low": 3275320928,
+   "claude_in_high": 4257917206,
+   "claude_out_low": 23519422,
+   "claude_out_high": 30575249,
+   "haiku55_standard_low": 339.2918038,
+   "haiku55_standard_high": 441.07934494000006,
+   "haiku55_batch_low": 169.6459019,
+   "haiku55_batch_high": 220.53967247000003,
+   "gptoss20b_deepinfra_low": 107.47951439999999,
+   "gptoss20b_deepinfra_high": 192.3826824,
+   "gptoss20b_deepinfra_cached_low": 69.10820987999999,
+   "qwen3_30b_a3b_openrouter": 338.52985220000005,
+   "qwen35_9b_deepinfra": 342.8446806
+  }
+ },
+ "kaggle_hours": {
+  "pilot": {
+   "slow": {
+    "hours_prefix_cache": 0.01,
+    "hours_no_cache": 0.03
+   },
+   "middle": {
+    "hours_prefix_cache": 0.0,
+    "hours_no_cache": 0.02
+   },
+   "fast": {
+    "hours_prefix_cache": 0.0,
+    "hours_no_cache": 0.01
+   }
+  },
+  "gold": {
+   "slow": {
+    "hours_prefix_cache": 0.07,
+    "hours_no_cache": 0.3
+   },
+   "middle": {
+    "hours_prefix_cache": 0.04,
+    "hours_no_cache": 0.15
+   },
+   "fast": {
+    "hours_prefix_cache": 0.02,
+    "hours_no_cache": 0.07
+   }
+  },
+  "population": {
+   "slow": {
+    "hours_prefix_cache": 47.92,
+    "hours_no_cache": 190.69
+   },
+   "middle": {
+    "hours_prefix_cache": 23.96,
+    "hours_no_cache": 95.34
+   },
+   "fast": {
+    "hours_prefix_cache": 11.98,
+    "hours_no_cache": 47.67
+   }
+  }
+ },
+ "per_work_population": {
+  "calls": 189516,
+  "input": 1848853616,
+  "output": 35648446,
+  "uncached_input": 46556456,
+  "kaggle_hours_slow_prefix_cache": 12.5,
+  "kaggle_hours_middle_prefix_cache": 6.2,
+  "kaggle_hours_fast_prefix_cache": 3.1,
+  "haiku55_standard": 202.70958460000003,
+  "gptoss20b_deepinfra_cached": 33.421933519999996
+ }
+}
