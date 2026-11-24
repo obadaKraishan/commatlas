@@ -44,14 +44,17 @@
       "agree": 280,
       "percent": 0.9523809523809523,
       "alpha": 0.9496498526501529,
-      "low": 0.9205302192287268,
-      "high": 0.9746405377984575,
+      "low": 0.9208268244606902,
+      "high": 0.9747258921749135,
       "resamples_defined": 2000,
       "note": "",
       "coder_1_present": null,
       "coder_2_present": null,
       "both_present": null,
-      "either_present": null
+      "either_present": null,
+      "kappa": 0.949569329919012,
+      "kappa_low": 0.9207177568065639,
+      "kappa_high": 0.9746839413595156
     },
     {
       "variable": "secondary_topic_1",
@@ -59,14 +62,17 @@
       "agree": 273,
       "percent": 0.9285714285714286,
       "alpha": 0.9221264095517863,
-      "low": 0.8869572911126189,
-      "high": 0.9516445424133629,
+      "low": 0.8882272539149869,
+      "high": 0.9547928324991505,
       "resamples_defined": 2000,
       "note": "diagnostic only: the plan reads the topics as a set (their order is arbitrary)",
       "coder_1_present": null,
       "coder_2_present": null,
       "both_present": null,
-      "either_present": null
+      "either_present": null,
+      "kappa": 0.922008034157803,
+      "kappa_low": 0.8880687219540351,
+      "kappa_high": 0.9547213543263217
     },
     {
       "variable": "secondary_topic_2",
@@ -74,14 +80,17 @@
       "agree": 277,
       "percent": 0.9421768707482994,
       "alpha": 0.8960455861824698,
-      "low": 0.8458402866228649,
-      "high": 0.9392432387687807,
+      "low": 0.8470382874509685,
+      "high": 0.9404383798168819,
       "resamples_defined": 2000,
       "note": "diagnostic only: the plan reads the topics as a set (their order is arbitrary)",
       "coder_1_present": null,
       "coder_2_present": null,
       "both_present": null,
-      "either_present": null
+      "either_present": null,
+      "kappa": 0.8959227020948732,
+      "kappa_low": 0.8470629667994716,
+      "kappa_high": 0.9403555679444763
     },
     {
       "variable": "empirical",
@@ -89,14 +98,17 @@
       "agree": 291,
       "percent": 0.9897959183673469,
       "alpha": 0.9662714753595986,
-      "low": 0.9244599687471275,
+      "low": 0.9213001091723966,
       "high": 1.0,
       "resamples_defined": 2000,
       "note": "",
       "coder_1_present": null,
       "coder_2_present": null,
       "both_present": null,
-      "either_present": null
+      "either_present": null,
+      "kappa": 0.9662146632957941,
+      "kappa_low": 0.9212028620209936,
+      "kappa_high": 1.0
     },
     {
       "variable": "primary_method",
@@ -104,14 +116,17 @@
       "agree": 268,
       "percent": 0.9115646258503401,
       "alpha": 0.8994260258716696,
-      "low": 0.8617722216108243,
-      "high": 0.9343573860289911,
+      "low": 0.8621992243239358,
+      "high": 0.9340798644975441,
       "resamples_defined": 2000,
       "note": "",
       "coder_1_present": null,
       "coder_2_present": null,
       "both_present": null,
-      "either_present": null
+      "either_present": null,
+      "kappa": 0.8992872106351862,
+      "kappa_low": 0.8620941511608807,
+      "kappa_high": 0.9339859452568736
     },
     {
       "variable": "method_survey",
@@ -119,14 +134,17 @@
       "agree": 292,
       "percent": 0.9931972789115646,
       "alpha": 0.9733181818181819,
-      "low": 0.9299773350829059,
+      "low": 0.9299516973969493,
       "high": 1.0,
       "resamples_defined": 2000,
       "note": "",
       "coder_1_present": 44,
       "coder_2_present": 44,
       "both_present": 43,
-      "either_present": 45
+      "either_present": 45,
+      "kappa": 0.9732727272727273,
+      "kappa_low": 0.929834139798073,
+      "kappa_high": 1.0
     },
     {
       "variable": "method_experiment",
@@ -141,7 +159,10 @@
       "coder_1_present": 21,
       "coder_2_present": 21,
       "both_present": 21,
-      "either_present": 21
+      "either_present": 21,
+      "kappa": 1.0,
+      "kappa_low": 1.0,
+      "kappa_high": 1.0
     },
     {
       "variable": "method_manual_content_analysis",
@@ -149,14 +170,17 @@
       "agree": 290,
       "percent": 0.9863945578231292,
       "alpha": 0.9352454495311638,
-      "low": 0.8636693064950778,
-      "high": 0.9860023456317759,
+      "low": 0.8560746833523656,
+      "high": 0.9847517927040019,
       "resamples_defined": 2000,
       "note": "",
       "coder_1_present": 34,
       "coder_2_present": 36,
       "both_present": 33,
-      "either_present": 37
+      "either_present": 37,
+      "kappa": 0.9351422898742554,
+      "kappa_low": 0.8559291406355506,
+      "kappa_high": 0.984726212965273
     },
     {
       "variable": "method_computational",
@@ -164,14 +188,17 @@
       "agree": 292,
       "percent": 0.9931972789115646,
       "alpha": 0.9196550780180673,
-      "low": 0.7636462011532987,
+      "low": 0.7644147157190635,
       "high": 1.0,
       "resamples_defined": 2000,
       "note": "",
       "coder_1_present": 12,
       "coder_2_present": 14,
       "both_present": 12,
-      "either_present": 14
+      "either_present": 14,
+      "kappa": 0.9195402298850575,
+      "kappa_low": 0.7642971672902191,
+      "kappa_high": 1.0
     },
     {
       "variable": "method_interviews_focus_groups",
@@ -186,7 +213,10 @@
       "coder_1_present": 34,
       "coder_2_present": 34,
       "both_present": 34,
-      "either_present": 34
+      "either_present": 34,
+      "kappa": 1.0,
+      "kappa_low": 1.0,
+      "kappa_high": 1.0
     },
     {
       "variable": "method_ethnography_observation",
@@ -201,7 +231,10 @@
       "coder_1_present": 20,
       "coder_2_present": 20,
       "both_present": 20,
-      "either_present": 20
+      "either_present": 20,
+      "kappa": 1.0,
+      "kappa_low": 1.0,
+      "kappa_high": 1.0
     },
     {
       "variable": "method_case_study",
@@ -209,14 +242,17 @@
       "agree": 287,
       "percent": 0.9761904761904762,
       "alpha": 0.8852587193878976,
-      "low": 0.7899570610687023,
-      "high": 0.9580070368953277,
+      "low": 0.7964126770742423,
+      "high": 0.9618087182823682,
       "resamples_defined": 2000,
       "note": "",
       "coder_1_present": 35,
       "coder_2_present": 34,
       "both_present": 31,
-      "either_present": 38
+      "either_present": 38,
+      "kappa": 0.8850664581704457,
+      "kappa_low": 0.796068227063855,
+      "kappa_high": 0.96174365647365
     },
     {
       "variable": "method_rhetorical_critical_textual",
@@ -224,14 +260,17 @@
       "agree": 289,
       "percent": 0.9829931972789115,
       "alpha": 0.95430839884798,
-      "low": 0.9117543888953847,
-      "high": 0.9904996196610938,
+      "low": 0.9094376177050837,
+      "high": 0.9905946067199692,
       "resamples_defined": 2000,
       "note": "",
       "coder_1_present": 73,
       "coder_2_present": 72,
       "both_present": 70,
-      "either_present": 75
+      "either_present": 75,
+      "kappa": 0.9542312721838222,
+      "kappa_low": 0.9092851425528284,
+      "kappa_high": 0.990578734858681
     },
     {
       "variable": "method_meta_analysis_review",
@@ -241,12 +280,15 @@
       "alpha": 1.0,
       "low": 1.0,
       "high": 1.0,
-      "resamples_defined": 1999,
+      "resamples_defined": 1998,
       "note": "",
       "coder_1_present": 7,
       "coder_2_present": 7,
       "both_present": 7,
-      "either_present": 7
+      "either_present": 7,
+      "kappa": 1.0,
+      "kappa_low": 1.0,
+      "kappa_high": 1.0
     },
     {
       "variable": "method_secondary_archival",
@@ -254,14 +296,17 @@
       "agree": 291,
       "percent": 0.9897959183673469,
       "alpha": 0.9452203938159082,
-      "low": 0.8704908990623277,
+      "low": 0.8735648588899074,
       "high": 1.0,
       "resamples_defined": 2000,
       "note": "",
       "coder_1_present": 31,
       "coder_2_present": 30,
       "both_present": 29,
-      "either_present": 32
+      "either_present": 32,
+      "kappa": 0.9451287793952967,
+      "kappa_low": 0.8733543383982411,
+      "kappa_high": 1.0
     },
     {
       "variable": "method_other",
@@ -276,7 +321,10 @@
       "coder_1_present": 2,
       "coder_2_present": 2,
       "both_present": 2,
-      "either_present": 2
+      "either_present": 2,
+      "kappa": null,
+      "kappa_low": null,
+      "kappa_high": null
     }
   ],
   "topics": {
@@ -306,14 +354,17 @@
         "agree": 292,
         "percent": 0.9931972789115646,
         "alpha": 0.9759426229508197,
-        "low": 0.9373331909896445,
+        "low": 0.9362441620506137,
         "high": 1.0,
         "resamples_defined": 2000,
         "note": "",
         "coder_1_present": 51,
         "coder_2_present": 49,
         "both_present": 49,
-        "either_present": 51
+        "either_present": 51,
+        "kappa": 0.9759036144578314,
+        "kappa_low": 0.9361702127659575,
+        "kappa_high": 1.0
       },
       {
         "variable": "journalism",
@@ -321,14 +372,17 @@
         "agree": 293,
         "percent": 0.9965986394557823,
         "alpha": 0.9850814547487737,
-        "low": 0.9494048446291835,
+        "low": 0.9475912903313937,
         "high": 1.0,
         "resamples_defined": 2000,
         "note": "",
         "coder_1_present": 39,
         "coder_2_present": 38,
         "both_present": 38,
-        "either_present": 39
+        "either_present": 39,
+        "kappa": 0.9850564196401342,
+        "kappa_low": 0.947520629165647,
+        "kappa_high": 1.0
       },
       {
         "variable": "media_effects",
@@ -343,7 +397,10 @@
         "coder_1_present": 19,
         "coder_2_present": 19,
         "both_present": 19,
-        "either_present": 19
+        "either_present": 19,
+        "kappa": 1.0,
+        "kappa_low": 1.0,
+        "kappa_high": 1.0
       },
       {
         "variable": "health",
@@ -358,7 +415,10 @@
         "coder_1_present": 29,
         "coder_2_present": 29,
         "both_present": 29,
-        "either_present": 29
+        "either_present": 29,
+        "kappa": 1.0,
+        "kappa_low": 1.0,
+        "kappa_high": 1.0
       },
       {
         "variable": "interpersonal",
@@ -373,7 +433,10 @@
         "coder_1_present": 23,
         "coder_2_present": 23,
         "both_present": 23,
-        "either_present": 23
+        "either_present": 23,
+        "kappa": 1.0,
+        "kappa_low": 1.0,
+        "kappa_high": 1.0
       },
       {
         "variable": "organizational",
@@ -388,7 +451,10 @@
         "coder_1_present": 22,
         "coder_2_present": 22,
         "both_present": 22,
-        "either_present": 22
+        "either_present": 22,
+        "kappa": 1.0,
+        "kappa_low": 1.0,
+        "kappa_high": 1.0
       },
       {
         "variable": "strategic",
@@ -403,7 +469,10 @@
         "coder_1_present": 30,
         "coder_2_present": 30,
         "both_present": 30,
-        "either_present": 30
+        "either_present": 30,
+        "kappa": 1.0,
+        "kappa_low": 1.0,
+        "kappa_high": 1.0
       },
       {
         "variable": "technology",
@@ -418,7 +487,10 @@
         "coder_1_present": 94,
         "coder_2_present": 94,
         "both_present": 94,
-        "either_present": 94
+        "either_present": 94,
+        "kappa": 1.0,
+        "kappa_low": 1.0,
+        "kappa_high": 1.0
       },
       {
         "variable": "intercultural_intergroup",
@@ -433,7 +505,10 @@
         "coder_1_present": 15,
         "coder_2_present": 15,
         "both_present": 15,
-        "either_present": 15
+        "either_present": 15,
+        "kappa": 1.0,
+        "kappa_low": 1.0,
+        "kappa_high": 1.0
       },
       {
         "variable": "identity",
@@ -441,14 +516,17 @@
         "agree": 289,
         "percent": 0.9829931972789115,
         "alpha": 0.9383752913263484,
-        "low": 0.8797131147540984,
+        "low": 0.879312730448218,
         "high": 0.9874666381979289,
         "resamples_defined": 2000,
         "note": "",
         "coder_1_present": 50,
         "coder_2_present": 47,
         "both_present": 46,
-        "either_present": 51
+        "either_present": 51,
+        "kappa": 0.938281971618104,
+        "kappa_low": 0.8792168760794498,
+        "kappa_high": 0.9874455547015116
       },
       {
         "variable": "language_discourse",
@@ -463,7 +541,10 @@
         "coder_1_present": 25,
         "coder_2_present": 25,
         "both_present": 25,
-        "either_present": 25
+        "either_present": 25,
+        "kappa": 1.0,
+        "kappa_low": 1.0,
+        "kappa_high": 1.0
       },
       {
         "variable": "rhetoric",
@@ -471,14 +552,17 @@
         "agree": 291,
         "percent": 0.9897959183673469,
         "alpha": 0.9248559846383614,
-        "low": 0.8136670029802575,
+        "low": 0.8189500956140892,
         "high": 1.0,
         "resamples_defined": 2000,
         "note": "",
         "coder_1_present": 22,
         "coder_2_present": 21,
         "both_present": 20,
-        "either_present": 23
+        "either_present": 23,
+        "kappa": 0.9247311827956989,
+        "kappa_low": 0.8187422934648582,
+        "kappa_high": 1.0
       },
       {
         "variable": "education",
@@ -493,7 +577,10 @@
         "coder_1_present": 31,
         "coder_2_present": 31,
         "both_present": 31,
-        "either_present": 31
+        "either_present": 31,
+        "kappa": 1.0,
+        "kappa_low": 1.0,
+        "kappa_high": 1.0
       },
       {
         "variable": "children_youth",
@@ -508,7 +595,10 @@
         "coder_1_present": 11,
         "coder_2_present": 11,
         "both_present": 11,
-        "either_present": 11
+        "either_present": 11,
+        "kappa": 1.0,
+        "kappa_low": 1.0,
+        "kappa_high": 1.0
       },
       {
         "variable": "popular_culture",
@@ -516,14 +606,17 @@
         "agree": 293,
         "percent": 0.9965986394557823,
         "alpha": 0.9817401312719694,
-        "low": 0.9356994194325775,
+        "low": 0.9376232138782545,
         "high": 1.0,
         "resamples_defined": 2000,
         "note": "",
         "coder_1_present": 31,
         "coder_2_present": 30,
         "both_present": 30,
-        "either_present": 31
+        "either_present": 31,
+        "kappa": 0.9817095931317655,
+        "kappa_low": 0.937530403341229,
+        "kappa_high": 1.0
       },
       {
         "variable": "visual_film",
@@ -538,7 +631,10 @@
         "coder_1_present": 35,
         "coder_2_present": 35,
         "both_present": 35,
-        "either_present": 35
+        "either_present": 35,
+        "kappa": 1.0,
+        "kappa_low": 1.0,
+        "kappa_high": 1.0
       },
       {
         "variable": "industries_policy",
@@ -553,7 +649,10 @@
         "coder_1_present": 34,
         "coder_2_present": 34,
         "both_present": 34,
-        "either_present": 34
+        "either_present": 34,
+        "kappa": 1.0,
+        "kappa_low": 1.0,
+        "kappa_high": 1.0
       },
       {
         "variable": "global",
@@ -568,7 +667,10 @@
         "coder_1_present": 25,
         "coder_2_present": 25,
         "both_present": 25,
-        "either_present": 25
+        "either_present": 25,
+        "kappa": 1.0,
+        "kappa_low": 1.0,
+        "kappa_high": 1.0
       },
       {
         "variable": "history",
@@ -583,7 +685,10 @@
         "coder_1_present": 29,
         "coder_2_present": 29,
         "both_present": 29,
-        "either_present": 29
+        "either_present": 29,
+        "kappa": 1.0,
+        "kappa_low": 1.0,
+        "kappa_high": 1.0
       },
       {
         "variable": "theory_critique",
@@ -598,7 +703,10 @@
         "coder_1_present": 27,
         "coder_2_present": 27,
         "both_present": 27,
-        "either_present": 27
+        "either_present": 27,
+        "kappa": 1.0,
+        "kappa_low": 1.0,
+        "kappa_high": 1.0
       },
       {
         "variable": "environment_science",
@@ -613,7 +721,10 @@
         "coder_1_present": 17,
         "coder_2_present": 17,
         "both_present": 17,
-        "either_present": 17
+        "either_present": 17,
+        "kappa": 1.0,
+        "kappa_low": 1.0,
+        "kappa_high": 1.0
       },
       {
         "variable": "methods",
@@ -628,7 +739,10 @@
         "coder_1_present": 13,
         "coder_2_present": 13,
         "both_present": 13,
-        "either_present": 13
+        "either_present": 13,
+        "kappa": 1.0,
+        "kappa_low": 1.0,
+        "kappa_high": 1.0
       },
       {
         "variable": "not_communication",
@@ -643,7 +757,10 @@
         "coder_1_present": 2,
         "coder_2_present": 2,
         "both_present": 2,
-        "either_present": 2
+        "either_present": 2,
+        "kappa": null,
+        "kappa_low": null,
+        "kappa_high": null
       }
     ]
   },
@@ -814,11 +931,14 @@
     ]
   },
   "settings": {
-    "alpha": "Krippendorff's alpha, nominal",
-    "interval": "bootstrap percentile 95%, resampling works",
+    "alpha": "Krippendorff's alpha, nominal (reliacode)",
+    "kappa": "Cohen's kappa, unweighted (reliacode)",
+    "interval": "bootstrap percentile 95%, resampling works (reliacode)",
+    "pooled_topic_set_interval": "bootstrap percentile 95%, resampling works (commatlas)",
     "resamples": 2000,
     "seed": 20261122,
-    "min_positives_for_alpha": 5
+    "min_positives_for_alpha": 5,
+    "reliacode_version": "0.1.0.dev0"
   },
   "differences": {
     "rows": 104,
@@ -838,7 +958,7 @@
       "method_survey": 2
     }
   },
-  "note": "Provisional: computed in commatlas (commatlas.agreement) because reliacode has no reliability module yet. When reliacode can compute these, they are computed again with it and must match.",
+  "note": "Alpha, kappa, their intervals, the percent agreement and the counts are reliacode's (codebook_reliability). CommAtlas adds the rule of no alpha under 5 works marked present, the design-weighted percent agreement and the pooled topic-set alpha.",
   "sheets_same_ids": true,
   "sheets_same_order": true,
   "weighted": {
@@ -1597,8 +1717,8 @@
           "works": 294,
           "percent": 0.9523809523809523,
           "alpha": 0.9496498526501529,
-          "low": 0.9205302192287268,
-          "high": 0.9746405377984575
+          "low": 0.9208268244606902,
+          "high": 0.9747258921749135
         }
       },
       {
@@ -1614,8 +1734,8 @@
           "works": 294,
           "percent": 0.9285714285714286,
           "alpha": 0.9221264095517863,
-          "low": 0.8869572911126189,
-          "high": 0.9516445424133629
+          "low": 0.8882272539149869,
+          "high": 0.9547928324991505
         }
       },
       {
@@ -1631,8 +1751,8 @@
           "works": 294,
           "percent": 0.9421768707482994,
           "alpha": 0.8960455861824698,
-          "low": 0.8458402866228649,
-          "high": 0.9392432387687807
+          "low": 0.8470382874509685,
+          "high": 0.9404383798168819
         }
       },
       {
@@ -1648,7 +1768,7 @@
           "works": 294,
           "percent": 0.9897959183673469,
           "alpha": 0.9662714753595986,
-          "low": 0.9244599687471275,
+          "low": 0.9213001091723966,
           "high": 1.0
         }
       },
@@ -1665,8 +1785,8 @@
           "works": 294,
           "percent": 0.9115646258503401,
           "alpha": 0.8994260258716696,
-          "low": 0.8617722216108243,
-          "high": 0.9343573860289911
+          "low": 0.8621992243239358,
+          "high": 0.9340798644975441
         }
       },
       {
@@ -1682,7 +1802,7 @@
           "works": 294,
           "percent": 0.9931972789115646,
           "alpha": 0.9733181818181819,
-          "low": 0.9299773350829059,
+          "low": 0.9299516973969493,
           "high": 1.0
         }
       },
@@ -1716,8 +1836,8 @@
           "works": 294,
           "percent": 0.9863945578231292,
           "alpha": 0.9352454495311638,
-          "low": 0.8636693064950778,
-          "high": 0.9860023456317759
+          "low": 0.8560746833523656,
+          "high": 0.9847517927040019
         }
       },
       {
@@ -1733,7 +1853,7 @@
           "works": 294,
           "percent": 0.9931972789115646,
           "alpha": 0.9196550780180673,
-          "low": 0.7636462011532987,
+          "low": 0.7644147157190635,
           "high": 1.0
         }
       },
@@ -1784,8 +1904,8 @@
           "works": 294,
           "percent": 0.9761904761904762,
           "alpha": 0.8852587193878976,
-          "low": 0.7899570610687023,
-          "high": 0.9580070368953277
+          "low": 0.7964126770742423,
+          "high": 0.9618087182823682
         }
       },
       {
@@ -1801,8 +1921,8 @@
           "works": 294,
           "percent": 0.9829931972789115,
           "alpha": 0.95430839884798,
-          "low": 0.9117543888953847,
-          "high": 0.9904996196610938
+          "low": 0.9094376177050837,
+          "high": 0.9905946067199692
         }
       },
       {
@@ -1835,7 +1955,7 @@
           "works": 294,
           "percent": 0.9897959183673469,
           "alpha": 0.9452203938159082,
-          "low": 0.8704908990623277,
+          "low": 0.8735648588899074,
           "high": 1.0
         }
       },
@@ -2449,5 +2569,5 @@
       "test": "permutation of the block labels; statistic: the range across blocks; p-values Holm-adjusted over every figure tested"
     }
   },
-  "blind": "Blind: no work id is written, and no discussion workbook is made, until both coders' recheck copies are scored. Works left out are counted by reason."
+  "blind": "Blind: no work id is written, and no discussion workbook is made. Works left out are counted by reason."
 }
