@@ -204,7 +204,7 @@ so later releases can add fields without a new download:
 ### Added by CommAtlas (CC BY 4.0)
 | Field | Notes |
 |---|---|
-| `topic_tags` | Labels from the CommAtlas codebook (S3), for articles and reviews. Each tag records `provenance` (`human_written`, `llm_drafted_human_edited` or `llm_drafted_human_validated`), the model name and license when a model was involved, and the prompt and codebook versions |
+| `topic_tags` | Labels from the CommAtlas codebook (S3), for articles and reviews. Each tag records `provenance` (`human_written`, `llm_drafted_human_edited` or `llm_drafted_human_validated`; a model's tag on a work no person looked at needs a fourth value, proposed as `llm_generated_unreviewed` and pending), the model name and license when a model was involved, and the prompt and codebook hashes |
 | `method_tags` | Same structure: for example survey, experiment, content analysis, interviews, computational |
 | `in_gold_set` | Whether the work is in the human-coded gold set (S3) |
 | `harvest` | Harvest run id, harvest date, and the CommAtlas version |
@@ -241,9 +241,11 @@ The gold codes are the cells on which the two coders agree (see below).
 
 See [licenses.md](licenses.md) for the details, including the SJR columns of the journal list.
 
-**Decision (model license, D6), pending until S4.** The released tags are planned to come
-from an Apache-2.0 model on Kaggle, with Claude Haiku as a second coder for agreement. S4
-decides from gold-set reliability, and records the choice in [licenses.md](licenses.md).
+**Decision (model license, D6), pending.** The released tags are planned to come from an
+Apache-2.0 model on Kaggle, with Claude Haiku as a second coder for agreement. The options,
+with measured costs, are in [tagging-model-options.md](tagging-model-options.md). The choice is
+recorded in [licenses.md](licenses.md), and the tags are scored by the
+[validation plan](validation-plan.md), fixed before any model tag existed.
 
 ## Abstracts (decision D4: options A and C combined)
 Abstracts are the richest input for tagging and the most useful field for readers, but they

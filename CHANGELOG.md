@@ -16,6 +16,34 @@ All notable changes to this project are recorded here. The format follows
   `OpenAICompatibleBackend` and ledger run the tagging; the backend talks to the model server
   through httpx. CommAtlas itself does not import httpx.
 
+### Added (the gold standard and the tagging script, 2026-11-24)
+- **`commatlas coding agree` reports reliacode's figures.** Alpha, Cohen's kappa (new), their
+  bootstrap intervals, the percent agreement and the counts come from
+  `reliacode.codebook_reliability`, and the topics as a set go through a codebook of
+  present/absent indicators. Computed again on the gold set with the same seed, every alpha,
+  percent and count equals the earlier figures exactly; the largest interval gap is 0.0076
+  (`results/gold_v2_reliacode_comparison.json`). CommAtlas keeps only the rule of no alpha
+  (and now no kappa) under 5 works marked present, the design-weighted percent agreement, the
+  pooled topic-set alpha and the order check's permutation test.
+- **`commatlas coding gold-standard A B`**: the cells on which the two coders agree, in
+  reliacode's long form (coder `gold`), for scoring model tags. One file for the codebook
+  variables and one for the topics as a set, in `data/interim/gold/` (gitignored), with a JSON
+  of counts. Never written again without `--force`.
+- **`commatlas tag`**: the tagging script.
+  - **Engine.** reliacode's `code()` through any OpenAI-compatible endpoint.
+  - **Budget.** reliacode's ledger, with a budget on calls (required), tokens and cost.
+  - **Parts.** One row per work and variable (code, model, license, prompt and codebook
+    hashes, provenance, tokens), each read back and checked after it is written.
+  - **Resume.** A manifest fixes the set-up, and a resume codes only what is missing.
+  - **Safety.** `--dry-run` makes no call. The command never prints a title, an abstract or an
+    answer.
+- **Docs:** [docs/tagging-model-options.md](docs/tagging-model-options.md) (measured token
+  lengths and costs; pending) and [docs/validation-plan.md](docs/validation-plan.md).
+
+### Changed (hand coding finished, 2026-11-22)
+- The gold standard is the cells on which the two coders agree (the maintainer's decision). The
+  recheck copies are not scored, and the blind note of `coding agree` no longer waits on them.
+
 ### Added (gold agreement and the recheck, 2026-11-22)
 - **`commatlas coding agree --blind`** writes no work id in the JSON or the printout, and no
   discussion workbook. The works left out become counts by reason. It is for the time
