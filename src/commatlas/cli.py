@@ -913,6 +913,90 @@ def cmd_coding_agree(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def cmd_coding_gold_standard(args: argparse.Namespace, paths: Paths) -> int:
+    """The gold standard for scoring model tags: the cells on which the two coders agree, in
+    reliacode's long form (coder "gold"), in data/interim/gold/ (gitignored). One CSV holds the
+    codebook variables and one the topics as a set; a JSON beside them holds counts only.
+    Nothing is printed but counts."""
+    import hashlib
+    from datetime import datetime, timezone
+
+    import reliacode
+
+    from commatlas.agreement import (
+        GOLD_COLUMNS,
+        GOLD_RULE,
+        agreed_cells,
+        agreed_counts,
+        topic_codebook,
+    )
+    from commatlas.codebook import label
+    from commatlas.coding import CodingError, check_rows, read_design, read_sheet
+    from commatlas.sample import write_rows
+
+    version = _version(args, paths)
+    files = [Path(args.coder_1), Path(args.coder_2)]
+    try:
+        codebook = _codebook(args)
+        sheets = [read_sheet(f) for f in files]
+        design = read_design(paths.data / "gold" / f"samples_{version}.csv")
+    except (reliacode.CodebookError, CodingError, OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    current = label(codebook)
+    checks = [
+        check_rows(rows, design, codebook, codebook_label=current, complete=True) for rows in sheets
+    ]
+    sample = checks[0].sample
+    if not sample or checks[1].sample != sample:
+        print("error: the two sheets are not of one sample of the design", file=sys.stderr)
+        return EXIT_INPUT
+    problems = sum(len(c.problems) for c in checks)
+    if problems:
+        print(
+            f"error: the sheets have {problems} problems in `coding check --complete`; fix them "
+            "first",
+            file=sys.stderr,
+        )
+        return EXIT_INPUT
+    folder = Path(args.out_dir) if args.out_dir else paths.interim / "gold"
+    stem = f"{sample}_{version}_agreed"
+    targets = [folder / f"{stem}.csv", folder / f"{stem}_topics.csv", folder / f"{stem}.json"]
+    if any(t.exists() for t in targets) and not args.force:
+        print(f"error: {targets[0]} exists; pass --force to write it again", file=sys.stderr)
+        return EXIT_INPUT
+    cells, topics, pairing = agreed_cells(sheets[0], sheets[1], codebook)
+    folder.mkdir(parents=True, exist_ok=True)
+    write_rows(targets[0], cells, GOLD_COLUMNS, overwrite=args.force)
+    write_rows(targets[1], topics, GOLD_COLUMNS, overwrite=args.force)
+    # Both files must read back as reliacode codes, every value checked.
+    reliacode.read_codes(codebook, targets[0])
+    reliacode.read_codes(topic_codebook(codebook.variables[0].codes), targets[1])
+    counts, topic_counts = agreed_counts(cells), agreed_counts(topics)
+    reasons = Counter(item["reason"] for item in pairing.left_out)
+    record = {
+        "sample": sample,
+        "design": f"samples_{version}.csv",
+        "codebook": current,
+        "sheets_sha256": [hashlib.sha256(f.read_bytes()).hexdigest() for f in files],
+        "works": len(pairing.works),
+        "left_out": {"works": len(pairing.left_out), "by_reason": dict(sorted(reasons.items()))},
+        "rule": GOLD_RULE,
+        "files": [t.name for t in targets[:2]],
+        "variables": counts,
+        "topics": topic_counts,
+        "written_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    targets[2].write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    print(f"sample {sample}: {len(pairing.works)} works coded by both coders; ids and codes only")
+    print(f"  {'variable':<36}{'agreed':>7}{'differ':>7}")
+    for c in [*counts, *topic_counts]:
+        print(f"  {c['variable']:<36}{c['agreed']:>7}{c['differ']:>7}")
+    for target in targets:
+        print(f"wrote {target}")
+    return 0
+
+
 def cmd_coding_recheck(args: argparse.Namespace, paths: Paths) -> int:
     """Make the blind recheck copies (see ``commatlas.recheck``): a tracked design file of ids,
     seed and orders, and one blank xlsx per coder in data/interim/coding/recheck/, from the
@@ -2275,6 +2359,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--permutations", type=int, default=2000, help="order-check permutations")
     p.add_argument("--beside", help="an earlier agreement JSON (the pilot's) to show beside")
     p.set_defaults(func=cmd_coding_agree)
+
+    p = csub.add_parser(
+        "gold-standard",
+        help="the agreed cells of two sheets: the gold standard (ids and codes, data/interim)",
+    )
+    p.add_argument("coder_1", help="coder_1's returned sheet")
+    p.add_argument("coder_2", help="coder_2's returned sheet")
+    p.add_argument("--version", help="the design version (default: the newest in data/gold)")
+    p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
+    p.add_argument("--out-dir", help="where to write (default data/interim/gold/)")
+    p.add_argument("--force", action="store_true", help="write the files again")
+    p.set_defaults(func=cmd_coding_gold_standard)
 
     p = csub.add_parser(
         "consensus", help="the agreed codes of a filled discussion workbook (ids and codes)"

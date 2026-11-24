@@ -642,3 +642,77 @@ def test_the_topics_as_a_set_go_through_reliacode():
         for x in topics
     ]
     assert t["pooled_alpha"] == pytest.approx(alpha_nominal(pooled), abs=1e-12)
+
+
+# -- the gold standard: the agreed cells ----------------------------------------------------------
+
+
+def test_the_gold_standard_keeps_only_the_cells_both_coders_agree_on(monkeypatch):
+    from commatlas.agreement import agreed_cells, agreed_counts
+
+    monkeypatch.chdir(ROOT)
+    cb = load(DEFAULT_CODEBOOK)
+    variables = coding_columns(cb)
+    ids = [f"W{i}" for i in range(1, 7)]
+    one, two = _sheets(variables, ids)
+    cells, topics, pairing = agreed_cells(one, two, cb)
+    assert pairing.works == ["W1", "W2", "W3", "W5"]  # W4 cannot_code, W6 blank in one sheet
+    assert len(cells) == 4 * len(variables) and {r["coder"] for r in cells} == {"gold"}
+    value = {(r["unit"], r["variable"]): r["value"] for r in cells}
+    assert value["W1", "primary_topic"] == "health"
+    assert value["W2", "primary_topic"] == "" and value["W2", "secondary_topic_1"] == ""
+    assert value["W3", "primary_method"] == "" and value["W3", "method_survey"] == ""
+    assert value["W3", "empirical"] == "empirical"
+    # W2's topics are the same set in another order, so every topic indicator agrees.
+    marks = {(r["unit"], r["variable"]): r["value"] for r in topics}
+    assert marks["W2", "topic_health"] == marks["W2", "topic_political"] == "present"
+    assert marks["W2", "topic_journalism"] == "absent"
+    assert all(v for v in marks.values())
+    counts = {c["variable"]: c for c in agreed_counts(cells)}
+    assert counts["primary_topic"] == {
+        "variable": "primary_topic",
+        "works": 4,
+        "agreed": 3,
+        "codes": {"health": 3},
+        "differ": 1,
+    }
+    assert counts["method_survey"]["agreed"] == 3 and counts["empirical"]["differ"] == 0
+
+
+def test_cli_coding_gold_standard(tmp_path, monkeypatch, capsys):
+    data = kit(tmp_path, monkeypatch)
+    cb = load(DEFAULT_CODEBOOK)
+    variables = coding_columns(cb)
+    master = sheet(data / "interim" / "coding" / "gold_v0.csv")
+    one = [dict(r, **_coded(variables), coder="AB") for r in master]
+    two = [dict(r, **_coded(variables), coder="CD") for r in master]
+    two[0].update(primary_topic="political")
+    a, b = tmp_path / "gold_v0_AB.csv", tmp_path / "gold_v0_CD.csv"
+    _write(a, one)
+    _write(b, two)
+    args = ["--data-dir", str(data), "coding", "gold-standard", str(a), str(b)]
+    assert main(args) == 0
+    printed = capsys.readouterr().out
+    folder = data / "interim" / "gold"
+    target = folder / "gold_v0_agreed.csv"
+    assert f"wrote {target}" in printed
+    assert re.search(r"primary_topic\s+5\s+1", printed)
+    assert "Invented" not in printed and "AB" not in printed.replace("ABSENT", "")
+    codes = reliacode.read_codes(cb, target)
+    assert codes.coders == ("gold",) and len(codes.units) == 6
+    topics = reliacode.read_codes(
+        topic_codebook(cb.variables[0].codes), folder / "gold_v0_agreed_topics.csv"
+    )
+    assert len(topics.values) == 6 * len(cb.variables[0].codes)
+    record = json.loads((folder / "gold_v0_agreed.json").read_text(encoding="utf-8"))
+    assert record["works"] == 6 and record["left_out"]["works"] == 0
+    assert not re.search(r"\bW\d+\b", json.dumps(record)) and "AB" not in json.dumps(record)
+    # Never written again without --force.
+    assert main(args) == 2
+    assert "pass --force" in capsys.readouterr().err
+    assert main([*args, "--force"]) == 0
+    # A sheet with a problem is refused.
+    two[1].update(primary_topic="not-a-code")
+    _write(b, two)
+    assert main([*args, "--force"]) == 2
+    assert "problems" in capsys.readouterr().err

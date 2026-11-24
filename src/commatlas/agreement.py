@@ -339,23 +339,30 @@ class Comparison:
         return out
 
 
-def compare(
-    sheet_1: Sequence[Mapping[str, str]],
-    sheet_2: Sequence[Mapping[str, str]],
-    codebook: Any,
-    *,
-    sample: str,
-    codebook_label: str,
-    hashes: Sequence[str] = ("", ""),
-    resamples: int = RESAMPLES,
-    seed: int = SEED,
-) -> Comparison:
-    """Compare two coders' sheets of the same sample.
+@dataclass
+class Pairing:
+    """Two coders' sheets of one sample, paired work by work (``pair_sheets``)."""
 
-    The works compared are those both coders coded, in coder_1's order. A work left blank or
-    marked in ``cannot_code`` by either coder is left out, with the reason. A code that is not
-    one of its variable's codes counts as missing (``coding check`` reports it).
-    """
+    rows: list[dict[str, Mapping[str, str]]]
+    has_col: list[bool]
+    status: list[dict[str, str]]
+    #: The works both coders coded, in coder_1's order.
+    works: list[str]
+    left_out: list[dict[str, str]]
+    codes: dict[str, set[str]]
+
+    def cell(self, k: int, w: str, v: str) -> str | None:
+        """Coder k's code of work w for variable v; None when it is not one of v's codes."""
+        value = self.rows[k][w].get(v) or ""
+        return value if value in self.codes[v] else None
+
+
+def pair_sheets(
+    sheet_1: Sequence[Mapping[str, str]], sheet_2: Sequence[Mapping[str, str]], codebook: Any
+) -> Pairing:
+    """The works both coders coded, in coder_1's order. A work left blank or marked in
+    ``cannot_code`` by either coder is left out, with the reason, and so is a work in one sheet
+    only. A code that is not one of its variable's codes counts as missing."""
     variables = [v.name for v in codebook.variables]
     codes = {v.name: set(v.codes) for v in codebook.variables}
     has_col = [bool(s) and "cannot_code" in s[0] for s in (sheet_1, sheet_2)]
@@ -378,11 +385,31 @@ def compare(
             continue
         reason = "; ".join(f"{CODERS[k]}: {status[k][w]}" for k in (0, 1))
         left_out.append({"id": w, "reason": reason})
+    return Pairing(rows, has_col, status, works, left_out, codes)
 
-    def cell(k: int, w: str, v: str) -> str | None:
-        value = rows[k][w].get(v) or ""
-        return value if value in codes[v] else None
 
+def compare(
+    sheet_1: Sequence[Mapping[str, str]],
+    sheet_2: Sequence[Mapping[str, str]],
+    codebook: Any,
+    *,
+    sample: str,
+    codebook_label: str,
+    hashes: Sequence[str] = ("", ""),
+    resamples: int = RESAMPLES,
+    seed: int = SEED,
+) -> Comparison:
+    """Compare two coders' sheets of the same sample.
+
+    The works compared are those both coders coded, in coder_1's order. A work left blank or
+    marked in ``cannot_code`` by either coder is left out, with the reason. A code that is not
+    one of its variable's codes counts as missing (``coding check`` reports it).
+    """
+    variables = [v.name for v in codebook.variables]
+    pairing = pair_sheets(sheet_1, sheet_2, codebook)
+    rows, has_col, status, works = pairing.rows, pairing.has_col, pairing.status, pairing.works
+    left_out = pairing.left_out
+    cell = pairing.cell
     units = {v: [(cell(0, w, v), cell(1, w, v)) for w in works] for v in variables}
     figures = reliability(codebook, units, works, resamples=resamples, seed=seed)
     results = []
@@ -757,6 +784,64 @@ def blind_record(record: dict[str, Any]) -> dict[str, Any]:
     record["left_out"] = {"works": len(left_out), "by_reason": dict(sorted(reasons.items()))}
     record["blind"] = BLIND
     return record
+
+
+# -- the gold standard: the agreed cells -------------------------------------------------------
+
+#: The coder name of the gold standard in reliacode's long form.
+GOLD_CODER = "gold"
+GOLD_COLUMNS = ["unit", "coder", "variable", "value"]
+GOLD_RULE = (
+    "The gold standard is the cells on which the two coders agree: for each work both coded "
+    "and each variable, the code both gave, or an empty value where they differ (the "
+    "maintainer's decision of 2026-11-22). The topics file reads the topics as a set: a topic "
+    "is present or absent where both coders' sets agree on it, and empty where they differ."
+)
+
+
+def agreed_cells(
+    sheet_1: Sequence[Mapping[str, str]], sheet_2: Sequence[Mapping[str, str]], codebook: Any
+) -> tuple[list[dict[str, str]], list[dict[str, str]], Pairing]:
+    """The gold standard, in reliacode's long form (``unit``, ``coder`` = "gold",
+    ``variable``, ``value``): one row per work both coders coded and per codebook variable, and
+    one row per such work and topic indicator (``topic_<code>``). The value is the code both
+    coders gave, or empty where they differ. Ids and codes only."""
+    pairing = pair_sheets(sheet_1, sheet_2, codebook)
+    cell = pairing.cell
+    cells = []
+    for w in pairing.works:
+        for v in codebook.variables:
+            a, b = cell(0, w, v.name), cell(1, w, v.name)
+            value = a if a is not None and a == b else ""
+            cells.append({"unit": w, "coder": GOLD_CODER, "variable": v.name, "value": value})
+    topics = []
+    for w in pairing.works:
+        sets = [topic_set(pairing.rows[k][w]) for k in (0, 1)]
+        for t in codebook.variables[0].codes:
+            marks = [PRESENT if t in s else ABSENT for s in sets]
+            value = marks[0] if marks[0] == marks[1] else ""
+            topics.append(
+                {"unit": w, "coder": GOLD_CODER, "variable": f"topic_{t}", "value": value}
+            )
+    return cells, topics, pairing
+
+
+def agreed_counts(rows: Iterable[Mapping[str, str]]) -> list[dict[str, Any]]:
+    """Per variable, in the order met: the works, those with an agreed code and those without,
+    and the count of each agreed code. Counts only."""
+    out: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        c = out.setdefault(
+            r["variable"], {"variable": r["variable"], "works": 0, "agreed": 0, "codes": Counter()}
+        )
+        c["works"] += 1
+        if r["value"]:
+            c["agreed"] += 1
+            c["codes"][r["value"]] += 1
+    return [
+        {**c, "differ": c["works"] - c["agreed"], "codes": dict(c["codes"].most_common())}
+        for c in out.values()
+    ]
 
 
 # -- the discussion workbook -----------------------------------------------------------------
