@@ -204,7 +204,7 @@ so later releases can add fields without a new download:
 ### Added by CommAtlas (CC BY 4.0)
 | Field | Notes |
 |---|---|
-| `topic_tags` | Labels from the CommAtlas codebook (S3), for articles and reviews. Each tag records `provenance` (`human_written`, `llm_drafted_human_edited` or `llm_drafted_human_validated`; a model's tag on a work no person looked at needs a fourth value, proposed as `llm_generated_unreviewed` and pending), the model name and license when a model was involved, and the prompt and codebook hashes |
+| `topic_tags` | Labels from the CommAtlas codebook (S3), for articles and reviews. Each tag records `provenance` (`human_written`, `llm_drafted_human_edited` or `llm_drafted_human_validated` or, for a model's tag on a work no person looked at, `llm_generated_unreviewed`, whose validity is the tag's score on the gold set), the model name and license when a model was involved, and the prompt and codebook hashes |
 | `method_tags` | Same structure: for example survey, experiment, content analysis, interviews, computational |
 | `in_gold_set` | Whether the work is in the human-coded gold set (S3) |
 | `harvest` | Harvest run id, harvest date, and the CommAtlas version |
@@ -270,6 +270,15 @@ The S1 comparison that led to this choice is below.
 | Ease for users | Best: one download | Users who need the text must fetch it themselves | One extra command, which needs a free OpenAlex key |
 | Legal risk | Highest: redistributing copyrighted text | Lowest | Low: CommAtlas redistributes no text |
 | Reproducibility of tags | Best | Weaker: OpenAlex can change or drop an abstract | Good with a SHA-256 of each tagged abstract |
+
+## Where the texts were processed
+A work's title and abstract are sent to a model only to tag it. Where each went:
+
+| Texts | Sent to | When |
+|---|---|---|
+| The 29 pilot works (the development set) | Claude Haiku 5.5, through Anthropic's API | 2026-11-24 |
+| The 29 pilot works and the 294 gold works (ids, titles, abstracts only) | A private Kaggle dataset, read by a private Kaggle kernel that runs the open models on Kaggle's GPUs. Nothing the kernel reads or writes is public, and its logs hold no title or abstract | 2026-11-24 |
+| The rest of the population | Nowhere yet; only with the maintainer's approval, when the population is tagged | |
 
 ## Authors: what CommAtlas never does
 - **Authors' race, ethnicity, gender, sex, religion, nationality or any other personal

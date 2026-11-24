@@ -61,6 +61,19 @@ def _read_named_value(path: Path, name: str) -> str | None:
     return None
 
 
+def load_named_secret(name: str) -> bool:
+    """Put the value of ``name`` from the secrets file into this process's environment, unless
+    it is already set there, and say whether the process now has it. The value is never
+    returned, printed or logged, and the parent shell's environment is not touched."""
+    if os.environ.get(name, "").strip():
+        return True
+    value = _read_named_value(_secrets_file(), name)
+    if not value:
+        return False
+    os.environ[name] = value
+    return True
+
+
 def load_api_key() -> str:
     """Return the OpenAlex API key from the environment or the secrets file.
 

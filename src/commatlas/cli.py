@@ -480,6 +480,115 @@ def cmd_quality(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def cmd_score(args: argparse.Namespace, paths: Paths) -> int:
+    """Score tagging runs against reference codes by the validation plan (``commatlas.score``):
+    the gold standard's files, or, for development, the pilot's two sheets and their consensus.
+    With several runs, each pair's cells where one matches the reference and the other does not,
+    and their agreement with each other. Codes and counts only."""
+    import itertools
+
+    import reliacode
+
+    from commatlas import score
+    from commatlas.agreement import agreed_cells
+    from commatlas.coding import CodingError, read_sheet
+
+    try:
+        codebook = _codebook(args)
+        names = [v.name for v in codebook.variables]
+        if args.reference:
+            if not args.reference_topics:
+                raise ValueError("--reference needs --reference-topics")
+            reference = score.read_reference(Path(args.reference))
+            topics = score.read_reference(Path(args.reference_topics))
+            kind = "gold standard (the cells on which the two coders agree)"
+        elif args.pilot_sheets:
+            if not args.consensus:
+                raise ValueError("--pilot-sheets needs --consensus")
+            sheets = [read_sheet(Path(f)) for f in args.pilot_sheets]
+            cells, topic_rows, _ = agreed_cells(
+                sheets[0], sheets[1], codebook, resolved=score.resolved_codes(Path(args.consensus))
+            )
+            reference, topics = score.as_codes(cells), score.as_codes(topic_rows)
+            kind = "development: the pilot's codes (agreed cells and the consensus)"
+        else:
+            raise ValueError("give --reference and --reference-topics, or --pilot-sheets")
+        runs = {Path(r).name: Path(r) for r in args.runs}
+        codes = {name: score.run_codes(path) for name, path in runs.items()}
+    except (reliacode.CodebookError, CodingError, OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    missing_ref = sum(1 for c in reference.values() if c is None)
+    record: dict[str, Any] = {
+        "reference": {
+            "kind": kind,
+            "works": len({w for w, _ in reference}),
+            "cells_without_a_reference_code": missing_ref,
+            "codebook": codebook.content_hash(),
+        },
+        "runs": {},
+        "pairs": {},
+    }
+    for name, path in runs.items():
+        scored = score.score(
+            codebook, reference, topics, codes[name], seed=args.seed, resamples=args.resamples
+        )
+        record["runs"][name] = {
+            "record": score.run_record(path),
+            "score": scored,
+            "rule_breaks": score.rule_breaks(codes[name]),
+        }
+    for a, b in itertools.combinations(runs, 2):
+        record["pairs"][f"{a} | {b}"] = {
+            "paired": score.paired(reference, codes[a], codes[b], names),
+            "between_runs": score.between_runs(
+                codebook, codes[a], codes[b], seed=args.seed, resamples=args.resamples
+            ),
+        }
+    for line in score_lines(record):
+        print(line)
+    if args.json:
+        out = Path(args.json)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+        print(f"wrote {out} (codes and counts, no work id)")
+    return 0
+
+
+def score_lines(record: dict[str, Any]) -> list[str]:
+    """The printed scores: figures and counts only."""
+
+    def f(x: Any, spec: str = ".2f") -> str:
+        return "n/a" if x is None else format(x, spec)
+
+    ref = record["reference"]
+    out = [f"reference: {ref['kind']}; {ref['works']} works"]
+    for name, run in record["runs"].items():
+        r, s = run["record"], run["score"]
+        out.append(
+            f"{name}: {s['works']} works scored; {r['codes']} codes, {r['missing']} missing, "
+            f"{r['refused']} refused; {r['calls']} calls ({r['asked_again']} asked again, "
+            f"{r['failed']} failed); tokens in {r['input_tokens']}, out {r['output_tokens']}"
+        )
+        for t in [*s["variables"], *s["topics"]]:
+            interval = f"[{f(t['alpha_low'])}, {f(t['alpha_high'])}]" if t["alpha_low"] else ""
+            out.append(
+                f"  {t['tag']:<36}{t['works']:>4} {f(t['percent'], '.0f'):>4}%  alpha "
+                f"{f(t['alpha']):>5} {interval:<14} {t['verdict']}"
+            )
+        b = run["rule_breaks"]
+        out.append(f"  rule breaks: {b['works_with_a_break']} of {b['works']} works {b['by_rule']}")
+    for pair, p in record["pairs"].items():
+        firsts = sum(v["first_only"] for v in p["paired"].values())
+        seconds = sum(v["second_only"] for v in p["paired"].values())
+        out.append(f"{pair}: cells only the first matches {firsts}, only the second {seconds}")
+        for t in p["between_runs"]:
+            if t["tag"] in ("primary_topic", "empirical", "primary_method"):
+                agree = f(t["percent"], ".0f")
+                out.append(f"  between runs {t['tag']:<16} {agree}%  alpha {f(t['alpha'])}")
+    return out
+
+
 def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
     """Tag works with the codebook through an OpenAI-compatible endpoint (see
     ``commatlas.tagging``): resumable, written in checked parts, with reliacode's ledger and a
@@ -491,16 +600,24 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
     from commatlas import tagging
     from commatlas.codebook import label
     from commatlas.coding import CodingError, read_design
+    from commatlas.config import load_named_secret
 
-    table = paths.interim / "works.parquet"
+    table = Path(args.units) if args.units else paths.interim / "works.parquet"
     try:
         codebook = _codebook(args)
-        if args.ids:
-            wanted = [
-                line.strip()
-                for line in Path(args.ids).read_text(encoding="utf-8").splitlines()
-                if line.strip() and not line.startswith("#")
-            ]
+        if args.units:
+            # A table of units made for this run (the Kaggle kernel's private dataset): its ids
+            # were checked against the population before it was made.
+            if not args.ids:
+                raise ValueError("--units needs --ids, the works to tag")
+            wanted = tagging.read_ids_file(Path(args.ids))
+            outside = sorted(set(wanted) - set(tagging.table_ids(table)))
+            if outside:
+                raise ValueError(f"{len(outside)} of the ids are not in {table.name}")
+            ids = sorted(set(wanted))
+            kind = f"ids:{Path(args.ids).name}"
+        elif args.ids:
+            wanted = tagging.read_ids_file(Path(args.ids))
             ids = tagging.select_ids(None, table, ids=wanted)
             kind = f"ids:{Path(args.ids).name}"
         else:
@@ -517,17 +634,48 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
             model_license=args.model_license,
             base_url=args.base_url,
             api_key_env=args.api_key_env,
-            temperature=args.temperature,
+            temperature=None if args.no_temperature else args.temperature,
             seed=args.seed,
             max_tokens=args.max_tokens,
             structured_output=not args.no_structured_output,
             attempts=args.attempts,
             part_size=args.part_size,
             variables=tuple(args.variables or ()),
+            model_revision=args.model_revision,
+            context_tokens=args.context_tokens,
+            answer_reserve=args.answer_reserve,
+            workers=args.workers,
         )
+        server = (
+            json.loads(Path(args.server_json).read_text(encoding="utf-8"))
+            if args.server_json
+            else {}
+        )
+        if args.longest_unit_json:
+            longest = json.loads(Path(args.longest_unit_json).read_text(encoding="utf-8"))
+        elif not args.units:
+            longest = tagging.longest_unit(codebook, table, tagging.population_ids(table))
+        else:
+            longest = {}
         manifest = tagging.manifest_for(
-            codebook, settings, tagging.selection_record(kind, ids), label(codebook)
+            codebook,
+            settings,
+            tagging.selection_record(kind, ids),
+            label(codebook),
+            server=server,
+            longest_unit=longest,
         )
+        if args.load_secret:
+            if not args.api_key_env:
+                raise ValueError("--load-secret needs --api-key-env, the variable's name")
+            found = load_named_secret(args.api_key_env)
+            print(
+                f"{args.api_key_env}: {'found' if found else 'not found'} for this process "
+                "(the value is never shown)"
+            )
+            if not found:
+                raise ValueError(f"{args.api_key_env} is not in the secrets file")
+        counter = tagging.hf_token_counter(args.tokenizer) if args.tokenizer else None
         if args.cost_limit is not None and (args.price_in is None or args.price_out is None):
             raise ValueError("a cost limit needs --price-in and --price-out (USD per million)")
         prices = None
@@ -548,63 +696,55 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
         f"run {args.run_id}: {len(ids)} works ({kind}) x {len(names)} variables = "
         f"{len(ids) * len(names)} codes; model {args.model} ({args.model_license})"
     )
-    run_dir = paths.interim / "tags" / args.run_id
+    run_dir = Path(args.run_dir) if args.run_dir else paths.interim / "tags" / args.run_id
+    context = settings.context_tokens
+    if longest:
+        bound = longest.get("largest_call_byte_bound_tokens") or longest.get("largest_call_tokens")
+        print(
+            f"  longest unit: {longest.get('longest_unit_characters')} characters; largest call "
+            f"{bound} tokens (bound); context {context or 'not set'}"
+        )
     if args.dry_run:
-        print(f"dry run: no call is made and nothing is written; the run would go to {run_dir}")
+        try:
+            units = tagging.read_units(table, ids)
+        except (tagging.TaggingError, OSError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return EXIT_INPUT
+        refused = sum(
+            not tagging.fits(codebook, v, text, manifest, counter)[0]
+            for _, text in units
+            for v in names
+        )
+        print(f"dry run: {refused} calls would be refused for the context; no call is made")
+        print(f"  nothing is written; the run would go to {run_dir}")
         return 0
     try:
         units = tagging.read_units(table, ids)
-        manifest = tagging.open_run(run_dir, manifest)
-        ledger = reliacode.Ledger(run_dir / tagging.LEDGER, prices=prices, budget=budget)
-        backend = tagging.make_backend(settings)
-    except (tagging.TaggingError, reliacode.LedgerError, OSError, ValueError) as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return EXIT_INPUT
-    tagging.record_invocation(
-        run_dir,
-        {
-            "event": "start",
-            "budget": budget.model_dump(),
-            "prices_read_on": args.prices_read_on,
-            "calls_in_ledger": ledger.calls,
-        },
-    )
-    try:
-        outcome = tagging.tag(
+        done = tagging.execute(
             codebook,
             units,
             run_dir,
             manifest,
-            backend=backend,
-            ledger=ledger,
+            budget=budget,
+            prices=prices,
+            backend_factory=tagging.make_backend,
+            settings=settings,
+            count_tokens=counter,
             on_part=lambda path, n: print(f"  wrote {path.name}: {n} codes", flush=True),
         )
-    except tagging.TaggingError as exc:
+    except (tagging.TaggingError, reliacode.LedgerError, OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
-        tagging.record_invocation(run_dir, {"event": "error", "detail": "a part failed its check"})
         return EXIT_INPUT
-    summary = ledger.summary()
-    tagging.record_invocation(
-        run_dir,
-        {
-            "event": "end",
-            "stopped": outcome.stopped,
-            "detail": outcome.detail,
-            "codes_this_start": outcome.pairs_coded,
-            "codes_done": outcome.pairs_done,
-            "codes_total": outcome.pairs_total,
-            "calls_in_ledger": ledger.calls,
-        },
-    )
+    outcome, totals = done.outcome, done.totals
     print(
-        f"coded {outcome.pairs_coded} this start ({outcome.missing} without a usable answer); "
-        f"{outcome.pairs_done} of {outcome.pairs_total} done; ledger: {ledger.calls} calls"
+        f"coded {outcome.pairs_coded} this start ({outcome.missing} without a code, "
+        f"{outcome.refused} of them refused for the context); "
+        f"{outcome.pairs_done} of {outcome.pairs_total} done; ledger: {done.calls_in_ledger} calls"
     )
-    totals = summary.total
     cost = "n/a" if totals.cost is None else f"{totals.cost:.4f} USD"
     print(
         f"  ledger totals: tokens in {totals.input_tokens}, out {totals.output_tokens}; "
-        f"cost {cost}; {totals.failed} failed calls"
+        f"cost {cost}; {totals.failed} failed calls; {done.seconds:.0f} s this start"
     )
     if outcome.stopped == "budget":
         print(f"stopped at {outcome.detail}: raise it and run the same command to resume")
@@ -2558,6 +2698,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--force", action="store_true", help="replace an existing workbook")
     p.set_defaults(func=cmd_language_glance)
 
+    p = sub.add_parser("score", help="score tagging runs against reference codes (the plan)")
+    p.add_argument("runs", nargs="+", help="tagging run folders (data/interim/tags/<run id>)")
+    p.add_argument("--reference", help="the gold standard's CSV (coding gold-standard)")
+    p.add_argument("--reference-topics", help="the gold standard's topics CSV")
+    p.add_argument("--pilot-sheets", nargs=2, metavar="SHEET", help="the two pilot sheets")
+    p.add_argument("--consensus", help="the pilot's consensus CSV (coding consensus)")
+    p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
+    p.add_argument("--seed", type=int, default=20261124, help="bootstrap seed (20261124)")
+    p.add_argument("--resamples", type=int, default=2000, help="bootstrap resamples (2000)")
+    p.add_argument("--json", help="write the scores here (codes and counts, no work id)")
+    p.set_defaults(func=cmd_score)
+
     p = sub.add_parser(
         "tag", help="tag works with the codebook through an OpenAI-compatible endpoint"
     )
@@ -2578,11 +2730,40 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--price-out", type=float, help="USD per million output tokens")
     p.add_argument("--prices-read-on", help="the date the prices were read (YYYY-MM-DD)")
     p.add_argument("--temperature", type=float, default=0.0)
+    p.add_argument(
+        "--no-temperature",
+        action="store_true",
+        help="send no temperature (for a model that refuses it); recorded as not sent",
+    )
     p.add_argument("--seed", type=int)
     p.add_argument("--max-tokens", type=int, help="a limit on each answer's tokens")
     p.add_argument("--no-structured-output", action="store_true", help="send no JSON schema")
     p.add_argument("--attempts", type=int, default=2, help="answers per code (2)")
     p.add_argument("--part-size", type=int, default=200, help="works per part (200)")
+    p.add_argument(
+        "--model-revision", help="the weights' commit, when the server serves pinned weights"
+    )
+    p.add_argument(
+        "--context-tokens", type=int, help="the server's context; longer calls are refused"
+    )
+    p.add_argument(
+        "--answer-reserve", type=int, default=256, help="tokens kept for the answer (256)"
+    )
+    p.add_argument("--workers", type=int, default=1, help="calls sent at once (1)")
+    p.add_argument(
+        "--tokenizer", help="a Hugging Face tokenizer for exact counts (needs transformers)"
+    )
+    p.add_argument(
+        "--units", help="a Parquet of id, title, abstract to read instead of the works table"
+    )
+    p.add_argument("--run-dir", help="where the run goes (default data/interim/tags/<run id>)")
+    p.add_argument("--server-json", help="a JSON describing the server, kept in the manifest")
+    p.add_argument("--longest-unit-json", help="a JSON of the population's longest unit")
+    p.add_argument(
+        "--load-secret",
+        action="store_true",
+        help="load the --api-key-env variable from the secrets file into this process only",
+    )
     p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
     p.add_argument("--dry-run", action="store_true", help="count the work; make no call")
     p.set_defaults(func=cmd_tag)

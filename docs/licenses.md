@@ -54,9 +54,9 @@ default plan:
 chooses. Two points from that page bear on licensing:
 - Claude Haiku is not an open model, so its tags are not released under this rule. It serves as
   the second coder, on the gold set.
-- A model's tag on a work no person looked at needs a provenance value of its own. The three
-  values describe rows a person looked at. `commatlas tag` writes `llm_generated_unreviewed`
-  as a proposal, pending the maintainer's decision.
+- A model's tag on a work no person looked at has the provenance `llm_generated_unreviewed`
+  (the maintainer, 2026-11-24): a model's output on a row no person reviewed, whose validity is
+  the tag's score on the gold set.
 
 If the Apache-2.0 model falls short of alpha 0.70 on a tag where Haiku reaches it, S4 chooses
 one of two paths:
