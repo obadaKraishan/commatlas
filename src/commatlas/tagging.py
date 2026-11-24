@@ -35,18 +35,19 @@ that fails its check stops the run until it is moved away.
 **Nothing is printed but ids, counts and paths**: never a title, an abstract or a model's
 answer.
 
-**Provenance.** The three values of the workspace rule (``human_written``,
-``llm_drafted_human_edited``, ``llm_drafted_human_validated``) describe rows a person looked at.
-A model's tag on a work no person looked at needs a fourth value; ``PROVENANCE`` is the one
-proposed, pending the maintainer's decision.
+**Provenance.** A model's tag on a work no person looked at is ``llm_generated_unreviewed``
+(``PROVENANCE``), the fourth value of the workspace rule (the maintainer, 2026-11-24): a model's
+output on a row no person reviewed, whose validity is the tag's score on the gold set.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import threading
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -59,7 +60,7 @@ from reliacode.coding import build_prompt
 
 from commatlas import __version__
 
-#: Proposed for a model's tag on a work no person looked at (pending the maintainer's decision).
+#: A model's tag on a work no person looked at (the maintainer, 2026-11-24).
 PROVENANCE = "llm_generated_unreviewed"
 PART_SIZE = 200
 SELECTIONS = ("pilot", "gold", "population")
@@ -113,6 +114,10 @@ FIXED = (
     "reliacode_version",
     "provenance",
     "selection",
+    "model_revision",
+    "context_tokens",
+    "answer_reserve",
+    "server",
 )
 
 
@@ -179,6 +184,57 @@ def read_units(table: Path, ids: Sequence[str]) -> list[tuple[str, str]]:
     return [(w, texts[w]) for w in ids]
 
 
+def read_ids_file(path: Path) -> list[str]:
+    """Work ids, one per line; blank lines and lines starting with # are skipped."""
+    lines = Path(path).read_text(encoding="utf-8").splitlines()
+    return [line.strip() for line in lines if line.strip() and not line.startswith("#")]
+
+
+def table_ids(table: Path) -> list[str]:
+    """Every id in a table of units (``id``, ``title``, ``abstract``)."""
+    return pq.read_table(table, columns=["id"])["id"].to_pylist()
+
+
+def longest_unit(codebook: Any, table: Path, ids: Sequence[str]) -> dict[str, Any]:
+    """The longest of these units (by UTF-8 bytes) and an upper bound on the tokens of its
+    largest call (the byte bound with the longest system prompt). Counts only, no text."""
+    wanted = set(ids)
+    t = pq.read_table(table, columns=["id", "title", "abstract"])
+    best = (0, 0)
+    for batch in t.to_batches(max_chunksize=20_000):
+        for r in batch.to_pylist():
+            if r["id"] in wanted:
+                text = unit_text(r["title"], r["abstract"] or "")
+                size = len(text.encode("utf-8"))
+                if size > best[0]:
+                    best = (size, len(text))
+    system = max(
+        len(build_prompt(codebook, v.name).system.encode("utf-8")) for v in codebook.variables
+    )
+    user = len(reliacode.coding.USER_TEMPLATE.format(text="").encode("utf-8"))
+    return {
+        "works": len(wanted),
+        "longest_unit_bytes": best[0],
+        "longest_unit_characters": best[1],
+        "largest_call_byte_bound_tokens": best[0] + system + user + 32,
+    }
+
+
+def hf_token_counter(tokenizer: str) -> TokenCounter:
+    """The exact prompt tokens of a call, with a Hugging Face tokenizer and its chat template.
+    ``transformers`` is imported here only: it is not a dependency of CommAtlas (the Kaggle
+    kernel has it, with vLLM)."""
+    from transformers import AutoTokenizer  # type: ignore[import-not-found]
+
+    tok = AutoTokenizer.from_pretrained(tokenizer)
+
+    def count(messages: Sequence[Mapping[str, str]]) -> int:
+        ids = tok.apply_chat_template(list(messages), tokenize=True, add_generation_prompt=True)
+        return len(ids)
+
+    return count
+
+
 def selection_record(kind: str, ids: Sequence[str]) -> dict[str, Any]:
     digest = hashlib.sha256("\n".join(ids).encode("utf-8")).hexdigest()
     return {"kind": kind, "works": len(ids), "ids_sha256": digest}
@@ -203,6 +259,14 @@ class Settings:
     attempts: int = 2
     part_size: int = PART_SIZE
     variables: tuple[str, ...] = ()
+    #: The model's commit (a Hugging Face revision), when the server serves pinned weights.
+    model_revision: str | None = None
+    #: The server's context, in tokens: a call whose prompt and answer cannot fit is refused.
+    context_tokens: int | None = None
+    #: Tokens kept free for the answer when ``max_tokens`` is not set.
+    answer_reserve: int = 256
+    #: Calls sent at once (threads sharing one backend and one ledger). Not fixed for a run.
+    workers: int = 1
 
 
 def make_backend(settings: Settings) -> Any:
@@ -226,13 +290,24 @@ def variable_names(codebook: Any, settings: Settings) -> list[str]:
 
 
 def manifest_for(
-    codebook: Any, settings: Settings, selection: Mapping[str, Any], label: str
+    codebook: Any,
+    settings: Settings,
+    selection: Mapping[str, Any],
+    label: str,
+    *,
+    server: Mapping[str, Any] | None = None,
+    longest_unit: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
+    """The manifest of a run. ``server`` describes the server (its software, version, dtype,
+    quantization, context); ``longest_unit`` records the population's longest unit and whether
+    it fits the context."""
     names = variable_names(codebook, settings)
     record = asdict(settings)
     record["variables"] = names
     return {
         **record,
+        "server": dict(server or {}),
+        "longest_unit": dict(longest_unit or {}),
         "codebook": label,
         "codebook_hash": codebook.content_hash(),
         "prompt_hashes": {name: build_prompt(codebook, name).hash for name in names},
@@ -412,6 +487,7 @@ class Outcome:
     pairs_before: int
     pairs_coded: int = 0
     missing: int = 0
+    refused: int = 0
     parts_written: list[str] = field(default_factory=list)
     stopped: str | None = None
     detail: str = ""
@@ -430,6 +506,114 @@ def _chunks(items: Sequence[Any], size: int) -> Iterator[Sequence[Any]]:
         yield items[start : start + size]
 
 
+#: Counts a call's prompt tokens from its chat messages (the model's own tokenizer and chat
+#: template). Without one, the UTF-8 bytes of the messages are an upper bound: a byte-level
+#: tokenizer never makes more tokens than bytes.
+TokenCounter = Callable[[Sequence[Mapping[str, str]]], int]
+
+
+def byte_bound(messages: Sequence[Mapping[str, str]]) -> int:
+    """An upper bound on any byte-level tokenizer's count: the messages' UTF-8 bytes, plus 16
+    tokens a message for the chat template."""
+    return sum(len(m["content"].encode("utf-8")) + 16 for m in messages)
+
+
+def fits(
+    codebook: Any,
+    variable: str,
+    text: str,
+    manifest: Mapping[str, Any],
+    count_tokens: TokenCounter | None,
+) -> tuple[bool, int]:
+    """Whether one call fits the server's context, and its prompt tokens. With no context
+    recorded, every call fits."""
+    messages = build_prompt(codebook, variable).messages(text)
+    tokens = (count_tokens or byte_bound)(messages)
+    context = manifest.get("context_tokens")
+    if not context:
+        return True, tokens
+    reserve = manifest.get("max_tokens") or manifest.get("answer_reserve") or 0
+    return tokens + int(reserve) <= int(context), tokens
+
+
+def refused_row(
+    work: str, variable: str, tokens: int, codebook: Any, manifest: Mapping[str, Any]
+) -> dict[str, Any]:
+    """The row of a call that was not sent because it cannot fit the context. Nothing is cut
+    short: the unit is refused, and the row counts it."""
+    reserve = manifest.get("max_tokens") or manifest.get("answer_reserve") or 0
+    return {
+        "id": work,
+        "variable": variable,
+        "code": None,
+        "missing_reason": (
+            f"refused: the prompt needs {tokens} tokens and the answer {reserve}, more than the "
+            f"server's context of {manifest['context_tokens']}"
+        ),
+        "answers": 0,
+        "model_requested": manifest["model"],
+        "model_returned": None,
+        "model_license": manifest["model_license"],
+        "provenance": manifest["provenance"],
+        "prompt_hash": manifest["prompt_hashes"][variable],
+        "codebook_hash": codebook.content_hash(),
+        "reliacode_version": manifest["reliacode_version"],
+        "commatlas_version": manifest["commatlas_version"],
+        "run_id": manifest["run_id"],
+        "endpoint": None,
+        "temperature": manifest.get("temperature"),
+        "seed": manifest.get("seed"),
+        "prompt_tokens": None,
+        "completion_tokens": None,
+        "finish_reason": "refused",
+        "answered_utc": _now(),
+    }
+
+
+class LockedLedger(reliacode.Ledger):
+    """reliacode's ledger, safe for several threads of one process: one line at a time, and
+    the budget checked under the same lock. Up to ``workers - 1`` calls already sent can pass a
+    limit; a budget for many workers should keep that margin."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._lock = threading.RLock()
+
+    def record(self, entry: Any) -> None:
+        with self._lock:
+            super().record(entry)
+
+    def check(self) -> None:
+        with self._lock:
+            super().check()
+
+
+def _split(texts: Mapping[str, str], n: int) -> list[dict[str, str]]:
+    items = list(texts.items())
+    groups = [dict(items[k::n]) for k in range(max(1, n))]
+    return [g for g in groups if g]
+
+
+def _code_group(
+    codebook: Any, texts: Mapping[str, str], name: str, backend: Any, ledger: Any, attempts: int
+) -> tuple[list[Any], BaseException | None]:
+    """One thread's share of one variable: its results, and the error that stopped it."""
+    try:
+        run = reliacode.code(
+            codebook,
+            dict(texts),
+            backend=backend,
+            variables=[name],
+            attempts=attempts,
+            ledger=ledger,
+        )
+        return list(run.results), None
+    except reliacode.BudgetError as error:
+        return (list(error.run.results) if error.run is not None else []), error
+    except reliacode.BackendError as error:
+        return [], error
+
+
 def tag(
     codebook: Any,
     units: Sequence[tuple[str, str]],
@@ -439,44 +623,63 @@ def tag(
     backend: Any,
     ledger: reliacode.Ledger,
     on_part: Callable[[Path, int], None] | None = None,
+    count_tokens: TokenCounter | None = None,
+    workers: int = 1,
 ) -> Outcome:
     """Code every (work, variable) of ``units`` not yet in the run's parts.
+
+    A call that cannot fit the server's context (``context_tokens`` in the manifest, counted
+    with ``count_tokens`` or bounded by the bytes) is not sent: its row is written as refused.
+    With ``workers`` above 1, each variable's calls go out from that many threads at once.
 
     Stops cleanly when the ledger's budget refuses a call (``stopped="budget"``) or the
     backend fails (``stopped="backend"``), after writing what was coded."""
     ids = {w for w, _ in units}
     names = list(manifest["variables"])
+    attempts = int(manifest["attempts"])
     done = done_pairs(run_dir, codebook, manifest, ids)
     outcome = Outcome(len(units), len(names), len(done))
     pending = [(w, text) for w, text in units if any((w, v) not in done for v in names)]
     for chunk in _chunks(pending, int(manifest["part_size"])):
         results: list[Any] = []
-        try:
-            for name in names:
-                texts = {w: text for w, text in chunk if (w, name) not in done}
-                if not texts:
+        refused: list[dict[str, Any]] = []
+        for name in names:
+            texts = {}
+            for w, text in chunk:
+                if (w, name) in done:
                     continue
-                run = reliacode.code(
-                    codebook,
-                    texts,
-                    backend=backend,
-                    variables=[name],
-                    attempts=int(manifest["attempts"]),
-                    ledger=ledger,
-                )
-                results.extend(run.results)
-        except reliacode.BudgetError as error:
-            if error.run is not None:
-                results.extend(error.run.results)
-            outcome.stopped, outcome.detail = "budget", f"the {error.limit} limit"
-        except reliacode.BackendError as error:
-            outcome.stopped, outcome.detail = "backend", error.reason or "failed"
-        if results:
-            rows = rows_of(results, manifest)
+                ok, tokens = fits(codebook, name, text, manifest, count_tokens)
+                if ok:
+                    texts[w] = text
+                else:
+                    refused.append(refused_row(w, name, tokens, codebook, manifest))
+            if not texts:
+                continue
+            groups = _split(texts, workers)
+            if len(groups) == 1:
+                found = [_code_group(codebook, groups[0], name, backend, ledger, attempts)]
+            else:
+                with ThreadPoolExecutor(max_workers=len(groups)) as pool:
+                    futures = [
+                        pool.submit(_code_group, codebook, g, name, backend, ledger, attempts)
+                        for g in groups
+                    ]
+                    found = [f.result() for f in futures]
+            for part_results, error in found:
+                results.extend(part_results)
+                if isinstance(error, reliacode.BudgetError):
+                    outcome.stopped, outcome.detail = "budget", f"the {error.limit} limit"
+                elif isinstance(error, reliacode.BackendError) and outcome.stopped != "budget":
+                    outcome.stopped, outcome.detail = "backend", error.reason or "failed"
+            if outcome.stopped:
+                break
+        rows = rows_of(results, manifest) + refused
+        if rows:
             path, pairs = write_part(run_dir, rows, codebook, manifest, ids, done)
             done |= pairs
             outcome.pairs_coded += len(rows)
             outcome.missing += sum(r["code"] is None for r in rows)
+            outcome.refused += len(refused)
             outcome.parts_written.append(path.name)
             if on_part is not None:
                 on_part(path, len(rows))

@@ -491,16 +491,24 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
     from commatlas import tagging
     from commatlas.codebook import label
     from commatlas.coding import CodingError, read_design
+    from commatlas.config import load_named_secret
 
-    table = paths.interim / "works.parquet"
+    table = Path(args.units) if args.units else paths.interim / "works.parquet"
     try:
         codebook = _codebook(args)
-        if args.ids:
-            wanted = [
-                line.strip()
-                for line in Path(args.ids).read_text(encoding="utf-8").splitlines()
-                if line.strip() and not line.startswith("#")
-            ]
+        if args.units:
+            # A table of units made for this run (the Kaggle kernel's private dataset): its ids
+            # were checked against the population before it was made.
+            if not args.ids:
+                raise ValueError("--units needs --ids, the works to tag")
+            wanted = tagging.read_ids_file(Path(args.ids))
+            outside = sorted(set(wanted) - set(tagging.table_ids(table)))
+            if outside:
+                raise ValueError(f"{len(outside)} of the ids are not in {table.name}")
+            ids = sorted(set(wanted))
+            kind = f"ids:{Path(args.ids).name}"
+        elif args.ids:
+            wanted = tagging.read_ids_file(Path(args.ids))
             ids = tagging.select_ids(None, table, ids=wanted)
             kind = f"ids:{Path(args.ids).name}"
         else:
@@ -524,10 +532,41 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
             attempts=args.attempts,
             part_size=args.part_size,
             variables=tuple(args.variables or ()),
+            model_revision=args.model_revision,
+            context_tokens=args.context_tokens,
+            answer_reserve=args.answer_reserve,
+            workers=args.workers,
         )
+        server = (
+            json.loads(Path(args.server_json).read_text(encoding="utf-8"))
+            if args.server_json
+            else {}
+        )
+        if args.longest_unit_json:
+            longest = json.loads(Path(args.longest_unit_json).read_text(encoding="utf-8"))
+        elif not args.units:
+            longest = tagging.longest_unit(codebook, table, tagging.population_ids(table))
+        else:
+            longest = {}
         manifest = tagging.manifest_for(
-            codebook, settings, tagging.selection_record(kind, ids), label(codebook)
+            codebook,
+            settings,
+            tagging.selection_record(kind, ids),
+            label(codebook),
+            server=server,
+            longest_unit=longest,
         )
+        if args.load_secret:
+            if not args.api_key_env:
+                raise ValueError("--load-secret needs --api-key-env, the variable's name")
+            found = load_named_secret(args.api_key_env)
+            print(
+                f"{args.api_key_env}: {'found' if found else 'not found'} for this process "
+                "(the value is never shown)"
+            )
+            if not found:
+                raise ValueError(f"{args.api_key_env} is not in the secrets file")
+        counter = tagging.hf_token_counter(args.tokenizer) if args.tokenizer else None
         if args.cost_limit is not None and (args.price_in is None or args.price_out is None):
             raise ValueError("a cost limit needs --price-in and --price-out (USD per million)")
         prices = None
@@ -548,14 +587,32 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
         f"run {args.run_id}: {len(ids)} works ({kind}) x {len(names)} variables = "
         f"{len(ids) * len(names)} codes; model {args.model} ({args.model_license})"
     )
-    run_dir = paths.interim / "tags" / args.run_id
+    run_dir = Path(args.run_dir) if args.run_dir else paths.interim / "tags" / args.run_id
+    context = settings.context_tokens
+    if longest:
+        bound = longest.get("largest_call_byte_bound_tokens") or longest.get("largest_call_tokens")
+        print(
+            f"  longest unit: {longest.get('longest_unit_characters')} characters; largest call "
+            f"{bound} tokens (bound); context {context or 'not set'}"
+        )
     if args.dry_run:
-        print(f"dry run: no call is made and nothing is written; the run would go to {run_dir}")
+        try:
+            units = tagging.read_units(table, ids)
+        except (tagging.TaggingError, OSError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return EXIT_INPUT
+        refused = sum(
+            not tagging.fits(codebook, v, text, manifest, counter)[0]
+            for _, text in units
+            for v in names
+        )
+        print(f"dry run: {refused} calls would be refused for the context; no call is made")
+        print(f"  nothing is written; the run would go to {run_dir}")
         return 0
     try:
         units = tagging.read_units(table, ids)
         manifest = tagging.open_run(run_dir, manifest)
-        ledger = reliacode.Ledger(run_dir / tagging.LEDGER, prices=prices, budget=budget)
+        ledger = tagging.LockedLedger(run_dir / tagging.LEDGER, prices=prices, budget=budget)
         backend = tagging.make_backend(settings)
     except (tagging.TaggingError, reliacode.LedgerError, OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -578,6 +635,8 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
             backend=backend,
             ledger=ledger,
             on_part=lambda path, n: print(f"  wrote {path.name}: {n} codes", flush=True),
+            count_tokens=counter,
+            workers=args.workers,
         )
     except tagging.TaggingError as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -593,11 +652,14 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
             "codes_this_start": outcome.pairs_coded,
             "codes_done": outcome.pairs_done,
             "codes_total": outcome.pairs_total,
+            "refused": outcome.refused,
+            "workers": args.workers,
             "calls_in_ledger": ledger.calls,
         },
     )
     print(
-        f"coded {outcome.pairs_coded} this start ({outcome.missing} without a usable answer); "
+        f"coded {outcome.pairs_coded} this start ({outcome.missing} without a code, "
+        f"{outcome.refused} of them refused for the context); "
         f"{outcome.pairs_done} of {outcome.pairs_total} done; ledger: {ledger.calls} calls"
     )
     totals = summary.total
@@ -2583,6 +2645,30 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-structured-output", action="store_true", help="send no JSON schema")
     p.add_argument("--attempts", type=int, default=2, help="answers per code (2)")
     p.add_argument("--part-size", type=int, default=200, help="works per part (200)")
+    p.add_argument(
+        "--model-revision", help="the weights' commit, when the server serves pinned weights"
+    )
+    p.add_argument(
+        "--context-tokens", type=int, help="the server's context; longer calls are refused"
+    )
+    p.add_argument(
+        "--answer-reserve", type=int, default=256, help="tokens kept for the answer (256)"
+    )
+    p.add_argument("--workers", type=int, default=1, help="calls sent at once (1)")
+    p.add_argument(
+        "--tokenizer", help="a Hugging Face tokenizer for exact counts (needs transformers)"
+    )
+    p.add_argument(
+        "--units", help="a Parquet of id, title, abstract to read instead of the works table"
+    )
+    p.add_argument("--run-dir", help="where the run goes (default data/interim/tags/<run id>)")
+    p.add_argument("--server-json", help="a JSON describing the server, kept in the manifest")
+    p.add_argument("--longest-unit-json", help="a JSON of the population's longest unit")
+    p.add_argument(
+        "--load-secret",
+        action="store_true",
+        help="load the --api-key-env variable from the secrets file into this process only",
+    )
     p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
     p.add_argument("--dry-run", action="store_true", help="count the work; make no call")
     p.set_defaults(func=cmd_tag)

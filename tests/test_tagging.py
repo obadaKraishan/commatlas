@@ -230,7 +230,7 @@ def test_cli_tag_prints_no_text_and_a_dry_run_makes_no_call(
     args = [*base, "--works", "gold", "--variables", *VARIABLES, "--call-limit", "1000"]
     assert main([*args, "--dry-run"]) == 0
     printed = capsys.readouterr().out
-    assert "dry run: no call is made" in printed and not made
+    assert "0 calls would be refused" in printed and "no call is made" in printed and not made
     assert not (data / "interim" / "tags").exists()
     priced = ["--price-in", "0", "--price-out", "0", "--prices-read-on", "2026-11-24"]
     assert main([*args, *priced, "--cost-limit", "1"]) == 0
@@ -332,3 +332,104 @@ def test_a_missing_token_count_is_never_written_as_zero(tmp_path, codebook):
     )
     row = tagging.rows_of(run.results, manifest)[0]
     assert row["prompt_tokens"] is None and row["completion_tokens"] is None
+
+
+def test_a_unit_that_cannot_fit_the_context_is_refused_and_counted(tmp_path, codebook):
+    units, run_dir, manifest = _run(tmp_path, codebook, context_tokens=4000, max_tokens=64)
+    long = "word " * 5000  # an invented unit far longer than the context
+    units = [*units[:2], ("W3", f"Abstract: {long}")]
+    manifest = tagging.open_run(run_dir, manifest)
+    backend = reliacode.FakeBackend(_answer(codebook), model=MODEL)
+    outcome = tagging.tag(
+        codebook,
+        units,
+        run_dir,
+        manifest,
+        backend=backend,
+        ledger=_ledger(run_dir, 100),
+        count_tokens=lambda messages: sum(len(m["content"].split()) for m in messages),
+    )
+    rows = pq.read_table(run_dir / "parts").to_pylist()
+    refused = [r for r in rows if r["finish_reason"] == "refused"]
+    assert outcome.refused == len(refused) == 3 and {r["id"] for r in refused} == {"W3"}
+    assert all(r["code"] is None and r["missing_reason"].startswith("refused:") for r in refused)
+    assert len(backend.calls) == 6  # the refused unit was never sent, and nothing was cut short
+    assert len({(r["id"], r["variable"]) for r in rows}) == 9
+    # Without a counter, the UTF-8 bytes bound the tokens.
+    assert tagging.byte_bound([{"role": "user", "content": "é"}]) == 2 + 16
+
+
+def test_several_workers_code_everything_once(tmp_path, codebook):
+    units, run_dir, manifest = _run(tmp_path, codebook, part_size=5)
+    manifest = tagging.open_run(run_dir, manifest)
+    backend = reliacode.FakeBackend(_answer(codebook), model=MODEL, tokens=(50, 5))
+    ledger = tagging.LockedLedger(run_dir / tagging.LEDGER, budget=reliacode.Budget(call_limit=99))
+    outcome = tagging.tag(
+        codebook, units, run_dir, manifest, backend=backend, ledger=ledger, workers=3
+    )
+    assert outcome.stopped is None and outcome.pairs_done == 15 and len(backend.calls) == 15
+    rows = pq.read_table(run_dir / "parts").to_pylist()
+    assert len({(r["id"], r["variable"]) for r in rows}) == len(rows) == 15
+    assert len(reliacode.read_ledger(run_dir / tagging.LEDGER)) == 15
+
+
+def test_the_key_is_loaded_into_the_process_by_name_and_never_shown(tmp_path, monkeypatch, capsys):
+    from commatlas import config
+
+    secrets = tmp_path / "secrets.env"
+    secrets.write_text("OTHER=1\nSOME_TEST_KEY='invented-value-123'\n", encoding="utf-8")
+    secrets.chmod(0o600)
+    monkeypatch.setenv(config.SECRETS_FILE_ENV, str(secrets))
+    monkeypatch.delenv("SOME_TEST_KEY", raising=False)
+    assert config.load_named_secret("SOME_TEST_KEY") is True
+    assert __import__("os").environ["SOME_TEST_KEY"] == "invented-value-123"
+    monkeypatch.delenv("SOME_TEST_KEY")
+    assert config.load_named_secret("NOT_THERE") is False
+    assert "invented-value" not in capsys.readouterr().out
+
+
+def test_cli_tag_reads_a_table_of_units_and_records_the_server(
+    tmp_path, monkeypatch, capsys, codebook
+):
+    table = _works(tmp_path)
+    units = tmp_path / "units.parquet"
+    pq.write_table(pq.read_table(table, columns=["id", "title", "abstract"]).slice(0, 3), units)
+    ids = tmp_path / "ids.txt"
+    ids.write_text("W1\nW2\n", encoding="utf-8")
+    server = tmp_path / "server.json"
+    server.write_text(json.dumps({"software": "vllm", "dtype": "half"}), encoding="utf-8")
+    longest = tmp_path / "longest.json"
+    longest.write_text(json.dumps({"longest_unit_characters": 26329}), encoding="utf-8")
+    made = []
+
+    def fake(settings):
+        made.append(reliacode.FakeBackend(_answer(codebook), model=settings.model))
+        return made[-1]
+
+    monkeypatch.setattr(tagging, "make_backend", fake)
+    run_dir = tmp_path / "run"
+    args = ["--data-dir", str(tmp_path / "data"), "tag", "--run-id", "k1", "--model", MODEL]
+    args += ["--model-license", "apache-2.0", "--base-url", "http://localhost:8000/v1"]
+    args += ["--units", str(units), "--ids", str(ids), "--run-dir", str(run_dir)]
+    args += ["--variables", *VARIABLES, "--call-limit", "100", "--context-tokens", "16384"]
+    args += ["--server-json", str(server), "--longest-unit-json", str(longest), "--workers", "2"]
+    args += ["--model-revision", "abc123"]
+    assert main(args) == 0
+    printed = capsys.readouterr().out
+    assert "26329 characters" in printed and "Invented" not in printed
+    manifest = json.loads((run_dir / tagging.MANIFEST).read_text(encoding="utf-8"))
+    assert manifest["server"] == {"software": "vllm", "dtype": "half"}
+    assert (manifest["context_tokens"], manifest["model_revision"]) == (16384, "abc123")
+    assert manifest["selection"]["works"] == 2 and len(made[0].calls) == 6
+    ids.write_text("W1\nW9\n", encoding="utf-8")
+    assert main([*args[:-2], "--model-revision", "abc123"]) == 2
+    assert "not in units.parquet" in capsys.readouterr().err
+
+
+def test_the_longest_unit_is_counted_without_its_text(tmp_path, codebook):
+    table = _works(tmp_path)
+    record = tagging.longest_unit(codebook, table, ["W1", "W2"])
+    assert record["works"] == 2 and record["longest_unit_characters"] == len(
+        tagging.unit_text("Invented title 1", "Invented text 1")
+    )
+    assert record["largest_call_byte_bound_tokens"] > record["longest_unit_bytes"]
