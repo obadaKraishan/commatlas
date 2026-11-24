@@ -480,6 +480,115 @@ def cmd_quality(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def cmd_score(args: argparse.Namespace, paths: Paths) -> int:
+    """Score tagging runs against reference codes by the validation plan (``commatlas.score``):
+    the gold standard's files, or, for development, the pilot's two sheets and their consensus.
+    With several runs, each pair's cells where one matches the reference and the other does not,
+    and their agreement with each other. Codes and counts only."""
+    import itertools
+
+    import reliacode
+
+    from commatlas import score
+    from commatlas.agreement import agreed_cells
+    from commatlas.coding import CodingError, read_sheet
+
+    try:
+        codebook = _codebook(args)
+        names = [v.name for v in codebook.variables]
+        if args.reference:
+            if not args.reference_topics:
+                raise ValueError("--reference needs --reference-topics")
+            reference = score.read_reference(Path(args.reference))
+            topics = score.read_reference(Path(args.reference_topics))
+            kind = "gold standard (the cells on which the two coders agree)"
+        elif args.pilot_sheets:
+            if not args.consensus:
+                raise ValueError("--pilot-sheets needs --consensus")
+            sheets = [read_sheet(Path(f)) for f in args.pilot_sheets]
+            cells, topic_rows, _ = agreed_cells(
+                sheets[0], sheets[1], codebook, resolved=score.resolved_codes(Path(args.consensus))
+            )
+            reference, topics = score.as_codes(cells), score.as_codes(topic_rows)
+            kind = "development: the pilot's codes (agreed cells and the consensus)"
+        else:
+            raise ValueError("give --reference and --reference-topics, or --pilot-sheets")
+        runs = {Path(r).name: Path(r) for r in args.runs}
+        codes = {name: score.run_codes(path) for name, path in runs.items()}
+    except (reliacode.CodebookError, CodingError, OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    missing_ref = sum(1 for c in reference.values() if c is None)
+    record: dict[str, Any] = {
+        "reference": {
+            "kind": kind,
+            "works": len({w for w, _ in reference}),
+            "cells_without_a_reference_code": missing_ref,
+            "codebook": codebook.content_hash(),
+        },
+        "runs": {},
+        "pairs": {},
+    }
+    for name, path in runs.items():
+        scored = score.score(
+            codebook, reference, topics, codes[name], seed=args.seed, resamples=args.resamples
+        )
+        record["runs"][name] = {
+            "record": score.run_record(path),
+            "score": scored,
+            "rule_breaks": score.rule_breaks(codes[name]),
+        }
+    for a, b in itertools.combinations(runs, 2):
+        record["pairs"][f"{a} | {b}"] = {
+            "paired": score.paired(reference, codes[a], codes[b], names),
+            "between_runs": score.between_runs(
+                codebook, codes[a], codes[b], seed=args.seed, resamples=args.resamples
+            ),
+        }
+    for line in score_lines(record):
+        print(line)
+    if args.json:
+        out = Path(args.json)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+        print(f"wrote {out} (codes and counts, no work id)")
+    return 0
+
+
+def score_lines(record: dict[str, Any]) -> list[str]:
+    """The printed scores: figures and counts only."""
+
+    def f(x: Any, spec: str = ".2f") -> str:
+        return "n/a" if x is None else format(x, spec)
+
+    ref = record["reference"]
+    out = [f"reference: {ref['kind']}; {ref['works']} works"]
+    for name, run in record["runs"].items():
+        r, s = run["record"], run["score"]
+        out.append(
+            f"{name}: {s['works']} works scored; {r['codes']} codes, {r['missing']} missing, "
+            f"{r['refused']} refused; {r['calls']} calls ({r['asked_again']} asked again, "
+            f"{r['failed']} failed); tokens in {r['input_tokens']}, out {r['output_tokens']}"
+        )
+        for t in [*s["variables"], *s["topics"]]:
+            interval = f"[{f(t['alpha_low'])}, {f(t['alpha_high'])}]" if t["alpha_low"] else ""
+            out.append(
+                f"  {t['tag']:<36}{t['works']:>4} {f(t['percent'], '.0f'):>4}%  alpha "
+                f"{f(t['alpha']):>5} {interval:<14} {t['verdict']}"
+            )
+        b = run["rule_breaks"]
+        out.append(f"  rule breaks: {b['works_with_a_break']} of {b['works']} works {b['by_rule']}")
+    for pair, p in record["pairs"].items():
+        firsts = sum(v["first_only"] for v in p["paired"].values())
+        seconds = sum(v["second_only"] for v in p["paired"].values())
+        out.append(f"{pair}: cells only the first matches {firsts}, only the second {seconds}")
+        for t in p["between_runs"]:
+            if t["tag"] in ("primary_topic", "empirical", "primary_method"):
+                agree = f(t["percent"], ".0f")
+                out.append(f"  between runs {t['tag']:<16} {agree}%  alpha {f(t['alpha'])}")
+    return out
+
+
 def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
     """Tag works with the codebook through an OpenAI-compatible endpoint (see
     ``commatlas.tagging``): resumable, written in checked parts, with reliacode's ledger and a
@@ -2588,6 +2697,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=20261111, help="random seed (default 20261111)")
     p.add_argument("--force", action="store_true", help="replace an existing workbook")
     p.set_defaults(func=cmd_language_glance)
+
+    p = sub.add_parser("score", help="score tagging runs against reference codes (the plan)")
+    p.add_argument("runs", nargs="+", help="tagging run folders (data/interim/tags/<run id>)")
+    p.add_argument("--reference", help="the gold standard's CSV (coding gold-standard)")
+    p.add_argument("--reference-topics", help="the gold standard's topics CSV")
+    p.add_argument("--pilot-sheets", nargs=2, metavar="SHEET", help="the two pilot sheets")
+    p.add_argument("--consensus", help="the pilot's consensus CSV (coding consensus)")
+    p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
+    p.add_argument("--seed", type=int, default=20261124, help="bootstrap seed (20261124)")
+    p.add_argument("--resamples", type=int, default=2000, help="bootstrap resamples (2000)")
+    p.add_argument("--json", help="write the scores here (codes and counts, no work id)")
+    p.set_defaults(func=cmd_score)
 
     p = sub.add_parser(
         "tag", help="tag works with the codebook through an OpenAI-compatible endpoint"

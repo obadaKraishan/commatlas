@@ -800,23 +800,39 @@ GOLD_RULE = (
 
 
 def agreed_cells(
-    sheet_1: Sequence[Mapping[str, str]], sheet_2: Sequence[Mapping[str, str]], codebook: Any
+    sheet_1: Sequence[Mapping[str, str]],
+    sheet_2: Sequence[Mapping[str, str]],
+    codebook: Any,
+    *,
+    resolved: Mapping[tuple[str, str], str] | None = None,
 ) -> tuple[list[dict[str, str]], list[dict[str, str]], Pairing]:
     """The gold standard, in reliacode's long form (``unit``, ``coder`` = "gold",
     ``variable``, ``value``): one row per work both coders coded and per codebook variable, and
     one row per such work and topic indicator (``topic_<code>``). The value is the code both
-    coders gave, or empty where they differ. Ids and codes only."""
+    coders gave, or empty where they differ. Ids and codes only.
+
+    ``resolved`` maps (work, variable) to the code the coders agreed on afterwards (the
+    pilot's consensus): a differing cell then takes that code, and the topics as a set come
+    from each work's resolved topic variables."""
     pairing = pair_sheets(sheet_1, sheet_2, codebook)
     cell = pairing.cell
     cells = []
+    codes_of: dict[str, dict[str, str]] = {}
     for w in pairing.works:
         for v in codebook.variables:
             a, b = cell(0, w, v.name), cell(1, w, v.name)
             value = a if a is not None and a == b else ""
+            if not value and resolved and (w, v.name) in resolved:
+                value = resolved[(w, v.name)]
+            codes_of.setdefault(w, {})[v.name] = value
             cells.append({"unit": w, "coder": GOLD_CODER, "variable": v.name, "value": value})
     topics = []
     for w in pairing.works:
-        sets = [topic_set(pairing.rows[k][w]) for k in (0, 1)]
+        if resolved is not None:
+            one = topic_set(codes_of[w])
+            sets = [one, one]
+        else:
+            sets = [topic_set(pairing.rows[k][w]) for k in (0, 1)]
         for t in codebook.variables[0].codes:
             marks = [PRESENT if t in s else ABSENT for s in sets]
             value = marks[0] if marks[0] == marks[1] else ""
