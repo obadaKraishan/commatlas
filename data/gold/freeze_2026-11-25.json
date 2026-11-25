@@ -1,0 +1,398 @@
+{
+  "what": "The frozen set-up of the gold run (docs/validation-plan.md, section 4, step 2). It is committed and pushed before the gold batch is created. The gold set is tagged once under it, in one run id, and scored once.",
+  "frozen_on": "2026-11-25",
+  "gold_run": {
+    "run_id": "gold-v2-claude-haiku-5-5",
+    "works": {
+      "kind": "ids:gold_v2_compared_ids.txt",
+      "works": 294,
+      "ids_sha256": "48d151b591d8cc1c6690d7687c1a4121060cdf14bd1b584bc0767dc7e36fee3c"
+    },
+    "works_note": "the 294 gold works of sample v2 that both coders coded (the 6 both left out are not sent); ids in data/interim/gold/gold_v2_compared_ids.txt (gitignored)",
+    "budget": {
+      "cost_limit_usd": 1.0,
+      "call_limit": 900,
+      "note": "held by reliacode's ledger, with the batch reserve; the session's limit is $2 of Haiku credit in all"
+    },
+    "poll_every_seconds": 30
+  },
+  "model": {
+    "id": "claude-haiku-5-5",
+    "provider": "Anthropic",
+    "license": "Anthropic commercial terms",
+    "revision": null,
+    "revision_note": "Anthropic's model id names the model; the API gives no separate revision"
+  },
+  "route": {
+    "backend": "reliacode AnthropicBackend, Anthropic's own Messages API",
+    "real_works": "Message Batches: https://api.anthropic.com/v1/messages/batches",
+    "warm_ups": "synchronous: https://api.anthropic.com/v1/messages",
+    "api_version": "2026-10-21",
+    "api_version_is_reliacode_pin": true
+  },
+  "settings": {
+    "max_tokens": 4000,
+    "cut_off_answers": "counted (stop_reason max_tokens)",
+    "thinking": {
+      "type": "adaptive",
+      "display": "omitted"
+    },
+    "effort": "medium",
+    "structured_output": "on: output_config.format, type json_schema, the schema reliacode builds",
+    "temperature": "not sent (API version 2026-10-21 refuses it); recorded as None",
+    "seed": "not sent (the API takes none)",
+    "recipe": "per_unit: one call per work for all 16 variables, with the codebook's 7 rules",
+    "attempts": 2,
+    "second_asks": "a second round of batches; the last answer decides",
+    "context_tokens": null,
+    "failed_requests": "a request that expires or errors has no codes; it is sent again once, in the same run (resubmit_failed), and counted. Nothing else is sent again",
+    "warm_up": "before each round, one synchronous call through the same backend and system prompt on an invented text at least as long as the run's longest text; it writes the cache and gives the ledger a call's size for the round's worst-case reserve; its codes are discarded, its ledger line kept and named in the run's records"
+  },
+  "outside_the_method": {
+    "cache": "1h",
+    "why": "Anthropic's prompt-caching page: \"Prompt caching has no effect on output token generation. The response you receive is identical to what you would get if prompt caching were not used.\" The cache's time to live is a cost setting: recorded with every run, and it may be chosen again for the population from the measured hit rate."
+  },
+  "codebook": {
+    "label": "commatlas v1.0 sha256:3741e213cb94bebaced3a1645ce1cd10626b82058862e31282195b6e08616d8a",
+    "hash": "sha256:3741e213cb94bebaced3a1645ce1cd10626b82058862e31282195b6e08616d8a"
+  },
+  "unit_prompt": {
+    "hash": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+    "version": 1,
+    "rules": [
+      [
+        "secondary_topic_1 must differ from primary_topic. Code none when there is no further topic.",
+        [
+          "primary_topic",
+          "secondary_topic_1"
+        ]
+      ],
+      [
+        "secondary_topic_2 must differ from primary_topic and from secondary_topic_1. Code none when there is no third topic.",
+        [
+          "primary_topic",
+          "secondary_topic_1",
+          "secondary_topic_2"
+        ]
+      ],
+      [
+        "Code secondary_topic_2 only when secondary_topic_1 is not none.",
+        [
+          "secondary_topic_1",
+          "secondary_topic_2"
+        ]
+      ],
+      [
+        "When primary_topic is not_communication, code both secondary topics as none.",
+        [
+          "primary_topic",
+          "secondary_topic_1",
+          "secondary_topic_2"
+        ]
+      ],
+      [
+        "Code primary_method as theoretical if and only if empirical is not_empirical.",
+        [
+          "empirical",
+          "primary_method"
+        ]
+      ],
+      [
+        "Code primary_method as mixed_methods only when at least two method flags are present.",
+        [
+          "primary_method",
+          "method_survey",
+          "method_experiment",
+          "method_manual_content_analysis",
+          "method_computational",
+          "method_interviews_focus_groups",
+          "method_ethnography_observation",
+          "method_case_study",
+          "method_rhetorical_critical_textual",
+          "method_meta_analysis_review",
+          "method_secondary_archival",
+          "method_other"
+        ]
+      ],
+      [
+        "When primary_method is not theoretical or mixed_methods, code one of the methods whose flag is present: the one that produces the main findings.",
+        [
+          "primary_method",
+          "method_survey",
+          "method_experiment",
+          "method_manual_content_analysis",
+          "method_computational",
+          "method_interviews_focus_groups",
+          "method_ethnography_observation",
+          "method_case_study",
+          "method_rhetorical_critical_textual",
+          "method_meta_analysis_review",
+          "method_secondary_archival",
+          "method_other"
+        ]
+      ]
+    ],
+    "rules_sha256": "sha256:424304e0d591f911504f040200c88dd4efb8f69d6c52ef89858676a31bfe35c6",
+    "rules_sha256_of": "the rules as [[sentence, [variables]], ...], compact JSON, UTF-8"
+  },
+  "prompt_hashes": {
+    "primary_topic": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+    "secondary_topic_1": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+    "secondary_topic_2": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+    "empirical": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+    "primary_method": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+    "method_survey": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+    "method_experiment": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+    "method_manual_content_analysis": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+    "method_computational": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+    "method_interviews_focus_groups": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+    "method_ethnography_observation": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+    "method_case_study": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+    "method_rhetorical_critical_textual": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+    "method_meta_analysis_review": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+    "method_secondary_archival": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+    "method_other": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea"
+  },
+  "reliacode": {
+    "commit": "b73f3897f91cd48f3f94eabe98deed02ff5cc4d1",
+    "version": "0.1.0.dev0",
+    "ledger_version": 3,
+    "batch_state_version": 1
+  },
+  "commatlas": {
+    "code_commit": "df7fc3e64782ebff89c6244dbb5b14f1dd43b685",
+    "version": "0.0.1",
+    "note": "the freeze commit adds only this file to code_commit"
+  },
+  "prices": {
+    "file": "data/evidence/anthropic_prices_2026-11-25.json",
+    "read_on": "2026-11-25",
+    "sha256": "f2495bf0186d101b40f899cf23a2afe5f3a72e17199df1d733e7fc7f8859ce67"
+  },
+  "accepted_on_the_pilot": {
+    "rule": "docs/tagging-model-options.md, section 00 (fixed and pushed before any call, commit 225cfb0)",
+    "scores": "results/pilot_v1_native_development_scores.json",
+    "runs": [
+      "pilot-unit-claude-haiku-5-5-c",
+      "pilot-unit-claude-haiku-5-5-d"
+    ],
+    "verdict": "accepted",
+    "works": 29,
+    "1_mean_matches_with_the_reference": {
+      "primary_topic": {
+        "matches": [
+          25,
+          24
+        ],
+        "mean": 24.5,
+        "at_least": 23.0
+      },
+      "primary_method": {
+        "matches": [
+          27,
+          26
+        ],
+        "mean": 26.5,
+        "at_least": 24.5
+      }
+    },
+    "2_works_breaking_a_rule": {
+      "works_breaking": [
+        0,
+        0
+      ],
+      "at_most": 1
+    },
+    "3_runs_agree_with_each_other": {
+      "primary_topic": {
+        "same": 28,
+        "at_least": 27
+      },
+      "primary_method": {
+        "same": 28,
+        "at_least": 27
+      }
+    }
+  },
+  "scoring": {
+    "plan": "docs/validation-plan.md",
+    "reference": "the agreed cells: data/interim/gold/gold_v2_agreed.csv and gold_v2_agreed_topics.csv (ids and codes, gitignored)",
+    "bar": "alpha >= 0.70 on the point estimate; 'passes, interval below 0.70' when the interval's lower end is under 0.70",
+    "few_positives": "a flag or topic present on fewer than 5 works, by either side, is not validated",
+    "bootstrap": {
+      "resamples": 2000,
+      "seed": 20261124
+    },
+    "once": "scored once; a set-up changed afterwards cannot be scored on this gold set again"
+  },
+  "manifest_fixed_fields": {
+    "run_id": "gold-v2-claude-haiku-5-5",
+    "model": "claude-haiku-5-5",
+    "model_license": "Anthropic commercial terms",
+    "base_url": "https://api.anthropic.com",
+    "api_key_env": "ANTHROPIC_API_KEY",
+    "temperature": null,
+    "seed": null,
+    "max_tokens": 4000,
+    "structured_output": true,
+    "attempts": 2,
+    "part_size": 200,
+    "variables": [
+      "primary_topic",
+      "secondary_topic_1",
+      "secondary_topic_2",
+      "empirical",
+      "primary_method",
+      "method_survey",
+      "method_experiment",
+      "method_manual_content_analysis",
+      "method_computational",
+      "method_interviews_focus_groups",
+      "method_ethnography_observation",
+      "method_case_study",
+      "method_rhetorical_critical_textual",
+      "method_meta_analysis_review",
+      "method_secondary_archival",
+      "method_other"
+    ],
+    "codebook": "commatlas v1.0 sha256:3741e213cb94bebaced3a1645ce1cd10626b82058862e31282195b6e08616d8a",
+    "codebook_hash": "sha256:3741e213cb94bebaced3a1645ce1cd10626b82058862e31282195b6e08616d8a",
+    "prompt_hashes": {
+      "primary_topic": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+      "secondary_topic_1": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+      "secondary_topic_2": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+      "empirical": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+      "primary_method": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+      "method_survey": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+      "method_experiment": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+      "method_manual_content_analysis": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+      "method_computational": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+      "method_interviews_focus_groups": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+      "method_ethnography_observation": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+      "method_case_study": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+      "method_rhetorical_critical_textual": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+      "method_meta_analysis_review": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+      "method_secondary_archival": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+      "method_other": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea"
+    },
+    "reliacode_version": "0.1.0.dev0",
+    "provenance": "llm_generated_unreviewed",
+    "selection": {
+      "kind": "ids:gold_v2_compared_ids.txt",
+      "works": 294,
+      "ids_sha256": "48d151b591d8cc1c6690d7687c1a4121060cdf14bd1b584bc0767dc7e36fee3c"
+    },
+    "model_revision": null,
+    "context_tokens": null,
+    "answer_reserve": 256,
+    "server": {
+      "software": "Anthropic API: the Messages API and the Message Batches API (native, not the OpenAI-compatible endpoint)",
+      "endpoint": "https://api.anthropic.com/v1/messages/batches (every real work); https://api.anthropic.com/v1/messages (the warm-ups only)",
+      "backend": "reliacode AnthropicBackend and code_in_batches (reliacode b73f3897f91cd48f3f94eabe98deed02ff5cc4d1)",
+      "sent": {
+        "max_tokens": 4000,
+        "thinking": {
+          "type": "adaptive",
+          "display": "omitted"
+        },
+        "effort": "medium (output_config.effort)",
+        "structured_output": "output_config.format, type json_schema, the schema reliacode builds",
+        "temperature": "not sent: API version 2026-10-21 refuses it",
+        "cache": "1h, cache_control on the last system block (the unit prompt)",
+        "api_version": "2026-10-21"
+      },
+      "recipe": "per_unit: one call per work, the seven cross-variable rules; second asks as a second round of batches",
+      "warm_up": "before each round, one synchronous call on an invented text at least as long as the run's longest text, through the same backend and system prompt; codes discarded, ledger line kept",
+      "prices": "data/evidence/anthropic_prices_2026-11-25.json (read 2026-11-25), batch discount 50%",
+      "repeat": "the gold set is tagged once and scored once (docs/validation-plan.md); expired or errored requests are sent again once, in the same run"
+    },
+    "extra_body": {},
+    "recipe": "per_unit",
+    "unit_prompt": {
+      "hash": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+      "version": 1,
+      "rules": [
+        [
+          "secondary_topic_1 must differ from primary_topic. Code none when there is no further topic.",
+          [
+            "primary_topic",
+            "secondary_topic_1"
+          ]
+        ],
+        [
+          "secondary_topic_2 must differ from primary_topic and from secondary_topic_1. Code none when there is no third topic.",
+          [
+            "primary_topic",
+            "secondary_topic_1",
+            "secondary_topic_2"
+          ]
+        ],
+        [
+          "Code secondary_topic_2 only when secondary_topic_1 is not none.",
+          [
+            "secondary_topic_1",
+            "secondary_topic_2"
+          ]
+        ],
+        [
+          "When primary_topic is not_communication, code both secondary topics as none.",
+          [
+            "primary_topic",
+            "secondary_topic_1",
+            "secondary_topic_2"
+          ]
+        ],
+        [
+          "Code primary_method as theoretical if and only if empirical is not_empirical.",
+          [
+            "empirical",
+            "primary_method"
+          ]
+        ],
+        [
+          "Code primary_method as mixed_methods only when at least two method flags are present.",
+          [
+            "primary_method",
+            "method_survey",
+            "method_experiment",
+            "method_manual_content_analysis",
+            "method_computational",
+            "method_interviews_focus_groups",
+            "method_ethnography_observation",
+            "method_case_study",
+            "method_rhetorical_critical_textual",
+            "method_meta_analysis_review",
+            "method_secondary_archival",
+            "method_other"
+          ]
+        ],
+        [
+          "When primary_method is not theoretical or mixed_methods, code one of the methods whose flag is present: the one that produces the main findings.",
+          [
+            "primary_method",
+            "method_survey",
+            "method_experiment",
+            "method_manual_content_analysis",
+            "method_computational",
+            "method_interviews_focus_groups",
+            "method_ethnography_observation",
+            "method_case_study",
+            "method_rhetorical_critical_textual",
+            "method_meta_analysis_review",
+            "method_secondary_archival",
+            "method_other"
+          ]
+        ]
+      ]
+    },
+    "backend": "anthropic",
+    "route": "batches",
+    "cache": "1h",
+    "thinking": {
+      "type": "adaptive",
+      "display": "omitted"
+    },
+    "effort": "medium",
+    "api_version": "2026-10-21"
+  }
+}
