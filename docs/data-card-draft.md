@@ -267,10 +267,43 @@ kept it against an open-weight challenger, gpt-oss-120b, by a rule fixed before 
   endpoint earlier that day agreed on 29, 28 and 28. Repeatability on the gold works is
   measured again inside the population run (the [validation plan](validation-plan.md), step 5).
 - **The gold set was tagged once and scored once** (2026-11-25): 29 tags meet the 0.70 bar,
-  9 of them with the interval's lower end under it, 6 fail, and 3 have too few positives in
-  the gold codes to be validated. The table is in
-  [tagging-model-options.md](tagging-model-options.md); the tags that fail are not released as
-  they are, and the maintainer decides between dropping and merging them.
+  9 of them with the interval's lower end under it, 6 fail, and 3 are "not validated": fewer
+  than 5 works are marked present in the gold codes. The table is in
+  [tagging-model-options.md](tagging-model-options.md).
+- **The maintainer's decisions on the failing tags** (2026-11-25), with the merge's rule fixed
+  before its figure existed ([validation plan](validation-plan.md), section 3):
+  - **One merge.** `method_computational` and `method_secondary_archival` become one flag,
+    `method_existing_data`: the analysis of existing data or records, by computational or
+    archival methods. It is present when either flag is present.
+    - Its gold cell is rebuilt from each coder's own codes, and it is kept only where the two
+      coders' merged values agree.
+    - It was scored once against the gold run: **alpha 0.71 [0.58, 0.82]** on 290 works, with
+      38 gold positives and 37 model positives. It is released, marked "passes, interval below
+      0.70".
+  - **The other failing and not-validated tags are dropped** (the table below).
+  - **The main variables keep every category.** `primary_topic` and `primary_method` pass as
+    variables, so every code stays, `not_communication` among them.
+  - **The model codes every variable,** since its prompt is frozen. The internal table keeps
+    every column, and the release leaves the dropped ones out.
+- **The released tags (30):**
+  - the main variables `primary_topic`, `empirical` and `primary_method`;
+  - 8 method flags, the merged one among them;
+  - 19 topics, read as a set from the three topic variables.
+
+  `secondary_topic_1` and `secondary_topic_2` are released only as part of the topic set.
+  The list, with every tag's figures, is `results/release_tags_v1.json`.
+
+| Tag not released | Works | Alpha [95%] | Present: gold / model | Why |
+|---|---|---|---|---|
+| `method_computational` | 292 | 0.69 [0.38, 0.91] | 12 / 8 | Fails the bar; merged into `method_existing_data` |
+| `method_secondary_archival` | 291 | 0.67 [0.50, 0.80] | 29 / 31 | Fails the bar; merged into `method_existing_data` |
+| `method_case_study` | 287 | 0.66 [0.50, 0.79] | 31 / 32 | Fails the bar; dropped |
+| `topic_media_effects` | 294 | 0.65 [0.47, 0.80] | 19 / 31 | Fails the bar; dropped |
+| `topic_global` | 294 | 0.62 [0.45, 0.76] | 25 / 30 | Fails the bar; dropped |
+| `topic_theory_critique` | 294 | 0.60 [0.44, 0.73] | 27 / 38 | Fails the bar; dropped |
+| `method_other` | 294 | not validated | 2 / 11 | Fewer than 5 gold positives; dropped |
+| `topic_other` | 294 | not validated | 0 / 9 | Fewer than 5 gold positives; dropped |
+| `topic_not_communication` | 294 | not validated | 2 / 10 | Fewer than 5 gold positives; dropped. `not_communication` stays a code of `primary_topic` |
 - **If Haiku's tags are released,** they carry Anthropic's terms, the exception recorded in
   [licenses.md](licenses.md).
 - **Scoring.** The tags are scored by the [validation plan](validation-plan.md), fixed before any

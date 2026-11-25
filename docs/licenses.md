@@ -39,7 +39,7 @@ The public release uses a hybrid of options A and C from the
     abstracts.
   - OpenAlex uses no `cc0` string; CC0 appears as `public-domain`.
 
-## The model behind the released tags: D6 of P12 (Claude Haiku 5.5 planned, not frozen)
+## The model behind the released tags (Claude Haiku 5.5, frozen on 2026-11-25)
 The rule is that published outputs come from Apache-2.0 or MIT models unless this file says
 otherwise. The decision is made at S4, from reliability against the human gold set. The
 default plan:
@@ -62,7 +62,8 @@ planned tagger. It is not frozen until the one-call-per-work recipe has its own 
   - 8 fewer works matched on `primary_topic`, and 6 fewer on `primary_method`;
   - its two runs agreed on 25 and 26 of 29 works.
 
-  So the exception stands, and nothing is frozen yet. See
+  So the exception stands. Haiku was frozen on 2026-11-25 (`data/gold/freeze_2026-11-25.json`),
+  after its own pilot on Anthropic's Messages API. See
   [tagging-model-options.md](tagging-model-options.md).
 - **The provenance value.** A model's tag on a work no person looked at is
   `llm_generated_unreviewed` (the maintainer, 2026-11-24): a model's output on a row no person

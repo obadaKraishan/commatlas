@@ -6,6 +6,44 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed (the failing tags decided and the population run, 2026-11-25)
+- **`commatlas score`: the rule of few positives counts each side apart,** as the validation
+  plan says. A flag or topic marked present on fewer than 5 works by the reference or by the
+  model is "not validated". Each tag's row gains `present_by_side`. The gold scoring stays as
+  written, and no figure changes; under the plan's reading, its three tags with under 5 gold
+  positives are "not validated".
+- **`commatlas coding gold-standard`** checks its two sheets through a helper that
+  `release merged` shares. Its behaviour is unchanged.
+
+### Added (the failing tags decided and the population run, 2026-11-25)
+- **`commatlas release`** (`src/commatlas/release.py`):
+  - `merged`: the merged flag `method_existing_data`, from `method_computational` and
+    `method_secondary_archival`. Its gold cells are rebuilt from each coder's own codes and
+    scored once against a run, by the rule fixed before the figure;
+  - `tags`: the list of tags released, with figures, verdicts and reasons;
+  - `by-category`: a diagnostic of the main variables' agreement per category.
+- **The decisions on the failing tags** (`results/gold_v2_existing_data.json`,
+  `results/release_tags_v1.json`, `results/gold_v2_main_by_category.json`):
+  - `method_existing_data` scores alpha 0.71 [0.58, 0.82] and is released;
+  - 30 tags are released and 9 dropped;
+  - `docs/validation-plan.md` records the decisions with their date.
+- **`commatlas tag` options:**
+  - `--works population --slice K [--slice-size N]`: one slice of the population, in id
+    order;
+  - `--same-as RUN_DIR --freeze FILE`: refuses to run when any fixed setting differs from the
+    gold run's manifest or from the freeze file (the hashes, the model, the settings, the
+    reliacode commit and the price table's SHA-256);
+  - `--warm-up-factor`: a batch run's warm-up text as a multiple of its longest text (1.35 for
+    the population).
+- **`commatlas population`** (`src/commatlas/population.py`):
+  - `plan`: every slice's sizes, batches, warm-up and cost limit, with its command
+    (`results/population_v1_plan.json`);
+  - `check`: the stop rule before each slice, the projection against the $100 cap, a cache
+    rate under 80% reported, and the cap guard;
+  - `table`: the model's codes, one row per work, with the merged flag and the provenance
+    (gitignored);
+  - `repeat`: the gold works in the population run against the gold run.
+
 ### Changed (the native pilot, the freeze and the gold run, 2026-11-25)
 - **reliacode is pinned to commit `b73f389`**, which adds `AnthropicBackend` (Anthropic's own
   Messages API, with prompt caching, thinking, effort and structured output, each sent and
