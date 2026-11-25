@@ -14,6 +14,10 @@ All notable changes to this project are recorded here. The format follows
   that left the field out is retired.
 
 ### Added (one call per work, 2026-11-25)
+- **The cross-variable rules as reliacode `Rule`s** (`coding.cross_variable_rules`): seven
+  sentences in codebook 1.0's own words, with exactly the checks of `coding.rule_problems`
+  (tested on a seeded draw of 20,000 rows). No rule is new. The unit prompt's hash is pinned in
+  a test.
 - **`commatlas tag --extra-body JSON`**: extra request fields, such as a provider's routing or
   a reasoning setting, sent with every request and recorded in every ledger line.
 

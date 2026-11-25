@@ -389,6 +389,86 @@ def rule_problems(values: Mapping[str, str]) -> list[tuple[str, str]]:
     return out
 
 
+#: The cross-variable rules as sentences for one call per work, in codebook 1.0's own words
+#: (its decision rules, with "it" replaced by the variable's name), and the variables each
+#: names. Together they are exactly the checks of ``rule_problems``; none is new.
+RULE_SENTENCES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "secondary_topic_1 must differ from primary_topic. Code none when there is no further "
+        "topic.",
+        ("primary_topic", "secondary_topic_1"),
+    ),
+    (
+        "secondary_topic_2 must differ from primary_topic and from secondary_topic_1. Code none "
+        "when there is no third topic.",
+        ("primary_topic", "secondary_topic_1", "secondary_topic_2"),
+    ),
+    (
+        "Code secondary_topic_2 only when secondary_topic_1 is not none.",
+        ("secondary_topic_1", "secondary_topic_2"),
+    ),
+    (
+        "When primary_topic is not_communication, code both secondary topics as none.",
+        ("primary_topic", "secondary_topic_1", "secondary_topic_2"),
+    ),
+    (
+        "Code primary_method as theoretical if and only if empirical is not_empirical.",
+        ("empirical", "primary_method"),
+    ),
+    (
+        "Code primary_method as mixed_methods only when at least two method flags are present.",
+        ("primary_method",),
+    ),
+    (
+        "When primary_method is not theoretical or mixed_methods, code one of the methods whose "
+        "flag is present: the one that produces the main findings.",
+        ("primary_method",),
+    ),
+)
+
+
+def _rule_checks(flags: Sequence[str]) -> tuple[Any, ...]:
+    """The check of each sentence in ``RULE_SENTENCES``, in order. "none" passes wherever the
+    codebook allows an empty secondary topic."""
+
+    def present(c: Mapping[str, str]) -> int:
+        return sum(1 for f in flags if c[f] == "present")
+
+    def own_flag(c: Mapping[str, str]) -> bool:
+        method = c["primary_method"]
+        return method in (THEORETICAL, MIXED_METHODS) or c[f"{METHOD_PREFIX}{method}"] == "present"
+
+    return (
+        lambda c: c["secondary_topic_1"] == "none" or c["secondary_topic_1"] != c["primary_topic"],
+        lambda c: (
+            c["secondary_topic_2"] == "none"
+            or c["secondary_topic_2"] not in (c["primary_topic"], c["secondary_topic_1"])
+        ),
+        lambda c: c["secondary_topic_1"] != "none" or c["secondary_topic_2"] == "none",
+        lambda c: (
+            c["primary_topic"] != NOT_COMMUNICATION
+            or (c["secondary_topic_1"] == "none" and c["secondary_topic_2"] == "none")
+        ),
+        lambda c: (c["primary_method"] == THEORETICAL) == (c["empirical"] == "not_empirical"),
+        lambda c: c["primary_method"] != MIXED_METHODS or present(c) >= 2,
+        own_flag,
+    )
+
+
+def cross_variable_rules(codebook: Any) -> list[Any]:
+    """The codebook's cross-variable rules as reliacode ``Rule`` objects, for one call per work
+    (``code(..., recipe="per_unit", rules=...)``): the same checks as ``rule_problems``, with
+    the sentences of ``RULE_SENTENCES``. The two method rules name every method flag."""
+    import reliacode
+
+    flags = [v.name for v in codebook.variables if v.name.startswith(METHOD_PREFIX)]
+    rules = []
+    for (text, names), check in zip(RULE_SENTENCES, _rule_checks(flags), strict=True):
+        variables = (*names, *flags) if names == ("primary_method",) else names
+        rules.append(reliacode.Rule(text=text, variables=variables, check=check))
+    return rules
+
+
 def check_rows(
     rows: Sequence[Mapping[str, str]],
     design: Sequence[Mapping[str, str]],
