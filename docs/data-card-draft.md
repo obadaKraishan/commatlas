@@ -241,11 +241,16 @@ The gold codes are the cells on which the two coders agree (see below).
 
 See [licenses.md](licenses.md) for the details, including the SJR columns of the journal list.
 
-**Decision (model license, D6), pending.** The released tags are planned to come from an
-Apache-2.0 model on Kaggle, with Claude Haiku as a second coder for agreement. The options,
-with measured costs, are in [tagging-model-options.md](tagging-model-options.md). The choice is
-recorded in [licenses.md](licenses.md), and the tags are scored by the
-[validation plan](validation-plan.md), fixed before any model tag existed.
+**Decision (model license, D6): Claude Haiku 5.5 planned, not frozen (2026-11-24).** The
+pilot on 29 works made Claude Haiku 5.5 the planned tagger. It cleared the bar on the main
+variables where two open models did not; the figures are in
+[tagging-model-options.md](tagging-model-options.md).
+- **Before the freeze,** a one-call-per-work recipe is piloted with Haiku and one open-weight
+  challenger, gpt-oss-120b. The open model is preferred if it matches Haiku.
+- **If Haiku's tags are released,** they carry Anthropic's terms, the exception recorded in
+  [licenses.md](licenses.md).
+- **Scoring.** The tags are scored by the [validation plan](validation-plan.md), fixed before any
+  model tag existed. It also says what happens if the frozen model is retired.
 
 ## Abstracts (decision D4: options A and C combined)
 Abstracts are the richest input for tagging and the most useful field for readers, but they

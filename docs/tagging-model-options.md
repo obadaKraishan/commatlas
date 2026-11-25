@@ -1,13 +1,105 @@
-# The tagging model: the options, with measured costs
+# The tagging model: the options, the pilot, and the choice
 
-**Status: pending.** The maintainer chooses the tagging model. This page lays out the options;
-it decides nothing. Prices were read on each provider's own page on **2026-11-24**, and the
-token counts were measured on the works themselves on the same day. No model was called to
-make this page.
+**Status (2026-11-24): Claude Haiku 5.5 is the planned tagger, and nothing is frozen yet.** The
+planner chose it after the pilot below. It clears the bar on the main variables where neither
+open model does, and it agreed with itself on both. The open models' one-call-per-variable
+recipe would also need about ten weeks of Kaggle GPU time.
 
-**The plan of record.** Decided when the project started:
-- the released tags come from an Apache-2.0 open model run on Kaggle;
-- Claude Haiku is a second coder, for agreement.
+**The rule for the freeze.** The next pilot tries the one-call-per-work recipe (section 0.2)
+on the same 29 works, with Haiku and one open-weight challenger:
+- **the challenger:** `openai/gpt-oss-120b` (Apache-2.0), through OpenRouter, at temperature 0
+  and low reasoning effort;
+- **when it is preferred:** if it matches Haiku on `primary_topic` and `primary_method`, with no
+  more works breaking the cross-variable rules. Its license is open, and its weights never
+  retire.
+- **Otherwise Haiku is frozen.**
+
+**The plan of record** (when the project started): released tags from an Apache-2.0 model on
+Kaggle, with Claude Haiku as a second coder. The pilot moved it, and `docs/licenses.md` records
+the exception.
+
+## 0. The pilot (2026-11-24): 29 works, one call per variable
+**What ran.** Each candidate coded the 29 pilot works, the development set. That is 464 calls
+each, one per variable, as reliacode's `code()` does it. The codes were scored with
+`commatlas score` against the pilot's codes (`results/pilot_v1_development_scores.json`).
+
+**How to read them.** These are development figures only:
+- the pilot was coded under codebook v0.2;
+- with 29 works, most flags and topics have fewer than 5 positives, so they are "not
+  validated".
+
+**The candidates:**
+
+| Candidate | Weights or id | Where it ran |
+|---|---|---|
+| Qwen3-4B | `Qwen/Qwen3-4B-Instruct-2507` at commit `cdbee75f17c0…`, fp16 | Kaggle T4 x2 with vLLM 0.34.0, data parallel |
+| Qwen3-30B-A3B | `JunHowie/Qwen3-30B-A3B-Instruct-2507-GPTQ-Int4` at commit `549c70c676d1…` | Kaggle T4 x2, tensor parallel |
+| Haiku 5.5 | `claude-haiku-5-5` | Anthropic's OpenAI-compatible endpoint, from the maintainer's machine |
+
+How each was set up:
+- **Qwen3-30B-A3B** is a **third-party GPTQ 4-bit build** of Qwen's model; Qwen publishes only
+  an FP8 build, which a T4 cannot run.
+- **The two open models** ran at temperature 0 with seed 0.
+- **Haiku** refuses `temperature` ("deprecated for this model"), so neither temperature nor
+  seed was sent, and it sampled by its default. It was run twice under the same recipe (runs a
+  and b).
+
+| Tag (% agree / alpha) | Qwen3-4B | Qwen3-30B-A3B | Haiku, run a | Haiku, run b | Haiku a vs b |
+|---|---|---|---|---|---|
+| `primary_topic` | 59% / 0.55 | 62% / 0.59 | 86% / 0.85 | 86% / 0.85 | 100% / 1.00 |
+| `empirical` | 90% / 0.71 | 83% / 0.59 | 97% / 0.91 | 93% / 0.83 | 97% / 0.92 |
+| `primary_method` | 66% / 0.60 | 66% / 0.60 | 90% / 0.88 | 90% / 0.88 | 100% / 1.00 |
+| `method_survey` | 93% / 0.81 | 93% / 0.81 | 97% / 0.91 | 97% / 0.91 | 100% / 1.00 |
+| `secondary_topic_1` (diagnostic) | 21% / 0.11 | 7% / −0.02 | 45% / 0.37 | 48% / 0.40 | 76% / 0.73 |
+| Topics with an alpha (political, technology, visual_film, industries_policy) | 0.27 to 0.56 | 0.45 to 0.79 | 0.67 to 1.00 | 0.67 to 1.00 | 0.76 to 1.00 |
+| Works breaking a cross-variable rule | 26 of 29 | 29 of 29 | 13 of 29 | 16 of 29 | |
+| Unusable answers, refused units, failed calls | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | |
+
+**Paired counts.** For each pair, the cells where only the first candidate matches the pilot
+codes, and those where only the second does:
+
+| Pair | Only the first | Only the second |
+|---|---|---|
+| Qwen3-4B, Haiku run a | 26 | 56 |
+| Qwen3-30B-A3B, Haiku run a | 11 | 88 |
+| Qwen3-4B, Qwen3-30B-A3B | 67 | 20 |
+
+**The rule breaks** come from asking one variable a call. A secondary topic often repeats the
+primary topic, because the model cannot see the primary topic it gave.
+
+### 0.1 Measured costs and rates
+**The open models on Kaggle T4 x2:**
+- **Rate:** 2.8 to 3.2 calls a second with 32 calls in flight; a median call of 8 s.
+- **The server:** vLLM's prompt throughput was about 500 to 1,700 tokens a second, with 70% to
+  77% of tokens found in the prefix cache.
+- **Tokens:** 529,944 input tokens a run, as measured beforehand, and 3,680 output tokens.
+- **Memory:** about 13.1 of 15.4 GB a GPU.
+- **The population, one call per variable:** about 270 to 300 GPU hours, nine to ten weeks
+  of a 30-hour weekly quota.
+- **One call per work** is roughly 20 to 60 GPU hours. That is an estimate; the recipe has not
+  run on T4.
+
+**Haiku 5.5:**
+- **Tokens:** 932,761 input tokens a run, about 2,010 a call, which is 1.76 times Qwen3's count.
+  Output was 47,990 and 51,333 tokens, about 105 a call where the answer alone is about 9,
+  likely thinking.
+- **Cost:** $0.117 and $0.119 a run.
+- **Rate:** 1.4 calls a second with two calls in flight.
+- **The population, as run** (one call per variable, no batch, no cache): about $770, and about
+  25 days of synchronous calls.
+- **One call per work, with prompt caching, through the Message Batches API:** roughly $35 to
+  $50. The same recipe without batches is roughly $70 to $100. Both are estimates from these
+  token counts; the next pilot measures them.
+
+### 0.2 The one-call-per-work recipe (to be built in reliacode)
+- **Anthropic's native API**, with prompt caching and the Message Batches API.
+- **One call per work** for all 16 variables, with the codebook's cross-variable rules stated in
+  the prompt and checked in the answer.
+- **The request fields** (reliacode issue 21): thinking set and recorded, and temperature left
+  out when a model refuses it.
+
+The sections below are the options as laid out before the pilot, with the costs estimated then.
+The pilot's measured figures above replace their rates and Haiku's token counts.
 
 ## 1. What one run asks of a model
 `commatlas tag` uses reliacode's `code()`, which asks for **one variable per call**. A work is
