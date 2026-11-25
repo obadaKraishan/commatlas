@@ -28,6 +28,16 @@ All notable changes to this project are recorded here. The format follows
   behind every second ask, and who served the answers, with the prompt tokens read from a
   cache. These are counts only, read from reliacode's log lines and the answers' `provider`
   and `usage` fields.
+- **`commatlas score` additions:**
+  - **Missing codes by kind of reason:** a broken rule (by number), an answer that is not
+    JSON, a field left out, a code outside the variable's codes, a refusal for the context.
+  - **Works breaking a rule:** the works whose final codes break one, or with a code missing
+    because the last answer broke one.
+  - **Each run's record** gains the second asks and their kinds, the answers cut off by the
+    limit, the reasoning tokens, the tokens per work, the settings as the answers record
+    them, who served the answers, the cached prompt tokens, the cost and the time.
+  - **The rule for the choice** (`--champion RUN RUN --challenger RUN RUN`), as fixed in
+    `docs/tagging-model-options.md`. R88's scores are reproduced unchanged.
 - **`commatlas tag --extra-body JSON`**: extra request fields, such as a provider's routing or
   a reasoning setting, sent with every request and recorded in every ledger line.
 

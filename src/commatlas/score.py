@@ -41,7 +41,7 @@ from commatlas.agreement import (
     topic_codebook,
     topic_set,
 )
-from commatlas.coding import METHOD_PREFIX, rule_problems
+from commatlas.coding import METHOD_PREFIX, RULE_SENTENCES, rule_problems
 
 BAR = 0.70
 SEED = 20261124
@@ -281,37 +281,233 @@ def rule_breaks(run: Codes) -> dict[str, Any]:
     return {"works": len(by_work), "works_with_a_break": broken, "by_rule": dict(counts)}
 
 
+#: Words of an answer's missing reason, and the kind they name (reliacode's reasons). The
+#: rule kinds are found by the rule's sentence.
+REASON_KINDS = (
+    ("refused:", "refused for the context"),
+    ("not a JSON object", "not a JSON object"),
+    ("is empty", "empty answer"),
+    ("has no field", "no field for the variable"),
+    ("is not text", "a value that is not text"),
+    ("not one of its codes", "a code outside the variable's codes"),
+    ("not one of the codes", "a code outside the variable's codes"),
+)
+#: The cross-variable rules, numbered as in ``coding.RULE_SENTENCES`` (and the unit prompt).
+RULE_NAMES = {text: f"rule {n}" for n, (text, _) in enumerate(RULE_SENTENCES, 1)}
+
+
+def reason_kinds(reason: str) -> list[str]:
+    """The kinds of a missing code's reason: every rule it names, or the kind of answer it got.
+    Kinds only, never the words of an answer."""
+    rules = [name for text, name in RULE_NAMES.items() if text in reason]
+    if rules:
+        return rules
+    return [next((kind for words, kind in REASON_KINDS if words in reason), "other")]
+
+
+def run_missing(run_dir: Path) -> tuple[dict[str, Any], set[str]]:
+    """A run's missing codes by kind of reason, and the works with a code missing because the
+    last answer broke a cross-variable rule, by rule (counts), with those works' ids apart, for
+    ``breaking_works``: the ids never go into the record."""
+    cells: Counter[str] = Counter()
+    rule_works: dict[str, set[str]] = {}
+    for path in sorted((Path(run_dir) / "parts").glob("part-*.parquet")):
+        columns = ["id", "variable", "code", "missing_reason"]
+        for r in pq.read_table(path, columns=columns).to_pylist():
+            if r["code"] is not None:
+                continue
+            for kind in reason_kinds(r["missing_reason"] or ""):
+                cells[kind] += 1
+                if kind.startswith("rule "):
+                    rule_works.setdefault(kind, set()).add(r["id"])
+    every = set().union(*rule_works.values()) if rule_works else set()
+    return {
+        "missing_codes_by_kind": dict(sorted(cells.items())),
+        "works_missing_for_a_rule": len(every),
+        "works_missing_by_rule": {k: len(v) for k, v in sorted(rule_works.items())},
+    }, every
+
+
+def breaking_works(run: Codes, missing_for_a_rule: set[str]) -> int:
+    """The works breaking a rule: their final codes break one (``rule_problems``), or a code is
+    missing because the last answer broke one."""
+    by_work: dict[str, dict[str, str]] = {}
+    for (w, v), code in run.items():
+        if code is not None:
+            by_work.setdefault(w, {})[v] = code
+    final = {w for w, values in by_work.items() if rule_problems(values)}
+    return len(final | missing_for_a_rule)
+
+
 def run_record(run_dir: Path) -> dict[str, Any]:
-    """A run's counts from its manifest, ledger and parts: no text."""
+    """A run's counts from its manifest, ledger, parts and start records: no text."""
     import json
 
-    manifest = json.loads((Path(run_dir) / "manifest.json").read_text(encoding="utf-8"))
-    entries = reliacode.read_ledger(Path(run_dir) / "ledger.jsonl")
+    run_dir = Path(run_dir)
+    manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
+    entries = reliacode.read_ledger(run_dir / "ledger.jsonl")
     totals = reliacode.summarize(entries).total
     codes = run_codes(run_dir)
+    works = len({w for w, _ in codes})
     times = sorted(e.at for e in entries)
     span = (times[-1] - times[0]).total_seconds() if len(times) > 1 else None
     refused = 0
-    for path in sorted((Path(run_dir) / "parts").glob("part-*.parquet")):
+    for path in sorted((run_dir / "parts").glob("part-*.parquet")):
         t = pq.read_table(path, columns=["finish_reason"]).to_pylist()
         refused += sum(1 for r in t if r["finish_reason"] == "refused")
+    reasoning = [e.reasoning_tokens for e in entries if e.reasoning_tokens is not None]
+    applied: Counter[str] = Counter()
+    for e in entries:
+        if e.parameters is not None:
+            p = e.parameters
+            shown = {
+                "temperature": p.temperature,
+                "seed": p.seed,
+                "max_tokens": p.max_tokens,
+                "structured_output": p.structured_output,
+                "extra_body": p.extra_body,
+            }
+            applied[json.dumps(shown, sort_keys=True)] += 1
+    ends = []
+    path = run_dir / "invocations.jsonl"
+    if path.exists():
+        lines = path.read_text(encoding="utf-8").splitlines()
+        ends = [e for e in map(json.loads, lines) if e.get("event") == "end"]
+    served: Counter[str] = Counter()
+    asks: Counter[str] = Counter()
+    for e in ends:
+        served.update(e.get("served_by") or {})
+        asks.update(e.get("ask_problems") or {})
+    finishes = Counter(e.finish_reason for e in entries if e.finish_reason)
+
+    def per_work(n: int | None) -> float | None:
+        return round(n / works, 1) if n is not None and works else None
+
     return {
         "run_id": manifest["run_id"],
         "model": manifest["model"],
         "model_revision": manifest.get("model_revision"),
+        "recipe": manifest.get("recipe", "per_variable"),
+        "unit_prompt": manifest.get("unit_prompt") or None,
         "temperature": manifest.get("temperature"),
         "seed": manifest.get("seed"),
+        "max_tokens": manifest.get("max_tokens"),
         "workers": manifest.get("workers"),
+        "works": works,
         "codes": len(codes),
         "missing": sum(1 for c in codes.values() if c is None),
         "refused": refused,
         "calls": totals.calls,
         "asked_again": totals.asked_again,
+        "second_asks": sum(1 for e in entries if e.ask > 1),
         "failed": totals.failed,
+        "finish_reasons": dict(sorted(finishes.items())),
+        "cut_off_by_the_limit": finishes.get("length", 0),
         "input_tokens": totals.input_tokens,
         "output_tokens": totals.output_tokens,
+        "reasoning_tokens": sum(reasoning) if reasoning else None,
+        "answers_reporting_reasoning": len(reasoning),
+        "input_tokens_per_work": per_work(totals.input_tokens),
+        "output_tokens_per_work": per_work(totals.output_tokens),
+        "reasoning_tokens_per_work": per_work(sum(reasoning)) if reasoning else None,
+        "applied_settings": [
+            {**json.loads(k), "calls": n} for k, n in sorted(applied.items(), key=lambda x: -x[1])
+        ],
+        "cost": ends[-1].get("ledger_cost") if ends else None,
+        "served_by": dict(sorted(served.items())),
+        "cached_prompt_tokens": sum(e.get("cached_prompt_tokens") or 0 for e in ends),
+        "ask_problems": dict(sorted(asks.items())),
+        "seconds": round(sum(e.get("seconds") or 0 for e in ends), 1) if ends else None,
         "first_to_last_call_seconds": span,
         "calls_per_second": round(totals.calls / span, 3) if span else None,
+    }
+
+
+#: The two main variables of the rule for the choice (docs/tagging-model-options.md).
+MAIN = ("primary_topic", "primary_method")
+
+
+def matches(reference: Codes, run: Codes, variable: str) -> int:
+    """The works whose code equals the reference's; a missing code is no match."""
+    return sum(
+        1
+        for (w, v), code in reference.items()
+        if v == variable and code is not None and run.get((w, v)) == code
+    )
+
+
+def same(a: Codes, b: Codes, variable: str, works: set[str]) -> int:
+    """The works where two runs give the same code; a missing code is a disagreement."""
+    return sum(
+        1
+        for w in works
+        if a.get((w, variable)) is not None and a.get((w, variable)) == b.get((w, variable))
+    )
+
+
+def choice_rule(
+    reference: Codes,
+    champion: tuple[Codes, Codes],
+    challenger: tuple[Codes, Codes],
+    champion_breaks: tuple[int, int],
+    challenger_breaks: tuple[int, int],
+    *,
+    margin: int = 2,
+    repeat: float = 0.90,
+) -> dict[str, Any]:
+    """The rule for the choice, fixed before the runs (docs/tagging-model-options.md). The
+    challenger is preferred if all three hold:
+    1. on each main variable, the mean of its two runs' matches with the reference is at most
+       ``margin`` works below the champion's mean;
+    2. its mean number of works breaking a rule is no higher than the champion's;
+    3. its two runs give the same code on at least ``repeat`` of the works, on each main
+       variable.
+    Otherwise the champion is the choice."""
+    works = {w for w, _ in reference}
+
+    def mean(pair: tuple[float, float]) -> float:
+        return (pair[0] + pair[1]) / 2
+
+    first = {}
+    for v in MAIN:
+        c = tuple(matches(reference, run, v) for run in champion)
+        x = tuple(matches(reference, run, v) for run in challenger)
+        first[v] = {
+            "champion_matches": c,
+            "challenger_matches": x,
+            "champion_mean": mean(c),
+            "challenger_mean": mean(x),
+            "holds": mean(x) >= mean(c) - margin,
+        }
+    second = {
+        "champion_works_breaking": champion_breaks,
+        "challenger_works_breaking": challenger_breaks,
+        "champion_mean": mean(champion_breaks),
+        "challenger_mean": mean(challenger_breaks),
+        "holds": mean(challenger_breaks) <= mean(champion_breaks),
+    }
+    third = {}
+    for v in MAIN:
+        n = same(*challenger, v, works)
+        third[v] = {
+            "challenger_same": n,
+            "champion_same": same(*champion, v, works),
+            "share": round(n / len(works), 4) if works else None,
+            "holds": bool(works) and n / len(works) >= repeat,
+        }
+    holds = (
+        all(f["holds"] for f in first.values())
+        and second["holds"]
+        and all(t["holds"] for t in third.values())
+    )
+    return {
+        "works": len(works),
+        "margin_works": margin,
+        "repeat_share": repeat,
+        "1_agreement_with_the_reference": first,
+        "2_works_breaking_a_rule": second,
+        "3_runs_agree_with_each_other": third,
+        "verdict": "challenger" if holds else "champion",
     }
 
 

@@ -515,6 +515,12 @@ def cmd_score(args: argparse.Namespace, paths: Paths) -> int:
             raise ValueError("give --reference and --reference-topics, or --pilot-sheets")
         runs = {Path(r).name: Path(r) for r in args.runs}
         codes = {name: score.run_codes(path) for name, path in runs.items()}
+        for flag, given in (("--champion", args.champion), ("--challenger", args.challenger)):
+            unknown = [Path(r).name for r in given or () if Path(r).name not in runs]
+            if unknown:
+                raise ValueError(f"{flag} names a run that is not scored: {unknown[0]}")
+        if bool(args.champion) != bool(args.challenger):
+            raise ValueError("give --champion and --challenger together, two runs each")
     except (reliacode.CodebookError, CodingError, OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_INPUT
@@ -529,20 +535,40 @@ def cmd_score(args: argparse.Namespace, paths: Paths) -> int:
         "runs": {},
         "pairs": {},
     }
+    breaking: dict[str, int] = {}
     for name, path in runs.items():
         scored = score.score(
             codebook, reference, topics, codes[name], seed=args.seed, resamples=args.resamples
         )
+        missing, missing_works = score.run_missing(path)
+        breaking[name] = score.breaking_works(codes[name], missing_works)
         record["runs"][name] = {
             "record": score.run_record(path),
             "score": scored,
             "rule_breaks": score.rule_breaks(codes[name]),
+            "missing": missing,
+            "works_breaking_a_rule": breaking[name],
+            "matches": {v: score.matches(reference, codes[name], v) for v in names},
         }
     for a, b in itertools.combinations(runs, 2):
         record["pairs"][f"{a} | {b}"] = {
             "paired": score.paired(reference, codes[a], codes[b], names),
             "between_runs": score.between_runs(
                 codebook, codes[a], codes[b], seed=args.seed, resamples=args.resamples
+            ),
+        }
+    if args.champion:
+        champ = [Path(r).name for r in args.champion]
+        chall = [Path(r).name for r in args.challenger]
+        record["choice"] = {
+            "champion": champ,
+            "challenger": chall,
+            **score.choice_rule(
+                reference,
+                (codes[champ[0]], codes[champ[1]]),
+                (codes[chall[0]], codes[chall[1]]),
+                (breaking[champ[0]], breaking[champ[1]]),
+                (breaking[chall[0]], breaking[chall[1]]),
             ),
         }
     for line in score_lines(record):
@@ -578,6 +604,16 @@ def score_lines(record: dict[str, Any]) -> list[str]:
             )
         b = run["rule_breaks"]
         out.append(f"  rule breaks: {b['works_with_a_break']} of {b['works']} works {b['by_rule']}")
+        m = run["missing"]
+        out.append(
+            f"  works breaking a rule (final codes, or missing for a rule): "
+            f"{run['works_breaking_a_rule']}; missing codes by kind {m['missing_codes_by_kind']}"
+        )
+        out.append(
+            f"  second asks {r['second_asks']} by kind {r['ask_problems']}; cut off by the limit "
+            f"{r['cut_off_by_the_limit']}; reasoning tokens {r['reasoning_tokens']}; served by "
+            f"{r['served_by']}; cached prompt tokens {r['cached_prompt_tokens']}; cost {r['cost']}"
+        )
     for pair, p in record["pairs"].items():
         firsts = sum(v["first_only"] for v in p["paired"].values())
         seconds = sum(v["second_only"] for v in p["paired"].values())
@@ -586,6 +622,25 @@ def score_lines(record: dict[str, Any]) -> list[str]:
             if t["tag"] in ("primary_topic", "empirical", "primary_method"):
                 agree = f(t["percent"], ".0f")
                 out.append(f"  between runs {t['tag']:<16} {agree}%  alpha {f(t['alpha'])}")
+    choice = record.get("choice")
+    if choice:
+        out.append(f"the rule for the choice: {choice['verdict']} ({choice['works']} works)")
+        for v, c in choice["1_agreement_with_the_reference"].items():
+            out.append(
+                f"  1. {v}: matches, champion {c['champion_matches']} (mean "
+                f"{c['champion_mean']}), challenger {c['challenger_matches']} (mean "
+                f"{c['challenger_mean']}); holds {c['holds']}"
+            )
+        c = choice["2_works_breaking_a_rule"]
+        out.append(
+            f"  2. works breaking a rule: champion {c['champion_works_breaking']}, challenger "
+            f"{c['challenger_works_breaking']}; holds {c['holds']}"
+        )
+        for v, c in choice["3_runs_agree_with_each_other"].items():
+            out.append(
+                f"  3. {v}: the challenger's runs agree on {c['challenger_same']} works "
+                f"({c['share']}); holds {c['holds']}"
+            )
     return out
 
 
@@ -2735,6 +2790,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=20261124, help="bootstrap seed (20261124)")
     p.add_argument("--resamples", type=int, default=2000, help="bootstrap resamples (2000)")
     p.add_argument("--json", help="write the scores here (codes and counts, no work id)")
+    p.add_argument(
+        "--champion", nargs=2, metavar="RUN", help="the planned model's two runs, for the rule"
+    )
+    p.add_argument(
+        "--challenger", nargs=2, metavar="RUN", help="the challenger's two runs, for the rule"
+    )
     p.set_defaults(func=cmd_score)
 
     p = sub.add_parser(
