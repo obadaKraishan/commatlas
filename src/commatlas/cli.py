@@ -656,6 +656,7 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
             answer_reserve=args.answer_reserve,
             workers=args.workers,
             extra_body=_json_object("--extra-body", args.extra_body),
+            recipe=args.recipe,
         )
         server = (
             json.loads(Path(args.server_json).read_text(encoding="utf-8"))
@@ -665,7 +666,9 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
         if args.longest_unit_json:
             longest = json.loads(Path(args.longest_unit_json).read_text(encoding="utf-8"))
         elif not args.units:
-            longest = tagging.longest_unit(codebook, table, tagging.population_ids(table))
+            longest = tagging.longest_unit(
+                codebook, table, tagging.population_ids(table), args.recipe
+            )
         else:
             longest = {}
         manifest = tagging.manifest_for(
@@ -721,11 +724,19 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
         except (tagging.TaggingError, OSError) as exc:
             print(f"error: {exc}", file=sys.stderr)
             return EXIT_INPUT
-        refused = sum(
-            not tagging.fits(codebook, v, text, manifest, counter)[0]
-            for _, text in units
-            for v in names
-        )
+        if args.recipe == "per_unit":
+            prompt = tagging.unit_prompt(codebook, names)
+            refused = sum(
+                not tagging.fits(codebook, names[0], text, manifest, counter, prompt)[0]
+                for _, text in units
+            )
+            print(f"  one call per work; unit prompt {prompt.hash}")
+        else:
+            refused = sum(
+                not tagging.fits(codebook, v, text, manifest, counter)[0]
+                for _, text in units
+                for v in names
+            )
         print(f"dry run: {refused} calls would be refused for the context; no call is made")
         print(f"  nothing is written; the run would go to {run_dir}")
         return 0
@@ -756,6 +767,11 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
     print(
         f"  ledger totals: tokens in {totals.input_tokens}, out {totals.output_tokens}; "
         f"cost {cost}; {totals.failed} failed calls; {done.seconds:.0f} s this start"
+    )
+    end = json.loads((run_dir / tagging.INVOCATIONS).read_text(encoding="utf-8").splitlines()[-1])
+    print(
+        f"  served by {end['served_by']}; cached prompt tokens {end['cached_prompt_tokens']}; "
+        f"second asks by kind {end['ask_problems']}"
     )
     if outcome.stopped == "budget":
         print(f"stopped at {outcome.detail}: raise it and run the same command to resume")
@@ -2754,6 +2770,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-tokens", type=int, help="a limit on each answer's tokens")
     p.add_argument("--no-structured-output", action="store_true", help="send no JSON schema")
     p.add_argument("--attempts", type=int, default=2, help="answers per code (2)")
+    p.add_argument(
+        "--recipe",
+        choices=["per_variable", "per_unit"],
+        default="per_variable",
+        help="one call per variable (default), or one call per work with the codebook's rules",
+    )
     p.add_argument("--part-size", type=int, default=200, help="works per part (200)")
     p.add_argument(
         "--model-revision", help="the weights' commit, when the server serves pinned weights"

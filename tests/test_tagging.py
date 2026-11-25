@@ -74,8 +74,7 @@ def _run(tmp_path, codebook, *, run_id="r1", part_size=2, model=MODEL, **extra):
         model_license="apache-2.0",
         base_url="http://localhost:8000/v1",
         part_size=part_size,
-        variables=VARIABLES,
-        **extra,
+        **{"variables": VARIABLES, **extra},
     )
     manifest = tagging.manifest_for(
         codebook, settings, tagging.selection_record("population", ids), label(codebook)
@@ -256,6 +255,15 @@ def test_cli_tag_prints_no_text_and_a_dry_run_makes_no_call(
     assert main([*args, "--extra-body", "{not json", "--dry-run"]) == 2
     good = '{"reasoning": {"effort": "low"}}'
     assert main([*args, "--run-id", "other-run", "--extra-body", good, "--dry-run"]) == 0
+    capsys.readouterr()
+    # One call per work: the dry run counts works, and names the unit prompt.
+    assert main([*args, "--run-id", "unit-run", "--recipe", "per_unit", "--dry-run"]) == 0
+    printed = capsys.readouterr().out
+    assert "one call per work; unit prompt sha256:" in printed and "0 calls would be" in printed
+    assert main([*args, "--run-id", "unit-run", "--recipe", "per_unit"]) == 0
+    printed = capsys.readouterr().out
+    # This fake answers one variable a call, so every unit answer lacks fields: both asks.
+    assert "served by {}" in printed and "'no field for empirical': 12" in printed
 
 
 def test_the_part_check_names_every_kind_of_problem(tmp_path, codebook):
@@ -576,3 +584,203 @@ def test_a_manifest_from_before_the_extra_fields_still_resumes(tmp_path, codeboo
     other = {**manifest, "extra_body": {"reasoning": {"effort": "low"}}}
     with pytest.raises(tagging.TaggingError, match="extra_body"):
         tagging.open_run(run_dir, other)
+
+
+# -- one call per work ---------------------------------------------------------------------------
+
+#: An answer for every variable that follows every cross-variable rule.
+GOOD_WORK = {
+    "primary_topic": "political",
+    "secondary_topic_1": "health",
+    "secondary_topic_2": "none",
+    "empirical": "empirical",
+    "primary_method": "survey",
+}
+
+
+def _unit_answer(codebook, **changes):
+    """A FakeBackend answer to the unit prompt: one code for every variable."""
+    flags = [v.name for v in codebook.variables if v.name.startswith("method_")]
+    work = {**dict.fromkeys(flags, "absent"), "method_survey": "present", **GOOD_WORK, **changes}
+    return lambda messages: json.dumps({v.name: work[v.name] for v in codebook.variables})
+
+
+def _unit_run(tmp_path, codebook, **extra):
+    names = tuple(v.name for v in codebook.variables)
+    return _run(tmp_path, codebook, variables=names, recipe="per_unit", **{"part_size": 3, **extra})
+
+
+def test_one_call_per_work_codes_every_variable_with_the_rules(tmp_path, codebook):
+    from test_coding import UNIT_PROMPT_HASH
+
+    units, run_dir, manifest = _unit_run(tmp_path, codebook)
+    assert manifest["recipe"] == "per_unit" and manifest["unit_prompt"]["version"] == 1
+    assert manifest["unit_prompt"]["hash"] == UNIT_PROMPT_HASH
+    assert set(manifest["prompt_hashes"].values()) == {UNIT_PROMPT_HASH}
+    assert len(manifest["unit_prompt"]["rules"]) == 7
+    manifest = tagging.open_run(run_dir, manifest)
+    backend = reliacode.FakeBackend(_unit_answer(codebook), model=MODEL, tokens=(900, 40))
+    outcome = tagging.tag(
+        codebook, units, run_dir, manifest, backend=backend, ledger=_ledger(run_dir, 100)
+    )
+    assert outcome.stopped is None and outcome.pairs_done == 5 * 16 and outcome.missing == 0
+    assert len(backend.calls) == 5  # one call per work, no second ask
+    rows = [r for p in tagging.part_paths(run_dir) for r in pq.read_table(p).to_pylist()]
+    assert len(rows) == 80 and {r["prompt_hash"] for r in rows} == {UNIT_PROMPT_HASH}
+    # The shared call's tokens are on each work's first row only, so a sum counts it once.
+    assert sum(r["prompt_tokens"] or 0 for r in rows) == 5 * 900
+    firsts = [r for r in rows if r["prompt_tokens"] is not None]
+    assert [r["variable"] for r in firsts] == ["primary_topic"] * 5
+    lines = reliacode.read_ledger(run_dir / tagging.LEDGER)
+    assert len(lines) == 5 and all("+" in e.variable for e in lines)
+    # Resuming finds every work done and makes no call.
+    again = tagging.tag(
+        codebook, units, run_dir, manifest, backend=backend, ledger=_ledger(run_dir, 100)
+    )
+    assert again.pairs_coded == 0 and len(backend.calls) == 5
+
+
+def test_a_rule_broken_twice_leaves_its_variables_missing_with_the_reason(tmp_path, codebook):
+    units, run_dir, manifest = _unit_run(tmp_path, codebook)
+    manifest = tagging.open_run(run_dir, manifest)
+    # Every answer repeats the primary topic as the first secondary topic (rule 1).
+    answer = _unit_answer(codebook, secondary_topic_1="political")
+    backend = reliacode.FakeBackend(answer, model=MODEL, tokens=(900, 40))
+    with tagging.AskProblems() as asks:
+        outcome = tagging.tag(
+            codebook, units, run_dir, manifest, backend=backend, ledger=_ledger(run_dir, 100)
+        )
+    assert len(backend.calls) == 10 and outcome.missing == 5 * 2  # primary_topic, secondary_topic_1
+    assert asks.kinds == {"rule 1 is broken": 10}
+    rows = [r for p in tagging.part_paths(run_dir) for r in pq.read_table(p).to_pylist()]
+    missing = [r for r in rows if r["code"] is None]
+    assert {r["variable"] for r in missing} == {"primary_topic", "secondary_topic_1"}
+    sentence = manifest["unit_prompt"]["rules"][0][0]
+    assert all(f"The codes break this rule: {sentence}" in r["missing_reason"] for r in missing)
+    assert {r["answers"] for r in rows} == {2}
+    # The tokens of both asks are on each work's first row.
+    assert sum(r["prompt_tokens"] or 0 for r in rows) == 10 * 900
+
+
+def test_one_call_per_work_with_workers_refusals_and_a_partial_work(tmp_path, codebook):
+    units, run_dir, manifest = _unit_run(tmp_path, codebook, workers=2)
+    manifest = tagging.open_run(run_dir, manifest)
+    backend = reliacode.FakeBackend(_unit_answer(codebook), model=MODEL, tokens=(900, 40))
+    outcome = tagging.tag(
+        codebook,
+        units,
+        run_dir,
+        manifest,
+        backend=backend,
+        ledger=_ledger(run_dir, 100),
+        workers=2,
+    )
+    assert outcome.pairs_done == 80 and len(backend.calls) == 5
+    # A work coded for some variables only cannot be finished with one call per work.
+    first = tagging.part_paths(run_dir)[0]
+    rows = pq.read_table(first).to_pylist()
+    pq.write_table(pa.Table.from_pylist(rows[1:], schema=tagging.ROW_SCHEMA), first)
+    with pytest.raises(tagging.TaggingError, match="some variables only"):
+        tagging.tag(
+            codebook, units, run_dir, manifest, backend=backend, ledger=_ledger(run_dir, 100)
+        )
+    # A work that cannot fit the context is refused for every variable, and no call is made.
+    small, small_dir, small_manifest = _unit_run(tmp_path, codebook, run_id="r2", context_tokens=99)
+    small_manifest = tagging.open_run(small_dir, small_manifest)
+    quiet = reliacode.FakeBackend(_unit_answer(codebook), model=MODEL)
+    refused = tagging.tag(
+        codebook, small, small_dir, small_manifest, backend=quiet, ledger=_ledger(small_dir, 10)
+    )
+    assert refused.refused == 80 and len(quiet.calls) == 0
+    # The manifest's unit prompt must be the one the run would send.
+    other = {**small_manifest, "unit_prompt": {**small_manifest["unit_prompt"], "hash": "x"}}
+    with pytest.raises(tagging.TaggingError, match="unit prompt"):
+        tagging.tag(codebook, small, small_dir, other, backend=quiet, ledger=_ledger(small_dir, 1))
+
+
+def test_an_unknown_recipe_is_refused(tmp_path, codebook):
+    with pytest.raises(tagging.TaggingError, match="recipe"):
+        _run(tmp_path, codebook, recipe="per_paragraph")
+
+
+def test_the_ask_problems_follow_reliacodes_log_lines_for_both_recipes(tmp_path, codebook):
+    # One call per variable: an answer outside the codes is asked again.
+    with tagging.AskProblems() as asks:
+        reliacode.code(
+            codebook,
+            {"X": "Abstract: invented"},
+            backend=reliacode.FakeBackend(['{"code": "maybe"}', '{"code": "empirical"}']),
+            variables=["empirical"],
+        )
+    assert asks.kinds == {"the code in the answer is not one of the codes": 1}
+    # One call per work: an answer that is not JSON names that kind.
+    with tagging.AskProblems() as asks:
+        reliacode.code(
+            codebook,
+            {"X": "Abstract: invented"},
+            backend=reliacode.FakeBackend(["not json", _unit_answer(codebook)([])]),
+            recipe="per_unit",
+        )
+    assert asks.kinds == {"the answer is not a JSON object": 1}
+    # The handler is removed when the block ends.
+    import logging
+
+    assert not any(
+        isinstance(h, tagging.AskProblems) for h in logging.getLogger("reliacode.coding").handlers
+    )
+
+
+def test_the_response_tally_counts_who_served_and_the_cached_tokens(tmp_path, codebook):
+    import httpx
+
+    sent = []
+    content = _unit_answer(codebook)([])
+    served = {
+        "provider": "ExampleCo",
+        "usage": {
+            "prompt_tokens": 1000,
+            "completion_tokens": 50,
+            "prompt_tokens_details": {"cached_tokens": 800},
+        },
+    }
+    tally = tagging.ResponseTally(
+        httpx.MockTransport(_chat_handler(sent, content=content, extra=served))
+    )
+    units, run_dir, manifest = _unit_run(tmp_path, codebook)
+    settings = tagging.Settings(
+        run_id="r1",
+        model=MODEL,
+        model_license="apache-2.0",
+        base_url="http://localhost:8000/v1",
+        variables=tuple(v.name for v in codebook.variables),
+        recipe="per_unit",
+        part_size=3,
+        temperature=None,
+        extra_body={"provider": {"only": ["exampleco"], "allow_fallbacks": False}},
+    )
+    done = tagging.execute(
+        codebook,
+        units,
+        run_dir,
+        manifest,
+        budget=reliacode.Budget(call_limit=20),
+        settings=settings,
+        inner_transport=tally,
+    )
+    end = json.loads((run_dir / tagging.INVOCATIONS).read_text().splitlines()[-1])
+    assert done.outcome.pairs_done == 80 and len(sent) == 5
+    assert end["served_by"] == {"ExampleCo": 5} and end["cached_prompt_tokens"] == 4000
+    assert end["answers_reporting_cached_tokens"] == 5 and end["ask_problems"] == {}
+    assert all(body["provider"]["only"] == ["exampleco"] for body in sent)
+    assert all("temperature" not in body for body in sent)
+    # An answer without a provider (Anthropic's) and a body that is not JSON are still counted.
+    plain = tagging.ResponseTally(
+        httpx.MockTransport(lambda request: httpx.Response(200, text="x"))
+    )
+    with httpx.Client(transport=plain) as client:
+        client.post("http://localhost:8000/v1/chat/completions", json={})
+    assert plain.summary()["served_by"] == {} and plain.summary()["cached_prompt_tokens"] == 0
+    anthropic = tagging.ResponseTally(httpx.MockTransport(_chat_handler([])))
+    with httpx.Client(transport=anthropic) as client:
+        client.post("http://localhost:8000/v1/chat/completions", json={})
+    assert anthropic.summary()["served_by"] == {tagging.ResponseTally.NOT_GIVEN: 1}

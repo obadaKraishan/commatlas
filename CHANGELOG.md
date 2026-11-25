@@ -18,6 +18,16 @@ All notable changes to this project are recorded here. The format follows
   sentences in codebook 1.0's own words, with exactly the checks of `coding.rule_problems`
   (tested on a seeded draw of 20,000 rows). No rule is new. The unit prompt's hash is pinned in
   a test.
+- **`commatlas tag --recipe per_unit`**: one call per work for all 16 variables, with the
+  cross-variable rules stated in the prompt and checked in the answer (reliacode's
+  `recipe="per_unit"`). A broken rule is asked again once; if the last answer still breaks
+  it, the variables it names are missing with the reason. The manifest records the unit
+  prompt's hash, its version and the rules. A work's tokens are on its first row, so a sum
+  over the rows counts each call once.
+- **Each start's record** (`invocations.jsonl`) gains the ledger's cost, the kinds of problem
+  behind every second ask, and who served the answers, with the prompt tokens read from a
+  cache. These are counts only, read from reliacode's log lines and the answers' `provider`
+  and `usage` fields.
 - **`commatlas tag --extra-body JSON`**: extra request fields, such as a provider's routing or
   a reasoning setting, sent with every request and recorded in every ledger line.
 
