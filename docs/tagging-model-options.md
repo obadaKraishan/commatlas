@@ -1,9 +1,11 @@
 # The tagging model: the options, the pilot, and the choice
 
-**Status (2026-11-25): Claude Haiku 5.5 is the tagger, on Anthropic's own API by Message
-Batches.** The native set-up and the rule that accepts it are in section 00, fixed before any of
-its calls. The pilot is repeated on it (runs c and d); if the rule holds, the set-up is frozen
-(`data/gold/freeze_<date>.json`) and the gold set is tagged once and scored once.
+**Status (2026-11-25): Claude Haiku 5.5 is the tagger, frozen on Anthropic's own API by
+Message Batches.** The native set-up and the rule that accepts it are in section 00, fixed
+before any of its calls. The pilot repeated on it (runs c and d) met the rule, the set-up was
+frozen (`data/gold/freeze_2026-11-25.json`), and the gold set was tagged once and scored once:
+29 tags meet the bar (9 with the interval below it), 6 fail, and 3 are not validated. The
+population waits for the maintainer's cap.
 - **The one-call-per-work pilot** (sections 0a and 0b) ran Haiku and the open-weight challenger
   `openai/gpt-oss-120b` twice each on the 29 pilot works, through Anthropic's
   OpenAI-compatible endpoint and OpenRouter.
@@ -163,6 +165,150 @@ character than real abstracts: the largest real prompt was 924 tokens larger tha
 (21,401 against 20,477). The largest real completion went 571 tokens (run c) and 25 tokens
 (run d) past its warm-up's. So the worst case kept back was a little under the true worst case;
 the cost limits had ample room.
+
+### The freeze and the gold run (2026-11-25): tagged once, scored once
+**The freeze.** `data/gold/freeze_2026-11-25.json` records the set-up above, the model id and
+the API version, the codebook hash, the unit prompt's hash and version, the rules' text and
+hash, the reliacode commit (`b73f389`), the price table's date, the batch route and the gold
+run's id (`gold-v2-claude-haiku-5-5`). Its commit (`477413a`, which adds only that file) was
+pushed at 16:10:42Z, and the gold batch was created at 16:11:34Z (the API's time). Before the
+run, its manifest was written from the freeze's own settings, so a command with any other
+setting would have been refused before a call.
+
+**The run.** The 294 compared gold works (the 6 both coders left out were not sent), by batch:
+- a warm-up (18,178 tokens in, 16,951 of them **read** from the cache that the pilot runs had
+  written less than an hour before), then one batch of 294 requests: all succeeded in 5 min
+  54 s, and all 294 read the cache;
+- one answer broke rule 7, so a second warm-up and a batch of 1 followed (1 min 47 s); its
+  second answer followed the rule;
+- no request expired or failed, so nothing was sent again; no answer was cut off; no code is
+  missing;
+- per work: 17,390 tokens in (16,951 cached, 381 plain on average), 578 out, of which 362 are
+  thinking tokens;
+- the largest real completion went 595 tokens past the warm-up's, and the largest prompt 330
+  tokens past it;
+- cost by the ledger: **$0.0742** ($0.0729 the first batch, $0.0002 the second, $0.0011 the
+  two warm-ups).
+
+**The scores** (`results/gold_v2_scores.json`, scored once at 16:20:11Z by the validation plan:
+the agreed cells, bootstrap of 2,000 resamples with seed 20261124, the bar 0.70):
+
+| Tag | Works | % agree | Alpha [95% interval] | Kappa [95% interval] | Present: gold / model | Verdict |
+|---|---|---|---|---|---|---|
+| `primary_topic` | 280 | 78.2% | 0.77 [0.72, 0.82] | 0.77 [0.72, 0.82] |  | passes |
+| `secondary_topic_1` | 273 | 57.9% | 0.54 [0.48, 0.61] | 0.54 [0.48, 0.61] |  | diagnostic |
+| `secondary_topic_2` | 277 | 60.6% | 0.38 [0.31, 0.46] | 0.39 [0.32, 0.47] |  | diagnostic |
+| `empirical` | 291 | 94.8% | 0.84 [0.75, 0.91] | 0.84 [0.75, 0.91] |  | passes |
+| `primary_method` | 268 | 81.7% | 0.79 [0.73, 0.84] | 0.79 [0.73, 0.84] |  | passes |
+| `method_survey` | 292 | 98.6% | 0.95 [0.89, 0.99] | 0.95 [0.89, 0.99] | 43 / 47 | passes |
+| `method_experiment` | 294 | 99.3% | 0.95 [0.85, 1.00] | 0.95 [0.85, 1.00] | 21 / 19 | passes |
+| `method_manual_content_analysis` | 290 | 96.6% | 0.82 [0.70, 0.92] | 0.82 [0.70, 0.92] | 33 / 31 | passes |
+| `method_computational` | 292 | 97.9% | 0.69 [0.38, 0.91] | 0.69 [0.38, 0.91] | 12 / 8 | fails |
+| `method_interviews_focus_groups` | 294 | 99.0% | 0.95 [0.88, 1.00] | 0.95 [0.88, 1.00] | 34 / 33 | passes |
+| `method_ethnography_observation` | 294 | 97.6% | 0.78 [0.58, 0.92] | 0.78 [0.59, 0.92] | 20 / 13 | passes, interval below 0.70 |
+| `method_case_study` | 287 | 93.4% | 0.66 [0.50, 0.79] | 0.66 [0.50, 0.79] | 31 / 32 | fails |
+| `method_rhetorical_critical_textual` | 289 | 93.1% | 0.80 [0.72, 0.88] | 0.80 [0.72, 0.88] | 70 / 60 | passes |
+| `method_meta_analysis_review` | 294 | 99.3% | 0.83 [0.49, 1.00] | 0.83 [0.49, 1.00] | 7 / 5 | passes, interval below 0.70 |
+| `method_secondary_archival` | 291 | 93.8% | 0.67 [0.50, 0.80] | 0.67 [0.50, 0.80] | 29 / 31 | fails |
+| `method_other` | 294 | 96.9% | 0.29 [-0.02, 0.62] | 0.30 [0.00, 0.62] | 2 / 11 | not validated (fewer than 5 gold positives); the code's label: fails |
+| `topic_political` | 292 | 95.2% | 0.83 [0.74, 0.91] | 0.83 [0.74, 0.91] | 49 / 53 | passes |
+| `topic_journalism` | 293 | 97.6% | 0.89 [0.81, 0.97] | 0.89 [0.81, 0.96] | 38 / 37 | passes |
+| `topic_media_effects` | 294 | 94.6% | 0.65 [0.47, 0.80] | 0.65 [0.47, 0.80] | 19 / 31 | fails |
+| `topic_health` | 294 | 99.0% | 0.95 [0.87, 1.00] | 0.95 [0.87, 1.00] | 29 / 32 | passes |
+| `topic_interpersonal` | 294 | 97.3% | 0.81 [0.67, 0.92] | 0.81 [0.67, 0.92] | 23 / 23 | passes, interval below 0.70 |
+| `topic_organizational` | 294 | 97.6% | 0.81 [0.65, 0.94] | 0.81 [0.65, 0.94] | 22 / 17 | passes, interval below 0.70 |
+| `topic_strategic` | 294 | 98.0% | 0.89 [0.79, 0.96] | 0.89 [0.79, 0.96] | 30 / 30 | passes |
+| `topic_technology` | 294 | 94.2% | 0.87 [0.80, 0.92] | 0.87 [0.80, 0.92] | 94 / 89 | passes |
+| `topic_intercultural_intergroup` | 294 | 96.9% | 0.74 [0.54, 0.89] | 0.74 [0.54, 0.89] | 15 / 22 | passes, interval below 0.70 |
+| `topic_identity` | 289 | 95.8% | 0.85 [0.75, 0.92] | 0.84 [0.75, 0.92] | 46 / 46 | passes |
+| `topic_language_discourse` | 294 | 98.0% | 0.85 [0.70, 0.95] | 0.85 [0.71, 0.95] | 25 / 19 | passes |
+| `topic_rhetoric` | 291 | 97.9% | 0.82 [0.65, 0.95] | 0.82 [0.65, 0.95] | 20 / 16 | passes, interval below 0.70 |
+| `topic_education` | 294 | 99.0% | 0.95 [0.87, 1.00] | 0.95 [0.87, 1.00] | 31 / 32 | passes |
+| `topic_children_youth` | 294 | 98.6% | 0.77 [0.49, 0.95] | 0.77 [0.49, 0.95] | 11 / 7 | passes, interval below 0.70 |
+| `topic_popular_culture` | 293 | 98.6% | 0.92 [0.84, 0.98] | 0.92 [0.84, 0.98] | 30 / 28 | passes |
+| `topic_visual_film` | 294 | 97.6% | 0.89 [0.79, 0.96] | 0.89 [0.79, 0.96] | 35 / 36 | passes |
+| `topic_industries_policy` | 294 | 94.9% | 0.77 [0.65, 0.88] | 0.77 [0.65, 0.88] | 34 / 41 | passes, interval below 0.70 |
+| `topic_global` | 294 | 93.5% | 0.62 [0.45, 0.76] | 0.62 [0.45, 0.76] | 25 / 30 | fails |
+| `topic_history` | 294 | 96.6% | 0.82 [0.70, 0.92] | 0.82 [0.70, 0.92] | 29 / 33 | passes |
+| `topic_theory_critique` | 294 | 92.2% | 0.60 [0.44, 0.73] | 0.60 [0.44, 0.73] | 27 / 38 | fails |
+| `topic_environment_science` | 294 | 98.6% | 0.87 [0.72, 0.97] | 0.87 [0.72, 0.97] | 17 / 15 | passes |
+| `topic_methods` | 294 | 98.0% | 0.74 [0.49, 0.92] | 0.74 [0.49, 0.92] | 13 / 11 | passes, interval below 0.70 |
+| `topic_other` | 294 | 96.9% | -0.01 [-0.02, -0.01] | 0.00 [0.00, 0.00] | 0 / 9 | not validated (fewer than 5 gold positives); the code's label: fails |
+| `topic_not_communication` | 294 | 97.3% | 0.32 [-0.02, 0.66] | 0.33 [0.00, 0.66] | 2 / 10 | not validated (fewer than 5 gold positives); the code's label: fails |
+
+**The tally:** 20 tags pass; 9 pass with the interval's lower end under 0.70; 6 fail; 3 are not
+validated; 2 are diagnostic. All three main variables pass: `primary_topic` 0.77 [0.72, 0.82],
+`empirical` 0.84 and `primary_method` 0.79. No work breaks a rule.
+
+**The few-positives rule, as written and as computed.** The plan says a flag or topic "marked
+present on fewer than 5 works, by either side" is not validated, and that "on the gold codes
+this already covers `method_other` (2 works) and the topics `not_communication` (2) and
+`other` (0)". `commatlas score` counts instead the works on which either side marked it
+present, so the model's own marks (9 to 11 works) lifted these three past 5, and it labels them
+"fails". By the plan's text they are "not validated". The figures are the same either way, and
+either way the three are not released as they are. The code is unchanged and the gold set was
+not scored again; which reading stands is for the maintainer.
+
+**Proposals for the tags that fail** (for the maintainer and the planner; no prompt change and
+no new call). A merge is scored again on the same gold codes, mapped to the merged categories,
+once it is decided (`results/gold_v2_failing_tags.json` has the counts behind these):
+1. **`method_computational`** (0.69 [0.38, 0.91]; 12 gold positives, 8 model): the model missed
+   5 of the 12, and on 3 of them it marked `method_secondary_archival`. (a) Merge it with
+   `method_secondary_archival` into one flag for the analysis of existing data or records,
+   computational or archival; or (b) drop it.
+2. **`method_secondary_archival`** (0.67 [0.50, 0.80]; 29 and 31): 8 works the coders marked and
+   the model did not, 10 the other way; on those 10 the coders marked rhetorical/critical
+   analysis (3), case study (3) and computational (2). (a) The merge in item 1; or (b) drop it.
+3. **`method_case_study`** (0.66 [0.50, 0.79]; 31 and 32): 9 one way, 10 the other; on the 10 the
+   coders marked rhetorical/critical analysis (5), interviews (3) and ethnography (2). (a) Drop
+   it; or (b) merge it with `method_ethnography_observation` (which passes, interval below
+   0.70) into one flag for case studies and fieldwork.
+4. **`topic_media_effects`** (0.65 [0.47, 0.80]; 19 and 31): the model marks it on 14 works the
+   coders did not (they marked technology on 7, health on 4, strategic on 4). Drop it: no
+   neighbouring topic takes its place.
+5. **`topic_global`** (0.62 [0.45, 0.76]; 25 and 30): 7 one way, 12 the other. (a) Drop it; or
+   (b) merge it with `topic_intercultural_intergroup` (which passes, interval below 0.70); on 2
+   of the 7 works the model missed, it marked intercultural.
+6. **`topic_theory_critique`** (0.60 [0.44, 0.73]; 27 and 38): the model marks it on 17 works the
+   coders did not (they marked identity on 5, visual and film on 5, rhetoric on 4). (a) Drop
+   it; or (b) merge it with `topic_rhetoric` (which passes, interval below 0.70).
+7. **Not validated:** `method_other` (2 and 11), `topic_other` (0 and 9) and
+   `topic_not_communication` (2 and 10). Drop them as released flag and topics.
+   `not_communication` stays a code of `primary_topic`, which passes.
+
+### The population's budget (2026-11-25), for the maintainer
+From the gold batch's measured tokens (`data/evidence/population_budget_2026-11-25.json`);
+nothing of the population was sent. The 189,516 works have a mean unit of 1,219 characters
+(the gold works 1,210).
+- **The batches.** A gold request is 55,418 bytes on average (54,436 to 58,900), so reliacode's
+  240 MiB split puts 4,541 such requests in one batch. Counted exactly for every population work
+  (mean 55,430 bytes, largest 80,559), the population takes 42 batches in one run, or 57 in
+  slices of 10,000 (3 a slice).
+- **The cost of the first asks, with the measured second asks (0.34%) and the warm-ups:**
+
+| Case | Per work | Population |
+|---|---|---|
+| The gold batch's hit rate (294 of 294 read the 1h cache) | $0.00025 | **$47.35** |
+| 98% (the high end of the batch page's range) | $0.00028 | $53.45 |
+| 30% (the low end) | $0.00138 | $260.98 |
+| No caching | $0.00101 | $191.91 |
+| The worst case: every request a 1h write | $0.00186 | $352.54 |
+
+  With the 1h cache, a hit rate under about 53% costs more than no caching. A total of $100
+  holds while the hit rate stays above about 83%.
+- **The plan in slices** (S4e): 19 slices of about 10,000 works (the last 9,516), in id order.
+  - Each slice is its own run, with its own run id, state file and ledger.
+  - Each has a cost limit at its worst case, about $26 to $28. That is the reserve reliacode
+    keeps back for a round (every request as large as the slice's longest call, all a 1h
+    write), not the spend, which is about $2.50 a slice.
+  - A warm-up comes before each round.
+  - After each slice, the projected total is the cost per work measured so far times 189,516.
+    The run stops and asks if the projection passes the cap the maintainer approves.
+- **The gold works inside the population run.** All 294 are in the population (10 to 23 a
+  slice). They are tagged again there and compared with this gold run, as the plan's
+  repeatability check (step 5).
+- **Beside the maintainer's $200 monthly Claude credit:** expected about $47 to $53; the
+  worst case is $353.
 
 ## 0a. The one-call-per-work pilot (2026-11-25): the set-up, fixed before the runs
 **The recipe.** `commatlas tag --recipe per_unit` uses reliacode's `recipe="per_unit"`

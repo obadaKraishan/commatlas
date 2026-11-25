@@ -246,16 +246,31 @@ The gold codes are the cells on which the two coders agree (see below).
 
 See [licenses.md](licenses.md) for the details, including the SJR columns of the journal list.
 
-**Decision (model license, D6): Claude Haiku 5.5 planned, not frozen (2026-11-24).** The
-pilot on 29 works made Claude Haiku 5.5 the planned tagger. It cleared the bar on the main
-variables where two open models did not; the figures are in
-[tagging-model-options.md](tagging-model-options.md).
-- **The one-call-per-work pilot (2026-11-25)** ran Haiku and one open-weight challenger,
-  gpt-oss-120b, twice each, and chose by a rule fixed before any call. Haiku stays the
-  planned tagger: gpt-oss fell short on agreement with the pilot codes and on agreeing with
-  itself.
-- **Before the freeze,** the pilot is repeated on Anthropic's native API (caching, batches),
-  the set-up the population runs on.
+**Decision (model license, D6): Claude Haiku 5.5, frozen on 2026-11-25.** The pilot on 29
+works made Claude Haiku 5.5 the planned tagger (2026-11-24), and the one-call-per-work pilot
+kept it against an open-weight challenger, gpt-oss-120b, by a rule fixed before any call
+(2026-11-25). The figures are in [tagging-model-options.md](tagging-model-options.md).
+
+**The tagger, as frozen** (`data/gold/freeze_2026-11-25.json`):
+- **The model:** `claude-haiku-5-5`, through Anthropic's own Messages API, every work by
+  Message Batches (API version `2026-10-21`).
+- **One call per work** for all 16 variables, with the codebook's seven cross-variable rules
+  stated in the prompt and checked in the answer. A broken rule or an unusable answer is asked
+  again once, and the last answer decides.
+- **At its default sampling:** no temperature is sent (the API refuses one), and no seed.
+  Adaptive thinking (`{"type": "adaptive", "display": "omitted"}`) and effort `medium` are
+  sent, as the model's documented defaults. Structured output holds each answer to the codes'
+  JSON Schema, and an answer may use up to 4,000 tokens.
+- **How far it agrees with itself,** measured on the 29 pilot works (development figures): two
+  runs on this set-up (2026-11-25) gave the same code on 28 of 29 works for `primary_topic`,
+  28 for `primary_method` and 28 for `empirical`. The two runs through the compatibility
+  endpoint earlier that day agreed on 29, 28 and 28. Repeatability on the gold works is
+  measured again inside the population run (the [validation plan](validation-plan.md), step 5).
+- **The gold set was tagged once and scored once** (2026-11-25): 29 tags meet the 0.70 bar,
+  9 of them with the interval's lower end under it, 6 fail, and 3 have too few positives in
+  the gold codes to be validated. The table is in
+  [tagging-model-options.md](tagging-model-options.md); the tags that fail are not released as
+  they are, and the maintainer decides between dropping and merging them.
 - **If Haiku's tags are released,** they carry Anthropic's terms, the exception recorded in
   [licenses.md](licenses.md).
 - **Scoring.** The tags are scored by the [validation plan](validation-plan.md), fixed before any
