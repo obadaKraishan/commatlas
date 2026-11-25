@@ -104,6 +104,66 @@ is accepted if all three hold (`commatlas score --accept C D`, `score.acceptance
 **If any of these fails, nothing is frozen and no gold work is sent.** Runs c and d are also
 reported beside runs a and b, as counts of matching cells per tag.
 
+### The pilot repeat on the native set-up: the results (2026-11-25)
+**The rule holds: the native set-up is accepted** (`results/pilot_v1_native_development_scores.json`;
+development figures, 29 works, codes made under codebook 0.2).
+
+| Condition | Runs c, d | Holds? |
+|---|---|---|
+| 1. `primary_topic`: matches with the pilot codes, mean at least 23 | 25, 24 (mean 24.5) | yes |
+| 1. `primary_method`: mean at least 24.5 | 27, 26 (mean 26.5) | yes |
+| 2. Works breaking a rule, at most 1 a run | 0, 0 | yes |
+| 3. The runs agree, `primary_topic`, at least 27 | 28 of 29 | yes |
+| 3. The runs agree, `primary_method`, at least 27 | 28 of 29 | yes |
+
+**Beside runs a and b** (the one-call-per-work pilot, through the compatibility endpoint):
+
+| Tag (% agree / alpha with the pilot codes) | a | b | c | d | Same cells, c and d | Same cells, a and b |
+|---|---|---|---|---|---|---|
+| `primary_topic` | 86% / 0.85 | 86% / 0.85 | 86% / 0.85 | 83% / 0.81 | 28 | 29 |
+| `empirical` | 97% / 0.91 | 93% / 0.83 | 97% / 0.91 | 93% / 0.83 | 28 | 28 |
+| `primary_method` | 93% / 0.92 | 90% / 0.88 | 93% / 0.92 | 90% / 0.88 | 28 | 28 |
+| `method_survey` | 100% / 1.00 | 100% / 1.00 | 100% / 1.00 | 100% / 1.00 | 29 | 29 |
+| `method_secondary_archival` | 90% / 0.52 | 90% / 0.52 | 90% / 0.52 | 93% / 0.76 | 26 | 29 |
+| `topic_political` | 93% / 0.79 | 93% / 0.79 | 90% / 0.67 | 93% / 0.79 | 28 | 27 |
+| `topic_technology` | 90% / 0.77 | 90% / 0.77 | 86% / 0.70 | 86% / 0.70 | 25 | 29 |
+| `topic_visual_film` | 97% / 0.89 | 97% / 0.89 | 97% / 0.89 | 100% / 1.00 | 28 | 29 |
+| `topic_industries_policy` | 100% / 1.00 | 100% / 1.00 | 100% / 1.00 | 100% / 1.00 | 29 | 29 |
+| `secondary_topic_1` (diagnostic) | 55% / 0.48 | 52% / 0.44 | 38% / 0.30 | 48% / 0.41 | 21 | 21 |
+| `secondary_topic_2` (diagnostic) | 59% / 0.32 | 55% / 0.28 | 55% / 0.26 | 66% / 0.43 | 19 | 23 |
+| Works breaking a rule | 0 | 0 | 0 | 0 | | |
+
+Every other flag and topic has fewer than 5 positives in 29 works, so it is not validated
+here. Runs c and d each match runs a and b on 26 to 29 works of every main variable and flag.
+
+**The settings, as every ledger line records them** (30 lines a run: 1 warm-up, 29 batch
+requests): API version `2026-10-21`; thinking `{"type": "adaptive", "display": "omitted"}`
+(the API took `display`); effort `medium`; structured output on; temperature not sent (None);
+seed not sent; `max_tokens` 4,000; cache `1h`. All 58 answers ended with `end_turn`: none was
+cut off, and no answer needed a second ask.
+
+**The tokens, per work:** 17,412 in (16,951 the cached system prompt, 461 plain), 568 and 563
+out, of which 353 and 349 are thinking tokens (the native API reports them).
+
+**The cache and the batches:**
+
+| | Run c | Run d |
+|---|---|---|
+| Warm-up | 20,477 in (16,951 written to the 1h cache), 442 out; $0.0040 | 20,477 in (16,951 written), 777 out; $0.0041 |
+| Batch (ask 1) | 29 requests: 29 read the cache, 0 wrote it | 29 requests: 28 read it, 1 wrote it |
+| Batch cost | $0.0072 ($0.00025 a request) | $0.0088 ($0.00030 a request) |
+| Creation to end | 5 min 53 s | 5 min 44 s |
+| Second round | none (no second ask) | none |
+| Worst case kept back | $0.0626 | $0.0650 |
+| Run cost (ledger) | $0.0112 | $0.0130 |
+
+**How far the real calls went past the warm-up.** The warm-up text (13,634 characters) is as
+long as the longest pilot text in characters, but invented plain prose has fewer tokens a
+character than real abstracts: the largest real prompt was 924 tokens larger than the warm-up's
+(21,401 against 20,477). The largest real completion went 571 tokens (run c) and 25 tokens
+(run d) past its warm-up's. So the worst case kept back was a little under the true worst case;
+the cost limits had ample room.
+
 ## 0a. The one-call-per-work pilot (2026-11-25): the set-up, fixed before the runs
 **The recipe.** `commatlas tag --recipe per_unit` uses reliacode's `recipe="per_unit"`
 (reliacode commit `c69b4e8`). Each work is one call for all 16 variables, and the answer is
