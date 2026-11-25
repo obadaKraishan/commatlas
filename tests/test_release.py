@@ -82,8 +82,10 @@ def _flag_run(n, merged_present, model_wrong=0):
     the reference's positives (on one flag or the other), except the first ``model_wrong``
     works, where it says the opposite."""
     works = [f"W{i}" for i in range(n)]
-    ref = {(w, release.MERGED): "present" if i < merged_present else "absent" for i, w in
-           enumerate(works)}  # fmt: skip
+    ref = {
+        (w, release.MERGED): "present" if i < merged_present else "absent"
+        for i, w in enumerate(works)
+    }
     run = {}
     for i, w in enumerate(works):
         present = i < merged_present
@@ -248,12 +250,27 @@ def test_cli_release_merged_tags_and_by_category(tmp_path, monkeypatch, capsys):
     assert main(args) == 2 and "pass --force" in capsys.readouterr().err
 
     scores = tmp_path / "scores.json"
-    scored = {"variables": [_t("primary_topic", 0.77, 0.72), _t(COMP, 0.69, 0.38, (12, 8))],
-              "topics": [_t("topic_health", 0.95, 0.87, (29, 32))]}  # fmt: skip
+    scored = {
+        "variables": [_t("primary_topic", 0.77, 0.72), _t(COMP, 0.69, 0.38, (12, 8))],
+        "topics": [_t("topic_health", 0.95, 0.87, (29, 32))],
+    }
     scores.write_text(json.dumps({"runs": {"gold-run": {"score": scored}}}), encoding="utf-8")
     listed = tmp_path / "tags.json"
-    assert main(["release", "tags", "--scores", str(scores), "--merged", str(out), "--json",
-                 str(listed)]) == 0  # fmt: skip
+    assert (
+        main(
+            [
+                "release",
+                "tags",
+                "--scores",
+                str(scores),
+                "--merged",
+                str(out),
+                "--json",
+                str(listed),
+            ]
+        )
+        == 0
+    )
     record = json.loads(listed.read_text(encoding="utf-8"))
     assert record["released"] == ["primary_topic", "topic_health"]
     assert record["dropped"] == [COMP, release.MERGED]
@@ -267,8 +284,23 @@ def test_cli_release_merged_tags_and_by_category(tmp_path, monkeypatch, capsys):
             for v in ("primary_topic", "primary_method"):
                 w.writerow({"unit": unit, "coder": "gold", "variable": v, "value": codes[unit, v]})
     diag = tmp_path / "by_category.json"
-    assert main(["release", "by-category", "--reference", str(reference), "--run", str(run),
-                 "--resamples", "50", "--json", str(diag)]) == 0  # fmt: skip
+    assert (
+        main(
+            [
+                "release",
+                "by-category",
+                "--reference",
+                str(reference),
+                "--run",
+                str(run),
+                "--resamples",
+                "50",
+                "--json",
+                str(diag),
+            ]
+        )
+        == 0
+    )
     record = json.loads(diag.read_text(encoding="utf-8"))
     assert record["variables"]["primary_topic"]["agree"] == len(ids)
     assert "primary_topic: 6 of 6 works agree" in capsys.readouterr().out
