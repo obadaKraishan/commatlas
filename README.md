@@ -58,12 +58,13 @@ following:
   check for returned sheets, a measure of two coders' agreement, a blind recheck, and a coder
   guide
   ([docs/share/coder-guide.pdf](docs/share/coder-guide.pdf)).
-- **A tagging script** (`commatlas tag`, S4a): reliacode's `code()` through any
-  OpenAI-compatible endpoint (Ollama, vLLM on Kaggle, a hosted service), with a ledger, a
-  budget on calls, tokens and cost, checked parts and resume. It has not been run on real works
-  yet. The model is not chosen yet: the options are in
-  [docs/tagging-model-options.md](docs/tagging-model-options.md), and the scoring plan in
-  [docs/validation-plan.md](docs/validation-plan.md).
+- **A tagging script** (`commatlas tag`): reliacode's `code()` through any OpenAI-compatible
+  endpoint, with a ledger, a budget on calls, tokens and cost, checked parts and resume. A
+  private Kaggle kernel (`kaggle/tag/`) runs open models with vLLM, and `commatlas score`
+  scores runs by the [validation plan](docs/validation-plan.md).
+- **A pilot on 29 works** (S4b) made Claude Haiku 5.5 the planned tagger. It is not frozen
+  until a one-call-per-work recipe has its own pilot
+  ([docs/tagging-model-options.md](docs/tagging-model-options.md)).
 - **A draft data card** ([docs/data-card-draft.md](docs/data-card-draft.md)) and the license
   plan ([docs/licenses.md](docs/licenses.md)).
 

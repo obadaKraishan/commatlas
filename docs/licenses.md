@@ -39,7 +39,7 @@ The public release uses a hybrid of options A and C from the
     abstracts.
   - OpenAlex uses no `cc0` string; CC0 appears as `public-domain`.
 
-## The model behind the released tags: D6 of P12, **pending** (decided at S4)
+## The model behind the released tags: D6 of P12 (Claude Haiku 5.5 planned, not frozen)
 The rule is that published outputs come from Apache-2.0 or MIT models unless this file says
 otherwise. The decision is made at S4, from reliability against the human gold set. The
 default plan:
@@ -49,19 +49,20 @@ default plan:
   maintainer's approval first.
 - **Provenance.** Every tag records its provenance, its model name and the model's license.
 
-**Still pending (2026-11-24).** The options, with measured token counts and the prices read on
-2026-11-24, are in [tagging-model-options.md](tagging-model-options.md); the maintainer
-chooses. Two points from that page bear on licensing:
-- Claude Haiku is not an open model, so its tags are not released under this rule. It serves as
-  the second coder, on the gold set.
-- A model's tag on a work no person looked at has the provenance `llm_generated_unreviewed`
-  (the maintainer, 2026-11-24): a model's output on a row no person reviewed, whose validity is
-  the tag's score on the gold set.
-
-If the Apache-2.0 model falls short of alpha 0.70 on a tag where Haiku reaches it, S4 chooses
-one of two paths:
-- drop or merge the tag, as the roadmap's quality rule says, or
-- record an exception here, with the model, its terms and the reason.
+**The exception (2026-11-24).** The pilot made Claude Haiku 5.5 (`claude-haiku-5-5`) the
+planned tagger. It is not frozen until the one-call-per-work recipe has its own pilot.
+- **The terms.** If Haiku's tags are released, they carry Anthropic's terms, not an open
+  model's license. This is the exception to the rule that published outputs come from
+  Apache-2.0 or MIT models.
+- **What every tag records:** the model, its license as "Anthropic commercial terms", the
+  prompt and codebook hashes, and the provenance `llm_generated_unreviewed`.
+- **An open challenger.** The recipe's pilot also runs `openai/gpt-oss-120b` (Apache-2.0). If it
+  matches Haiku on `primary_topic` and `primary_method`, with no more rule breaks, it is
+  preferred and this exception is not needed. See
+  [tagging-model-options.md](tagging-model-options.md).
+- **The provenance value.** A model's tag on a work no person looked at is
+  `llm_generated_unreviewed` (the maintainer, 2026-11-24): a model's output on a row no person
+  reviewed, whose validity is the tag's score on the gold set.
 
 ## SCImago Journal Rank (SJR): D6 of P15, settled by P18
 **What the list takes from SJR.** The list includes every journal in SJR's "Communication"

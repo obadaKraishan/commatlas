@@ -109,6 +109,16 @@ The topic indicators have 289 to 294 agreed works each (`identity` 289, `rhetori
    set-up. For the 294 gold works, the batch's tags are compared with the gold run's, as a
    check that the model gives the same codes twice (alpha and percent agreement).
 
+## 4a. If the frozen model is retired
+Added on 2026-11-24, before any gold run.
+- **The successor is frozen on the pilot.** Its prompt and settings are developed on the
+  pilot's 29 works only, and frozen in a new freeze file.
+- **It is scored once on the gold set**, by this plan, and reported as a separate test beside
+  the first model's score. It never replaces that score.
+- **Every row keeps the model that made it.** The tags already released are not re-coded and
+  not relabelled. A monthly update coded by the successor carries the successor's model and
+  provenance, and its reliability is the successor's gold score.
+
 ## 5. Prevalence
 Prevalence estimates are corrected later with reliacode's prediction-powered inference, its
 next module (from 2026-12-01). The inputs are:

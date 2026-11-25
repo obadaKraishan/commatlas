@@ -6,6 +6,35 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added (the tagging pilot, 2026-11-24)
+- **`commatlas score`**: tagging runs against reference codes, by the validation plan.
+  - **Per tag:** reliacode's alpha and kappa with intervals, percent agreement, works, counts,
+    missing codes, and the verdict at alpha 0.70 (fewer than 5 positives is "not validated").
+  - **For several runs:** each pair's cells where only one matches the reference, and their
+    agreement with each other.
+  - **For each run:** its breaks of the cross-variable rules, and its calls, tokens and rate.
+  - **The reference** is the gold standard's files, or for development the pilot's sheets with
+    their consensus.
+- **`kaggle/tag/`**: a private Kaggle script kernel that runs an open model with vLLM on T4 x2
+  and tags with `commatlas.tagging`. Its build puts the wheels, codebook, ids and settings into
+  a gitignored folder, and the tracked files hold code only.
+- **`commatlas tag` additions:**
+  - **Context:** a call that cannot fit the server's context (`--context-tokens`, counted with
+    the model's tokenizer or bounded by bytes) is refused and counted, never truncated.
+  - **Workers:** `--workers N`, with an exact budget for calls in flight.
+  - **The key:** `--load-secret` loads the named key into the run's own process only.
+  - **Model and server:** `--no-temperature`, for a model that refuses the field (Claude Haiku
+    5.5); `--model-revision`, `--server-json`.
+  - **Inputs and outputs:** `--units`, `--run-dir`.
+- **Provenance `llm_generated_unreviewed`** (accepted): a model's output on a row no person
+  reviewed, whose validity is the tag's score on the gold set.
+- **Docs:**
+  - the pilot's table and measured costs, and the rule for the freeze, in
+    `docs/tagging-model-options.md`;
+  - what happens if the frozen model is retired, in `docs/validation-plan.md`;
+  - Anthropic's terms as the exception, in `docs/licenses.md`;
+  - where the texts were processed, in the data card.
+
 ### Changed (reliacode's reliability, 2026-11-24)
 - **reliacode is pinned to commit `60410f5`**, which adds its reliability module
   (`read_codes`, `variable_reliability`, `codebook_reliability`) to `code()`, the ledger and the
