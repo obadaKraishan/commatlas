@@ -14,6 +14,11 @@ All notable changes to this project are recorded here. The format follows
   that left the field out is retired.
 
 ### Added (one call per work, 2026-11-25)
+- **The rule for the choice between Haiku 5.5 and gpt-oss-120b,** fixed before the pilot's
+  runs in `docs/tagging-model-options.md`, with gpt-oss's provider (Parasail, through
+  OpenRouter) chosen by reading its terms. gpt-oss's temperature is left out, as OpenAI
+  recommends 1.0, instead of the 0 planned earlier. The dated endpoint listing is kept in
+  `data/evidence/`.
 - **The cross-variable rules as reliacode `Rule`s** (`coding.cross_variable_rules`): seven
   sentences in codebook 1.0's own words, with exactly the checks of `coding.rule_problems`
   (tested on a seeded draw of 20,000 rows). No rule is new. The unit prompt's hash is pinned in
