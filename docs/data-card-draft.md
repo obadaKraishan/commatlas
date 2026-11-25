@@ -293,6 +293,8 @@ A work's title and abstract are sent to a model only to tag it. Where each went:
 | The 29 pilot works (the development set) | Claude Haiku 5.5, through Anthropic's API | 2026-11-24 |
 | The 29 pilot works, one call per work | Claude Haiku 5.5, through Anthropic's API (its OpenAI-compatible endpoint), twice | 2026-11-25 |
 | The 29 pilot works, one call per work | gpt-oss-120b through OpenRouter, served only by Parasail (`parasail/fp4`), twice. Every request required OpenRouter's data-collection setting "deny" and zero data retention, with no fallback to another provider. The terms were read on 2026-11-25: Parasail's privacy policy (8 September 2026) and terms (10 November 2025), and OpenRouter's privacy policy (31 August 2026); see [licenses.md](licenses.md) | 2026-11-25 |
+| The 29 pilot works, one call per work | Claude Haiku 5.5, through Anthropic's own Messages API by Message Batches (runs c and d), twice. Anthropic's batch page: "Batch results are available for 29 days after creation." | 2026-11-25 |
+| The 294 gold works (titles and abstracts), one call per work, once | Claude Haiku 5.5, through Anthropic's own Messages API by Message Batches, under the frozen set-up (`data/gold/freeze_2026-11-25.json`). The terms are in [licenses.md](licenses.md), read on 2026-11-24 and 2026-11-25 | 2026-11-25 |
 | The 29 pilot works and the 294 gold works (ids, titles, abstracts only) | A private Kaggle dataset, read by a private Kaggle kernel that runs the open models on Kaggle's GPUs. Nothing the kernel reads or writes is public, and its logs hold no title or abstract | 2026-11-24 |
 | The rest of the population | Nowhere yet; only with the maintainer's approval, when the population is tagged | |
 
