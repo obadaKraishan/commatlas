@@ -1,0 +1,159 @@
+{
+  "method_computational": {
+    "works_compared": 292,
+    "both_present": 7,
+    "gold_only": 5,
+    "model_only": 1,
+    "where_gold_only_the_model_marked": {
+      "method_secondary_archival": 3,
+      "method_experiment": 1,
+      "method_case_study": 1
+    },
+    "where_model_only_the_gold_marked": {},
+    "model_primary_method_where_gold_only": {
+      "secondary_archival": 3,
+      "experiment": 1,
+      "case_study": 1
+    }
+  },
+  "method_case_study": {
+    "works_compared": 287,
+    "both_present": 22,
+    "gold_only": 9,
+    "model_only": 10,
+    "where_gold_only_the_model_marked": {
+      "method_other": 2,
+      "method_rhetorical_critical_textual": 2,
+      "method_manual_content_analysis": 1,
+      "method_survey": 1
+    },
+    "where_model_only_the_gold_marked": {
+      "method_rhetorical_critical_textual": 5,
+      "method_interviews_focus_groups": 3,
+      "method_ethnography_observation": 2,
+      "method_manual_content_analysis": 2
+    },
+    "model_primary_method_where_gold_only": {
+      "theoretical": 2,
+      "other": 2,
+      "rhetorical_critical_textual": 2
+    }
+  },
+  "method_secondary_archival": {
+    "works_compared": 291,
+    "both_present": 21,
+    "gold_only": 8,
+    "model_only": 10,
+    "where_gold_only_the_model_marked": {
+      "method_rhetorical_critical_textual": 3,
+      "method_survey": 3,
+      "method_manual_content_analysis": 1,
+      "method_case_study": 1
+    },
+    "where_model_only_the_gold_marked": {
+      "method_rhetorical_critical_textual": 3,
+      "method_case_study": 3,
+      "method_computational": 2,
+      "method_manual_content_analysis": 2
+    },
+    "model_primary_method_where_gold_only": {
+      "rhetorical_critical_textual": 3,
+      "survey": 3,
+      "manual_content_analysis": 1
+    }
+  },
+  "method_other": {
+    "works_compared": 294,
+    "both_present": 2,
+    "gold_only": 0,
+    "model_only": 9,
+    "where_gold_only_the_model_marked": {},
+    "where_model_only_the_gold_marked": {
+      "method_ethnography_observation": 5,
+      "method_rhetorical_critical_textual": 3,
+      "method_case_study": 2,
+      "method_experiment": 1
+    },
+    "model_primary_method_where_gold_only": {}
+  },
+  "topic_media_effects": {
+    "works_compared": 294,
+    "both_present": 17,
+    "gold_only": 2,
+    "model_only": 14,
+    "where_gold_only_the_model_marked": {
+      "topic_technology": 2,
+      "topic_health": 1,
+      "topic_industries_policy": 1,
+      "topic_interpersonal": 1
+    },
+    "where_model_only_the_gold_marked": {
+      "topic_technology": 7,
+      "topic_health": 4,
+      "topic_strategic": 4,
+      "topic_interpersonal": 3
+    }
+  },
+  "topic_global": {
+    "works_compared": 294,
+    "both_present": 18,
+    "gold_only": 7,
+    "model_only": 12,
+    "where_gold_only_the_model_marked": {
+      "topic_journalism": 3,
+      "topic_not_communication": 2,
+      "topic_intercultural_intergroup": 2,
+      "topic_history": 2
+    },
+    "where_model_only_the_gold_marked": {
+      "topic_journalism": 4,
+      "topic_industries_policy": 4,
+      "topic_visual_film": 4,
+      "topic_history": 4
+    }
+  },
+  "topic_theory_critique": {
+    "works_compared": 294,
+    "both_present": 21,
+    "gold_only": 6,
+    "model_only": 17,
+    "where_gold_only_the_model_marked": {
+      "topic_technology": 5,
+      "topic_media_effects": 2,
+      "topic_industries_policy": 2,
+      "topic_identity": 1
+    },
+    "where_model_only_the_gold_marked": {
+      "topic_identity": 5,
+      "topic_visual_film": 5,
+      "topic_rhetoric": 4,
+      "topic_technology": 4
+    }
+  },
+  "topic_other": {
+    "works_compared": 294,
+    "both_present": 0,
+    "gold_only": 0,
+    "model_only": 9,
+    "where_gold_only_the_model_marked": {},
+    "where_model_only_the_gold_marked": {
+      "topic_technology": 3,
+      "topic_language_discourse": 2,
+      "topic_methods": 2,
+      "topic_organizational": 2
+    }
+  },
+  "topic_not_communication": {
+    "works_compared": 294,
+    "both_present": 2,
+    "gold_only": 0,
+    "model_only": 8,
+    "where_gold_only_the_model_marked": {},
+    "where_model_only_the_gold_marked": {
+      "topic_technology": 5,
+      "topic_organizational": 3,
+      "topic_global": 2,
+      "topic_methods": 2
+    }
+  }
+}

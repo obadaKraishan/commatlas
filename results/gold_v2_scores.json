@@ -1,0 +1,1480 @@
+{
+  "reference": {
+    "kind": "gold standard (the cells on which the two coders agree)",
+    "works": 294,
+    "cells_without_a_reference_code": 104,
+    "codebook": "sha256:3741e213cb94bebaced3a1645ce1cd10626b82058862e31282195b6e08616d8a"
+  },
+  "runs": {
+    "gold-v2-claude-haiku-5-5": {
+      "record": {
+        "run_id": "gold-v2-claude-haiku-5-5",
+        "model": "claude-haiku-5-5",
+        "model_revision": null,
+        "recipe": "per_unit",
+        "unit_prompt": {
+          "hash": "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea",
+          "version": 1,
+          "rules": [
+            [
+              "secondary_topic_1 must differ from primary_topic. Code none when there is no further topic.",
+              [
+                "primary_topic",
+                "secondary_topic_1"
+              ]
+            ],
+            [
+              "secondary_topic_2 must differ from primary_topic and from secondary_topic_1. Code none when there is no third topic.",
+              [
+                "primary_topic",
+                "secondary_topic_1",
+                "secondary_topic_2"
+              ]
+            ],
+            [
+              "Code secondary_topic_2 only when secondary_topic_1 is not none.",
+              [
+                "secondary_topic_1",
+                "secondary_topic_2"
+              ]
+            ],
+            [
+              "When primary_topic is not_communication, code both secondary topics as none.",
+              [
+                "primary_topic",
+                "secondary_topic_1",
+                "secondary_topic_2"
+              ]
+            ],
+            [
+              "Code primary_method as theoretical if and only if empirical is not_empirical.",
+              [
+                "empirical",
+                "primary_method"
+              ]
+            ],
+            [
+              "Code primary_method as mixed_methods only when at least two method flags are present.",
+              [
+                "primary_method",
+                "method_survey",
+                "method_experiment",
+                "method_manual_content_analysis",
+                "method_computational",
+                "method_interviews_focus_groups",
+                "method_ethnography_observation",
+                "method_case_study",
+                "method_rhetorical_critical_textual",
+                "method_meta_analysis_review",
+                "method_secondary_archival",
+                "method_other"
+              ]
+            ],
+            [
+              "When primary_method is not theoretical or mixed_methods, code one of the methods whose flag is present: the one that produces the main findings.",
+              [
+                "primary_method",
+                "method_survey",
+                "method_experiment",
+                "method_manual_content_analysis",
+                "method_computational",
+                "method_interviews_focus_groups",
+                "method_ethnography_observation",
+                "method_case_study",
+                "method_rhetorical_critical_textual",
+                "method_meta_analysis_review",
+                "method_secondary_archival",
+                "method_other"
+              ]
+            ]
+          ]
+        },
+        "temperature": null,
+        "seed": null,
+        "max_tokens": 4000,
+        "workers": 1,
+        "works": 294,
+        "codes": 4704,
+        "missing": 0,
+        "refused": 0,
+        "calls": 295,
+        "asked_again": 1,
+        "second_asks": 1,
+        "failed": 0,
+        "finish_reasons": {
+          "end_turn": 295
+        },
+        "cut_off_by_the_limit": 0,
+        "input_tokens": 5112780,
+        "output_tokens": 170049,
+        "reasoning_tokens": 106310,
+        "answers_reporting_reasoning": 295,
+        "input_tokens_per_work": 17390.4,
+        "output_tokens_per_work": 578.4,
+        "reasoning_tokens_per_work": 361.6,
+        "applied_settings": [
+          {
+            "api_version": "2026-10-21",
+            "cache": "1h",
+            "effort": "medium",
+            "endpoint": "https://api.anthropic.com/v1/messages/batches",
+            "extra_body": {},
+            "max_tokens": 4000,
+            "seed": null,
+            "structured_output": true,
+            "temperature": null,
+            "thinking": {
+              "display": "omitted",
+              "type": "adaptive"
+            },
+            "calls": 295
+          },
+          {
+            "api_version": "2026-10-21",
+            "cache": "1h",
+            "effort": "medium",
+            "endpoint": "https://api.anthropic.com/v1/messages",
+            "extra_body": {},
+            "max_tokens": 4000,
+            "seed": null,
+            "structured_output": true,
+            "temperature": null,
+            "thinking": {
+              "display": "omitted",
+              "type": "adaptive"
+            },
+            "calls": 2
+          }
+        ],
+        "cost": 0.074219645,
+        "served_by": {},
+        "cached_prompt_tokens": 0,
+        "ask_problems": {
+          "rule 7 is broken": 1
+        },
+        "seconds": 496.1,
+        "first_to_last_call_seconds": 492.36132,
+        "calls_per_second": 0.599,
+        "route": "batches",
+        "prices_read_on": "2026-11-25",
+        "coding_calls": {
+          "calls": 295,
+          "read_the_cache": 295,
+          "wrote_the_cache": 0,
+          "read_and_wrote": 0,
+          "neither": 0,
+          "failed": 0,
+          "tokens": {
+            "plain_input": 112235,
+            "cache_write": 0,
+            "cache_read": 5000545,
+            "output": 170049,
+            "thinking": 106310
+          },
+          "tokens_per_call": {
+            "plain_input": 380.5,
+            "cache_write": 0.0,
+            "cache_read": 16951.0,
+            "output": 576.4,
+            "thinking": 360.4
+          },
+          "cost": 0.073126725,
+          "cost_per_call": 0.0002478872033898305,
+          "largest_prompt": 18508,
+          "largest_completion": 1112
+        },
+        "warm_up_calls": {
+          "calls": 2,
+          "read_the_cache": 2,
+          "wrote_the_cache": 0,
+          "read_and_wrote": 0,
+          "neither": 0,
+          "failed": 0,
+          "tokens": {
+            "plain_input": 2454,
+            "cache_write": 0,
+            "cache_read": 33902,
+            "output": 1017,
+            "thinking": 596
+          },
+          "tokens_per_call": {
+            "plain_input": 1227.0,
+            "cache_write": 0.0,
+            "cache_read": 16951.0,
+            "output": 508.5,
+            "thinking": 298.0
+          },
+          "cost": 0.00109292,
+          "cost_per_call": 0.00054646,
+          "largest_prompt": 18178,
+          "largest_completion": 517
+        },
+        "warm_ups": [
+          {
+            "phase": "first",
+            "ask": 1,
+            "requests_in_round": 294,
+            "text_characters": 4701,
+            "prompt_tokens": 18178,
+            "completion_tokens": 517,
+            "reasoning_tokens": 305,
+            "cache_write_tokens": 0,
+            "cache_read_tokens": 16951,
+            "finish_reason": "end_turn",
+            "cost": 0.00055071
+          },
+          {
+            "phase": "first",
+            "ask": 2,
+            "requests_in_round": 1,
+            "text_characters": 4701,
+            "prompt_tokens": 18178,
+            "completion_tokens": 500,
+            "reasoning_tokens": 291,
+            "cache_write_tokens": 0,
+            "cache_read_tokens": 16951,
+            "finish_reason": "end_turn",
+            "cost": 0.00054221
+          }
+        ],
+        "batches": [
+          {
+            "batch": 1,
+            "phase": "first",
+            "ask": 1,
+            "requests": 294,
+            "succeeded": 294,
+            "errored": 0,
+            "expired": 0,
+            "canceled": 0,
+            "seconds_from_creation_to_end": 353.741472,
+            "worst_case_cost": 0.5724327,
+            "calls": 294,
+            "read_the_cache": 294,
+            "wrote_the_cache": 0,
+            "read_and_wrote": 0,
+            "neither": 0,
+            "failed": 0,
+            "tokens": {
+              "plain_input": 111459,
+              "cache_write": 0,
+              "cache_read": 4983594,
+              "output": 169641,
+              "thinking": 106112
+            },
+            "tokens_per_call": {
+              "plain_input": 379.1,
+              "cache_write": 0.0,
+              "cache_read": 16951.0,
+              "output": 577.0,
+              "thinking": 360.9
+            },
+            "cost": 0.07290117,
+            "cost_per_call": 0.00024796316326530614,
+            "largest_prompt": 18508,
+            "largest_completion": 1112
+          },
+          {
+            "batch": 2,
+            "phase": "first",
+            "ask": 2,
+            "requests": 1,
+            "succeeded": 1,
+            "errored": 0,
+            "expired": 0,
+            "canceled": 0,
+            "seconds_from_creation_to_end": 106.859454,
+            "worst_case_cost": 0.0021288,
+            "calls": 1,
+            "read_the_cache": 1,
+            "wrote_the_cache": 0,
+            "read_and_wrote": 0,
+            "neither": 0,
+            "failed": 0,
+            "tokens": {
+              "plain_input": 776,
+              "cache_write": 0,
+              "cache_read": 16951,
+              "output": 408,
+              "thinking": 198
+            },
+            "tokens_per_call": {
+              "plain_input": 776.0,
+              "cache_write": 0.0,
+              "cache_read": 16951.0,
+              "output": 408.0,
+              "thinking": 198.0
+            },
+            "cost": 0.000225555,
+            "cost_per_call": 0.000225555,
+            "largest_prompt": 17727,
+            "largest_completion": 408
+          }
+        ],
+        "resubmissions": 0,
+        "largest_completion_past_the_warm_up": 595,
+        "largest_prompt_past_the_warm_up": 330
+      },
+      "score": {
+        "works": 294,
+        "bar": 0.7,
+        "seed": 20261124,
+        "resamples": 2000,
+        "variables": [
+          {
+            "tag": "primary_topic",
+            "works": 280,
+            "percent": 78.21428571428571,
+            "alpha": 0.7702672658308013,
+            "alpha_low": 0.7167860134833762,
+            "alpha_high": 0.8217937560715648,
+            "kappa": 0.7700716170373162,
+            "kappa_low": 0.7167234298644988,
+            "kappa_high": 0.8216445698037044,
+            "missing": 0,
+            "either_present": null,
+            "counts": {
+              "model": {
+                "political": 18,
+                "journalism": 18,
+                "media_effects": 4,
+                "health": 21,
+                "interpersonal": 13,
+                "organizational": 6,
+                "strategic": 17,
+                "technology": 15,
+                "intercultural_intergroup": 2,
+                "identity": 20,
+                "language_discourse": 15,
+                "rhetoric": 8,
+                "education": 18,
+                "children_youth": 2,
+                "popular_culture": 8,
+                "visual_film": 18,
+                "industries_policy": 17,
+                "global": 4,
+                "history": 9,
+                "theory_critique": 13,
+                "environment_science": 11,
+                "methods": 8,
+                "other": 5,
+                "not_communication": 10
+              },
+              "reference": {
+                "political": 18,
+                "journalism": 19,
+                "media_effects": 5,
+                "health": 21,
+                "interpersonal": 12,
+                "organizational": 10,
+                "strategic": 21,
+                "technology": 14,
+                "intercultural_intergroup": 3,
+                "identity": 15,
+                "language_discourse": 15,
+                "rhetoric": 9,
+                "education": 19,
+                "children_youth": 4,
+                "popular_culture": 12,
+                "visual_film": 22,
+                "industries_policy": 22,
+                "global": 2,
+                "history": 5,
+                "theory_critique": 7,
+                "environment_science": 13,
+                "methods": 10,
+                "other": 0,
+                "not_communication": 2
+              }
+            },
+            "verdict": "passes"
+          },
+          {
+            "tag": "secondary_topic_1",
+            "works": 273,
+            "percent": 57.875457875457876,
+            "alpha": 0.5433282571788726,
+            "alpha_low": 0.4798668118017147,
+            "alpha_high": 0.6064240297278958,
+            "kappa": 0.5434517057848355,
+            "kappa_low": 0.4810100392129685,
+            "kappa_high": 0.6065371939857902,
+            "missing": 0,
+            "either_present": null,
+            "counts": {
+              "model": {
+                "none": 32,
+                "political": 17,
+                "journalism": 11,
+                "media_effects": 12,
+                "health": 7,
+                "interpersonal": 5,
+                "organizational": 7,
+                "strategic": 9,
+                "technology": 51,
+                "intercultural_intergroup": 12,
+                "identity": 12,
+                "language_discourse": 4,
+                "rhetoric": 5,
+                "education": 12,
+                "children_youth": 3,
+                "popular_culture": 16,
+                "visual_film": 10,
+                "industries_policy": 11,
+                "global": 10,
+                "history": 11,
+                "theory_critique": 11,
+                "environment_science": 3,
+                "methods": 0,
+                "other": 2
+              },
+              "reference": {
+                "none": 18,
+                "political": 17,
+                "journalism": 12,
+                "media_effects": 10,
+                "health": 3,
+                "interpersonal": 9,
+                "organizational": 7,
+                "strategic": 6,
+                "technology": 61,
+                "intercultural_intergroup": 10,
+                "identity": 25,
+                "language_discourse": 6,
+                "rhetoric": 5,
+                "education": 8,
+                "children_youth": 5,
+                "popular_culture": 15,
+                "visual_film": 9,
+                "industries_policy": 8,
+                "global": 7,
+                "history": 14,
+                "theory_critique": 12,
+                "environment_science": 4,
+                "methods": 2,
+                "other": 0
+              }
+            },
+            "verdict": "diagnostic"
+          },
+          {
+            "tag": "secondary_topic_2",
+            "works": 277,
+            "percent": 60.64981949458484,
+            "alpha": 0.3838345634085008,
+            "alpha_low": 0.3068444417038881,
+            "alpha_high": 0.4611429587301052,
+            "kappa": 0.39168714993754283,
+            "kappa_low": 0.3193837054952152,
+            "kappa_high": 0.4659970494823714,
+            "missing": 0,
+            "either_present": null,
+            "counts": {
+              "model": {
+                "none": 139,
+                "political": 10,
+                "journalism": 5,
+                "media_effects": 14,
+                "health": 2,
+                "interpersonal": 5,
+                "organizational": 3,
+                "strategic": 2,
+                "technology": 18,
+                "intercultural_intergroup": 8,
+                "identity": 10,
+                "language_discourse": 0,
+                "rhetoric": 2,
+                "education": 2,
+                "children_youth": 2,
+                "popular_culture": 3,
+                "visual_film": 5,
+                "industries_policy": 10,
+                "global": 13,
+                "history": 10,
+                "theory_critique": 11,
+                "environment_science": 1,
+                "methods": 2,
+                "other": 0
+              },
+              "reference": {
+                "none": 189,
+                "political": 6,
+                "journalism": 3,
+                "media_effects": 3,
+                "health": 4,
+                "interpersonal": 2,
+                "organizational": 3,
+                "strategic": 1,
+                "technology": 13,
+                "intercultural_intergroup": 2,
+                "identity": 2,
+                "language_discourse": 3,
+                "rhetoric": 3,
+                "education": 4,
+                "children_youth": 2,
+                "popular_culture": 2,
+                "visual_film": 2,
+                "industries_policy": 3,
+                "global": 15,
+                "history": 7,
+                "theory_critique": 7,
+                "environment_science": 0,
+                "methods": 1,
+                "other": 0
+              }
+            },
+            "verdict": "diagnostic"
+          },
+          {
+            "tag": "empirical",
+            "works": 291,
+            "percent": 94.84536082474227,
+            "alpha": 0.8355567296262053,
+            "alpha_low": 0.7478071757776756,
+            "alpha_high": 0.9117119088461246,
+            "kappa": 0.835425856803529,
+            "kappa_low": 0.7477823614764012,
+            "kappa_high": 0.9116193156254851,
+            "missing": 0,
+            "either_present": null,
+            "counts": {
+              "model": {
+                "empirical": 231,
+                "not_empirical": 60
+              },
+              "reference": {
+                "empirical": 238,
+                "not_empirical": 53
+              }
+            },
+            "verdict": "passes"
+          },
+          {
+            "tag": "primary_method",
+            "works": 268,
+            "percent": 81.71641791044776,
+            "alpha": 0.7902699329567819,
+            "alpha_low": 0.733920380486209,
+            "alpha_high": 0.8437672149059161,
+            "kappa": 0.7900861586662191,
+            "kappa_low": 0.7340198594128645,
+            "kappa_high": 0.8436234626089149,
+            "missing": 0,
+            "either_present": null,
+            "counts": {
+              "model": {
+                "survey": 41,
+                "experiment": 15,
+                "manual_content_analysis": 24,
+                "computational": 7,
+                "interviews_focus_groups": 19,
+                "ethnography_observation": 5,
+                "case_study": 16,
+                "rhetorical_critical_textual": 51,
+                "meta_analysis_review": 4,
+                "secondary_archival": 14,
+                "mixed_methods": 5,
+                "theoretical": 60,
+                "other": 7
+              },
+              "reference": {
+                "survey": 34,
+                "experiment": 19,
+                "manual_content_analysis": 24,
+                "computational": 9,
+                "interviews_focus_groups": 17,
+                "ethnography_observation": 7,
+                "case_study": 20,
+                "rhetorical_critical_textual": 56,
+                "meta_analysis_review": 6,
+                "secondary_archival": 10,
+                "mixed_methods": 11,
+                "theoretical": 53,
+                "other": 2
+              }
+            },
+            "verdict": "passes"
+          },
+          {
+            "tag": "method_survey",
+            "works": 292,
+            "percent": 98.63013698630137,
+            "alpha": 0.9475483580746739,
+            "alpha_low": 0.8910992808443075,
+            "alpha_high": 0.9885814218303195,
+            "kappa": 0.9474772911233025,
+            "kappa_low": 0.8910752587895179,
+            "kappa_high": 0.9885620599563686,
+            "missing": 0,
+            "either_present": 47,
+            "counts": {
+              "model": {
+                "present": 47,
+                "absent": 245
+              },
+              "reference": {
+                "present": 43,
+                "absent": 249
+              }
+            },
+            "verdict": "passes"
+          },
+          {
+            "tag": "method_experiment",
+            "works": 294,
+            "percent": 99.31972789115646,
+            "alpha": 0.9464416058394161,
+            "alpha_low": 0.8528576203208557,
+            "alpha_high": 1.0,
+            "kappa": 0.946360153256705,
+            "kappa_low": 0.8528282996829635,
+            "kappa_high": 1.0,
+            "missing": 0,
+            "either_present": 21,
+            "counts": {
+              "model": {
+                "present": 19,
+                "absent": 275
+              },
+              "reference": {
+                "present": 21,
+                "absent": 273
+              }
+            },
+            "verdict": "passes"
+          },
+          {
+            "tag": "method_manual_content_analysis",
+            "works": 290,
+            "percent": 96.55172413793103,
+            "alpha": 0.8246729651162791,
+            "alpha_low": 0.7027113138273454,
+            "alpha_high": 0.9210741548527808,
+            "kappa": 0.8243914254571878,
+            "kappa_low": 0.7025111901755997,
+            "kappa_high": 0.9209381101805596,
+            "missing": 0,
+            "either_present": 37,
+            "counts": {
+              "model": {
+                "present": 31,
+                "absent": 259
+              },
+              "reference": {
+                "present": 33,
+                "absent": 257
+              }
+            },
+            "verdict": "passes"
+          },
+          {
+            "tag": "method_computational",
+            "works": 292,
+            "percent": 97.94520547945206,
+            "alpha": 0.6898936170212766,
+            "alpha_low": 0.3797872340425532,
+            "alpha_high": 0.9075043630017452,
+            "kappa": 0.6898016997167139,
+            "kappa_low": 0.382228490832158,
+            "kappa_high": 0.9073604060913706,
+            "missing": 0,
+            "either_present": 13,
+            "counts": {
+              "model": {
+                "present": 8,
+                "absent": 284
+              },
+              "reference": {
+                "present": 12,
+                "absent": 280
+              }
+            },
+            "verdict": "fails"
+          },
+          {
+            "tag": "method_interviews_focus_groups",
+            "works": 294,
+            "percent": 98.9795918367347,
+            "alpha": 0.9495516658549861,
+            "alpha_low": 0.8819464693772245,
+            "alpha_high": 1.0,
+            "kappa": 0.949467170849089,
+            "kappa_low": 0.8817585371634847,
+            "kappa_high": 1.0,
+            "missing": 0,
+            "either_present": 35,
+            "counts": {
+              "model": {
+                "present": 33,
+                "absent": 261
+              },
+              "reference": {
+                "present": 34,
+                "absent": 260
+              }
+            },
+            "verdict": "passes"
+          },
+          {
+            "tag": "method_ethnography_observation",
+            "works": 294,
+            "percent": 97.61904761904762,
+            "alpha": 0.7756483756483756,
+            "alpha_low": 0.5832435955016602,
+            "alpha_high": 0.9177525570968194,
+            "kappa": 0.77586582443912,
+            "kappa_low": 0.5863440587583616,
+            "kappa_high": 0.9176470588235294,
+            "missing": 0,
+            "either_present": 20,
+            "counts": {
+              "model": {
+                "present": 13,
+                "absent": 281
+              },
+              "reference": {
+                "present": 20,
+                "absent": 274
+              }
+            },
+            "verdict": "passes, interval below 0.70"
+          },
+          {
+            "tag": "method_case_study",
+            "works": 287,
+            "percent": 93.37979094076655,
+            "alpha": 0.6618208927406579,
+            "alpha_low": 0.500712927756654,
+            "alpha_high": 0.7889084165159832,
+            "kappa": 0.661241225072995,
+            "kappa_low": 0.5001583280557315,
+            "kappa_high": 0.7887323943661971,
+            "missing": 0,
+            "either_present": 41,
+            "counts": {
+              "model": {
+                "present": 32,
+                "absent": 255
+              },
+              "reference": {
+                "present": 31,
+                "absent": 256
+              }
+            },
+            "verdict": "fails"
+          },
+          {
+            "tag": "method_rhetorical_critical_textual",
+            "works": 289,
+            "percent": 93.0795847750865,
+            "alpha": 0.8018543956043956,
+            "alpha_low": 0.716322517207473,
+            "alpha_high": 0.8797916666666666,
+            "kappa": 0.801851217003771,
+            "kappa_low": 0.7177435963226826,
+            "kappa_high": 0.8796641736798956,
+            "missing": 0,
+            "either_present": 75,
+            "counts": {
+              "model": {
+                "present": 60,
+                "absent": 229
+              },
+              "reference": {
+                "present": 70,
+                "absent": 219
+              }
+            },
+            "verdict": "passes"
+          },
+          {
+            "tag": "method_meta_analysis_review",
+            "works": 294,
+            "percent": 99.31972789115646,
+            "alpha": 0.8301504629629629,
+            "alpha_low": 0.4904513888888889,
+            "alpha_high": 1.0,
+            "kappa": 0.8299595141700404,
+            "kappa_low": 0.49222797927461137,
+            "kappa_high": 1.0,
+            "missing": 0,
+            "either_present": 7,
+            "counts": {
+              "model": {
+                "present": 5,
+                "absent": 289
+              },
+              "reference": {
+                "present": 7,
+                "absent": 287
+              }
+            },
+            "verdict": "passes, interval below 0.70"
+          },
+          {
+            "tag": "method_secondary_archival",
+            "works": 291,
+            "percent": 93.81443298969072,
+            "alpha": 0.6660919540229885,
+            "alpha_low": 0.5029613056067386,
+            "alpha_high": 0.7989270204891824,
+            "kappa": 0.6655599540288597,
+            "kappa_low": 0.5023677979479084,
+            "kappa_high": 0.7986367354336228,
+            "missing": 0,
+            "either_present": 39,
+            "counts": {
+              "model": {
+                "present": 31,
+                "absent": 260
+              },
+              "reference": {
+                "present": 29,
+                "absent": 262
+              }
+            },
+            "verdict": "fails"
+          },
+          {
+            "tag": "method_other",
+            "works": 294,
+            "percent": 96.93877551020408,
+            "alpha": 0.29324414715719066,
+            "alpha_low": -0.019097222222222224,
+            "alpha_high": 0.615166083916084,
+            "kappa": 0.2996294335627316,
+            "kappa_low": 0.0,
+            "kappa_high": 0.6160208968219416,
+            "missing": 0,
+            "either_present": 11,
+            "counts": {
+              "model": {
+                "present": 11,
+                "absent": 283
+              },
+              "reference": {
+                "present": 2,
+                "absent": 292
+              }
+            },
+            "verdict": "fails"
+          }
+        ],
+        "topics": [
+          {
+            "tag": "topic_political",
+            "works": 292,
+            "percent": 95.20547945205479,
+            "alpha": 0.8339842160930763,
+            "alpha_low": 0.7388577827547592,
+            "alpha_high": 0.9117830561671153,
+            "kappa": 0.8337535583570557,
+            "kappa_low": 0.73885765158895,
+            "kappa_high": 0.911638686290467,
+            "missing": 0,
+            "either_present": 58,
+            "counts": {
+              "model": {
+                "present": 53,
+                "absent": 239
+              },
+              "reference": {
+                "present": 49,
+                "absent": 243
+              }
+            },
+            "verdict": "passes"
+          },
+          {
+            "tag": "topic_journalism",
+            "works": 293,
+            "percent": 97.61092150170649,
+            "alpha": 0.8931506849315068,
+            "alpha_low": 0.8059556641141402,
+            "alpha_high": 0.9650017143416927,
+            "kappa": 0.8929708292021082,
+            "kappa_low": 0.8056728494463892,
+            "kappa_high": 0.9649418882123622,
+            "missing": 0,
+            "either_present": 41,
+            "counts": {
+              "model": {
+                "present": 37,
+                "absent": 256
+              },
+              "reference": {
+                "present": 38,
+                "absent": 255
+              }
+            },
+            "verdict": "passes"
+          },
+          {
+            "tag": "topic_media_effects",
+            "works": 294,
+            "percent": 94.5578231292517,
+            "alpha": 0.6508550185873606,
+            "alpha_low": 0.4682000753728977,
+            "alpha_high": 0.796435011790817,
+            "kappa": 0.652122467090667,
+            "kappa_low": 0.4700501162549413,
+            "kappa_high": 0.7965397923875432,
+            "missing": 0,
+            "either_present": 33,
+            "counts": {
+              "model": {
+                "present": 31,
+                "absent": 263
+              },
+              "reference": {
+                "present": 19,
+                "absent": 275
+              }
+            },
+            "verdict": "fails"
+          },
+          {
+            "tag": "topic_health",
+            "works": 294,
+            "percent": 98.9795918367347,
+            "alpha": 0.9452203938159082,
+            "alpha_low": 0.8721809189037857,
+            "alpha_high": 1.0,
+            "kappa": 0.9451424306505785,
+            "kappa_low": 0.8721580320536713,
+            "kappa_high": 1.0,
+            "missing": 0,
+            "either_present": 32,
+            "counts": {
+              "model": {
+                "present": 32,
+                "absent": 262
+              },
+              "reference": {
+                "present": 29,
+                "absent": 265
+              }
+            },
+            "verdict": "passes"
+          },
+          {
+            "tag": "topic_interpersonal",
+            "works": 294,
+            "percent": 97.27891156462584,
+            "alpha": 0.8116476816942082,
+            "alpha_low": 0.6663911134073883,
+            "alpha_high": 0.9248559846383614,
+            "kappa": 0.8113268089202631,
+            "kappa_low": 0.6661574011162852,
+            "kappa_high": 0.9247311827956989,
+            "missing": 0,
+            "either_present": 27,
+            "counts": {
+              "model": {
+                "present": 23,
+                "absent": 271
+              },
+              "reference": {
+                "present": 23,
+                "absent": 271
+              }
+            },
+            "verdict": "passes, interval below 0.70"
+          },
+          {
+            "tag": "topic_organizational",
+            "works": 294,
+            "percent": 97.61904761904762,
+            "alpha": 0.8080892998925786,
+            "alpha_low": 0.6455314009661836,
+            "alpha_high": 0.9376725419409642,
+            "kappa": 0.8079865646575853,
+            "kappa_low": 0.6460603086503317,
+            "kappa_high": 0.9375666936737215,
+            "missing": 0,
+            "either_present": 23,
+            "counts": {
+              "model": {
+                "present": 17,
+                "absent": 277
+              },
+              "reference": {
+                "present": 22,
+                "absent": 272
+              }
+            },
+            "verdict": "passes, interval below 0.70"
+          },
+          {
+            "tag": "topic_strategic",
+            "works": 294,
+            "percent": 97.95918367346938,
+            "alpha": 0.8888257575757575,
+            "alpha_low": 0.7866428720518771,
+            "alpha_high": 0.9640009812339017,
+            "kappa": 0.8886363636363637,
+            "kappa_low": 0.7862862853400137,
+            "kappa_high": 0.963944076526858,
+            "missing": 0,
+            "either_present": 33,
+            "counts": {
+              "model": {
+                "present": 30,
+                "absent": 264
+              },
+              "reference": {
+                "present": 30,
+                "absent": 264
+              }
+            },
+            "verdict": "passes"
+          },
+          {
+            "tag": "topic_technology",
+            "works": 294,
+            "percent": 94.21768707482993,
+            "alpha": 0.8653578897659043,
+            "alpha_low": 0.7955758393002336,
+            "alpha_high": 0.9219414893617022,
+            "kappa": 0.8651739951443216,
+            "kappa_low": 0.7953098943668677,
+            "kappa_high": 0.9218135009209635,
+            "missing": 0,
+            "either_present": 100,
+            "counts": {
+              "model": {
+                "present": 89,
+                "absent": 205
+              },
+              "reference": {
+                "present": 94,
+                "absent": 200
+              }
+            },
+            "verdict": "passes"
+          },
+          {
+            "tag": "topic_intercultural_intergroup",
+            "works": 294,
+            "percent": 96.93877551020408,
+            "alpha": 0.7408642762544759,
+            "alpha_low": 0.5412433392539965,
+            "alpha_high": 0.8928832116788321,
+            "kappa": 0.741045214327657,
+            "kappa_low": 0.5430912687199774,
+            "kappa_high": 0.89272030651341,
+            "missing": 0,
+            "either_present": 23,
+            "counts": {
+              "model": {
+                "present": 22,
+                "absent": 272
+              },
+              "reference": {
+                "present": 15,
+                "absent": 279
+              }
+            },
+            "verdict": "passes, interval below 0.70"
+          },
+          {
+            "tag": "topic_identity",
+            "works": 289,
+            "percent": 95.8477508650519,
+            "alpha": 0.8451422436929683,
+            "alpha_low": 0.7526192370134875,
+            "alpha_high": 0.916195358308114,
+            "kappa": 0.844873859366613,
+            "kappa_low": 0.7526948661962266,
+            "kappa_high": 0.9160657902359259,
+            "missing": 0,
+            "either_present": 52,
+            "counts": {
+              "model": {
+                "present": 46,
+                "absent": 243
+              },
+              "reference": {
+                "present": 46,
+                "absent": 243
+              }
+            },
+            "verdict": "passes"
+          },
+          {
+            "tag": "topic_language_discourse",
+            "works": 294,
+            "percent": 97.95918367346938,
+            "alpha": 0.8528576203208557,
+            "alpha_low": 0.7046095008051529,
+            "alpha_high": 0.9547067901234568,
+            "kappa": 0.8528282996829635,
+            "kappa_low": 0.705587822952133,
+            "kappa_high": 0.9546366301496683,
+            "missing": 0,
+            "either_present": 25,
+            "counts": {
+              "model": {
+                "present": 19,
+                "absent": 275
+              },
+              "reference": {
+                "present": 25,
+                "absent": 269
+              }
+            },
+            "verdict": "passes"
+          },
+          {
+            "tag": "topic_rhetoric",
+            "works": 291,
+            "percent": 97.9381443298969,
+            "alpha": 0.8226495726495726,
+            "alpha_low": 0.652880218928606,
+            "alpha_high": 0.9456857062727868,
+            "kappa": 0.8224888165921106,
+            "kappa_low": 0.6527342580474076,
+            "kappa_high": 0.9455973079080202,
+            "missing": 0,
+            "either_present": 21,
+            "counts": {
+              "model": {
+                "present": 16,
+                "absent": 275
+              },
+              "reference": {
+                "present": 20,
+                "absent": 271
+              }
+            },
+            "verdict": "passes, interval below 0.70"
+          },
+          {
+            "tag": "topic_education",
+            "works": 294,
+            "percent": 98.9795918367347,
+            "alpha": 0.9467573696145125,
+            "alpha_low": 0.8704569005412696,
+            "alpha_high": 1.0,
+            "kappa": 0.946668279114766,
+            "kappa_low": 0.8702933169937946,
+            "kappa_high": 1.0,
+            "missing": 0,
+            "either_present": 33,
+            "counts": {
+              "model": {
+                "present": 32,
+                "absent": 262
+              },
+              "reference": {
+                "present": 31,
+                "absent": 263
+              }
+            },
+            "verdict": "passes"
+          },
+          {
+            "tag": "topic_children_youth",
+            "works": 294,
+            "percent": 98.63945578231292,
+            "alpha": 0.7711500974658869,
+            "alpha_low": 0.4868881118881119,
+            "alpha_high": 0.9507012681615856,
+            "kappa": 0.771117166212534,
+            "kappa_low": 0.4895833333333333,
+            "kappa_high": 0.9506214309707759,
+            "missing": 0,
+            "either_present": 11,
+            "counts": {
+              "model": {
+                "present": 7,
+                "absent": 287
+              },
+              "reference": {
+                "present": 11,
+                "absent": 283
+              }
+            },
+            "verdict": "passes, interval below 0.70"
+          },
+          {
+            "tag": "topic_popular_culture",
+            "works": 293,
+            "percent": 98.63481228668942,
+            "alpha": 0.92358934169279,
+            "alpha_low": 0.8383531362254767,
+            "alpha_high": 0.9836110440839033,
+            "kappa": 0.92346872143137,
+            "kappa_low": 0.8382339006912607,
+            "kappa_high": 0.9835834886949656,
+            "missing": 0,
+            "either_present": 31,
+            "counts": {
+              "model": {
+                "present": 28,
+                "absent": 265
+              },
+              "reference": {
+                "present": 30,
+                "absent": 263
+              }
+            },
+            "verdict": "passes"
+          },
+          {
+            "tag": "topic_visual_film",
+            "works": 294,
+            "percent": 97.61904761904762,
+            "alpha": 0.8880594981883565,
+            "alpha_low": 0.7921104966355191,
+            "alpha_high": 0.960593447905478,
+            "kappa": 0.8878718535469108,
+            "kappa_low": 0.7917620137299771,
+            "kappa_high": 0.9605316149818768,
+            "missing": 0,
+            "either_present": 39,
+            "counts": {
+              "model": {
+                "present": 36,
+                "absent": 258
+              },
+              "reference": {
+                "present": 35,
+                "absent": 259
+              }
+            },
+            "verdict": "passes"
+          },
+          {
+            "tag": "topic_industries_policy",
+            "works": 294,
+            "percent": 94.89795918367346,
+            "alpha": 0.7711500974658869,
+            "alpha_low": 0.6495559630875386,
+            "alpha_high": 0.8757839034884993,
+            "kappa": 0.7710518118575433,
+            "kappa_low": 0.6506916343841496,
+            "kappa_high": 0.8756657415371838,
+            "missing": 0,
+            "either_present": 45,
+            "counts": {
+              "model": {
+                "present": 41,
+                "absent": 253
+              },
+              "reference": {
+                "present": 34,
+                "absent": 260
+              }
+            },
+            "verdict": "passes, interval below 0.70"
+          },
+          {
+            "tag": "topic_global",
+            "works": 294,
+            "percent": 93.5374149659864,
+            "alpha": 0.6195463073511854,
+            "alpha_low": 0.45035002452401124,
+            "alpha_high": 0.7558655944698168,
+            "kappa": 0.6192229038854806,
+            "kappa_low": 0.4500120106414284,
+            "kappa_high": 0.7562741907169078,
+            "missing": 0,
+            "either_present": 37,
+            "counts": {
+              "model": {
+                "present": 30,
+                "absent": 264
+              },
+              "reference": {
+                "present": 25,
+                "absent": 269
+              }
+            },
+            "verdict": "fails"
+          },
+          {
+            "tag": "topic_history",
+            "works": 294,
+            "percent": 96.59863945578232,
+            "alpha": 0.8200049061695082,
+            "alpha_low": 0.7011552369354948,
+            "alpha_high": 0.9211868958109559,
+            "kappa": 0.8197866862817212,
+            "kappa_low": 0.7013459505311952,
+            "kappa_high": 0.921053690990762,
+            "missing": 0,
+            "either_present": 36,
+            "counts": {
+              "model": {
+                "present": 33,
+                "absent": 261
+              },
+              "reference": {
+                "present": 29,
+                "absent": 265
+              }
+            },
+            "verdict": "passes"
+          },
+          {
+            "tag": "topic_theory_critique",
+            "works": 294,
+            "percent": 92.17687074829932,
+            "alpha": 0.6028533607883513,
+            "alpha_low": 0.4398854961832061,
+            "alpha_high": 0.7345657667242984,
+            "kappa": 0.6035877594090749,
+            "kappa_low": 0.4431818181818182,
+            "kappa_high": 0.7346939617650051,
+            "missing": 0,
+            "either_present": 44,
+            "counts": {
+              "model": {
+                "present": 38,
+                "absent": 256
+              },
+              "reference": {
+                "present": 27,
+                "absent": 267
+              }
+            },
+            "verdict": "fails"
+          },
+          {
+            "tag": "topic_environment_science",
+            "works": 294,
+            "percent": 98.63945578231292,
+            "alpha": 0.8680305755395683,
+            "alpha_low": 0.7171538708641182,
+            "alpha_high": 0.9712071418060528,
+            "kappa": 0.8678354686446392,
+            "kappa_low": 0.7167630057803468,
+            "kappa_high": 0.9711595055915244,
+            "missing": 0,
+            "either_present": 18,
+            "counts": {
+              "model": {
+                "present": 15,
+                "absent": 279
+              },
+              "reference": {
+                "present": 17,
+                "absent": 277
+              }
+            },
+            "verdict": "passes"
+          },
+          {
+            "tag": "topic_methods",
+            "works": 294,
+            "percent": 97.95918367346938,
+            "alpha": 0.7398049645390071,
+            "alpha_low": 0.4868881118881119,
+            "alpha_high": 0.9196550780180673,
+            "kappa": 0.7394387001477105,
+            "kappa_low": 0.48951652486911007,
+            "kappa_high": 0.9195187548574467,
+            "missing": 0,
+            "either_present": 15,
+            "counts": {
+              "model": {
+                "present": 11,
+                "absent": 283
+              },
+              "reference": {
+                "present": 13,
+                "absent": 281
+              }
+            },
+            "verdict": "passes, interval below 0.70"
+          },
+          {
+            "tag": "topic_other",
+            "works": 294,
+            "percent": 96.93877551020408,
+            "alpha": -0.013816925734024179,
+            "alpha_low": -0.02443280977312391,
+            "alpha_high": -0.005136986301369863,
+            "kappa": 0.0,
+            "kappa_low": 0.0,
+            "kappa_high": 0.0,
+            "missing": 0,
+            "either_present": 9,
+            "counts": {
+              "model": {
+                "present": 9,
+                "absent": 285
+              },
+              "reference": {
+                "present": 0,
+                "absent": 294
+              }
+            },
+            "verdict": "fails"
+          },
+          {
+            "tag": "topic_not_communication",
+            "works": 294,
+            "percent": 97.27891156462584,
+            "alpha": 0.32060185185185186,
+            "alpha_low": -0.015570934256055362,
+            "alpha_high": 0.6585223967422921,
+            "kappa": 0.3256880733944954,
+            "kappa_low": 0.0,
+            "kappa_high": 0.6589327146171694,
+            "missing": 0,
+            "either_present": 10,
+            "counts": {
+              "model": {
+                "present": 10,
+                "absent": 284
+              },
+              "reference": {
+                "present": 2,
+                "absent": 292
+              }
+            },
+            "verdict": "fails"
+          }
+        ],
+        "verdicts": {
+          "diagnostic": 2,
+          "fails": 9,
+          "passes": 20,
+          "passes, interval below 0.70": 9
+        }
+      },
+      "rule_breaks": {
+        "works": 294,
+        "works_with_a_break": 0,
+        "by_rule": {}
+      },
+      "missing": {
+        "missing_codes_by_kind": {},
+        "works_missing_for_a_rule": 0,
+        "works_missing_by_rule": {}
+      },
+      "works_breaking_a_rule": 0,
+      "matches": {
+        "primary_topic": 219,
+        "secondary_topic_1": 158,
+        "secondary_topic_2": 168,
+        "empirical": 276,
+        "primary_method": 219,
+        "method_survey": 288,
+        "method_experiment": 292,
+        "method_manual_content_analysis": 280,
+        "method_computational": 286,
+        "method_interviews_focus_groups": 291,
+        "method_ethnography_observation": 287,
+        "method_case_study": 268,
+        "method_rhetorical_critical_textual": 269,
+        "method_meta_analysis_review": 292,
+        "method_secondary_archival": 273,
+        "method_other": 285
+      }
+    }
+  },
+  "pairs": {}
+}
