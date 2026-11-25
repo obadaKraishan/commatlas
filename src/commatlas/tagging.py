@@ -19,6 +19,23 @@ that would pass a limit on cost, tokens or calls. The backend is
 hosted service all run the same code; only ``--base-url``, ``--model`` and the name of the
 key's environment variable change. The key itself is never read here.
 
+**Anthropic's own API** (``backend="anthropic"``) is reliacode's ``AnthropicBackend``, with
+the prompt cache's time to live, the thinking setting and the effort sent as given and
+recorded. With ``route="batches"`` every work goes through the Message Batches API
+(``reliacode.code_in_batches``), one call per work, with the run's own state file
+(``batch_state.json``):
+- **A warm-up before each round.** Just before a round of batches is sent (the first asks,
+  the second asks, or the one resubmission), one synchronous call codes an invented text at
+  least as long as the run's longest text (``warm_up_text``), through the same backend and the
+  same system prompt. It writes the prompt cache, and it gives the ledger the size of a call,
+  from which reliacode keeps back the round's worst case. Its codes are discarded; its ledger
+  line is kept, and the run's start records name it as a warm-up.
+- **Requests that expire or fail** are sent again once, in the same run. A request that fails
+  again has no codes, and its rows say why.
+- **Resuming** is the same command again: the batches already sent are read again (Anthropic
+  keeps results for 29 days), nothing is sent or recorded twice, and only missing rows are
+  written.
+
 **How it runs.** A run lives in ``data/interim/tags/<run id>/`` (gitignored):
 - ``manifest.json``, written once at the start: the model, its license, the endpoint, the
   settings, the codebook hash, every variable's prompt hash and the works selected. A later
@@ -31,7 +48,10 @@ key's environment variable change. The key itself is never read here.
   codes, no work and variable is coded twice, and the hashes and the model are the manifest's.
 - ``invocations.jsonl``: one line per start, with the budget and what came of it: the counts,
   the ledger's cost, the kinds of problem behind every second ask (``AskProblems``), and who
-  served the answers, with the prompt tokens read from a cache (``ResponseTally``).
+  served the answers, with the prompt tokens read from a cache (``ResponseTally``). A batch
+  run adds a line per warm-up and per resubmission, and its ``end`` line lists every batch
+  (its requests, times and counts).
+- ``batch_state.json`` (batch runs only): reliacode's state file, ids and counts only.
 
 Within a part the works are coded one variable at a time, so consecutive calls share their
 system prompt and a server's prefix cache can reuse it. **Resuming** reads the parts, keeps
@@ -53,6 +73,7 @@ import hashlib
 import inspect
 import json
 import logging
+import re
 import threading
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
@@ -66,6 +87,7 @@ import httpx
 import pyarrow as pa
 import pyarrow.parquet as pq
 import reliacode
+from reliacode.anthropic_backend import API_VERSION as ANTHROPIC_API_VERSION
 from reliacode.coding import UNIT_PROMPT_VERSION, build_prompt, build_unit_prompt
 
 from commatlas import __version__
@@ -77,10 +99,17 @@ SELECTIONS = ("pilot", "gold", "population")
 #: One call per variable (reliacode's default), or one call per work for every variable, with
 #: the codebook's cross-variable rules (``coding.cross_variable_rules``).
 RECIPES = ("per_variable", "per_unit")
+#: An OpenAI-compatible endpoint, or Anthropic's own Messages API.
+BACKENDS = ("openai", "anthropic")
+#: One request at a time, or Anthropic's Message Batches API (one call per work only).
+ROUTES = ("sync", "batches")
 MANIFEST = "manifest.json"
 LEDGER = "ledger.jsonl"
 INVOCATIONS = "invocations.jsonl"
 PARTS = "parts"
+STATE = "batch_state.json"
+#: The id of a warm-up's invented text in the ledger (a work id is never like it).
+WARM_UP_ID = "warm-up"
 
 ROW_SCHEMA = pa.schema(
     [
@@ -134,9 +163,25 @@ FIXED = (
     "extra_body",
     "recipe",
     "unit_prompt",
+    "backend",
+    "route",
+    "cache",
+    "thinking",
+    "effort",
+    "api_version",
 )
 #: The value of a field that a manifest written before the field existed is read as having.
-FIXED_DEFAULTS: dict[str, Any] = {"extra_body": {}, "recipe": "per_variable", "unit_prompt": {}}
+FIXED_DEFAULTS: dict[str, Any] = {
+    "extra_body": {},
+    "recipe": "per_variable",
+    "unit_prompt": {},
+    "backend": "openai",
+    "route": "sync",
+    "cache": None,
+    "thinking": None,
+    "effort": None,
+    "api_version": None,
+}
 
 
 class TaggingError(RuntimeError):
@@ -304,14 +349,75 @@ class Settings:
     extra_body: Mapping[str, Any] = field(default_factory=dict)
     #: ``per_variable`` (one call per work and variable) or ``per_unit`` (one call per work).
     recipe: str = "per_variable"
+    #: ``openai`` (an OpenAI-compatible endpoint) or ``anthropic`` (Anthropic's Messages API).
+    backend: str = "openai"
+    #: ``sync`` (one request at a time) or ``batches`` (the Message Batches API).
+    route: str = "sync"
+    #: Anthropic only: the prompt cache's time to live (``5m``, ``1h``) or None for no caching;
+    #: the thinking setting, sent as given (None sends no field); the effort (None sends none);
+    #: the ``anthropic-version`` header.
+    cache: str | None = None
+    thinking: Mapping[str, Any] | None = None
+    effort: str | None = None
+    api_version: str | None = None
+    #: Seconds between two looks at a batch's state. Not fixed for a run.
+    poll_every: float = 60.0
+
+
+def check_settings(settings: Settings) -> None:
+    """Refuse settings that do not go together, before anything is written or sent."""
+    if settings.backend not in BACKENDS:
+        raise TaggingError(f"the backend is one of {', '.join(BACKENDS)}, not {settings.backend}")
+    if settings.route not in ROUTES:
+        raise TaggingError(f"the route is one of {', '.join(ROUTES)}, not {settings.route}")
+    anthropic_only = {
+        "cache": settings.cache,
+        "thinking": settings.thinking,
+        "effort": settings.effort,
+        "api_version": settings.api_version,
+    }
+    if settings.backend != "anthropic":
+        given = [name for name, value in anthropic_only.items() if value is not None]
+        if settings.route == "batches":
+            given.insert(0, "batches")
+        if given:
+            raise TaggingError(f"{', '.join(given)}: for Anthropic's own API only (--backend)")
+        return
+    if settings.max_tokens is None:
+        raise TaggingError("Anthropic's API needs a limit on each answer: give --max-tokens")
+    if settings.seed is not None:
+        raise TaggingError("Anthropic's API takes no seed: leave --seed out")
+    if settings.route == "batches":
+        if settings.recipe != "per_unit":
+            raise TaggingError("batches run one call per work only: use --recipe per_unit")
+        if settings.workers != 1:
+            raise TaggingError("batches need no workers: leave --workers at 1")
 
 
 def make_backend(settings: Settings, transport: Any = None) -> Any:
-    """reliacode's OpenAI-compatible backend. The key is read by reliacode, from the variable
-    named. With ``temperature=None`` reliacode leaves the field out of the request, for a model
-    that refuses it (Claude Haiku 5.5), and every response records it as None. ``extra_body``
-    is sent with every request and recorded in every ledger line. ``transport`` is an httpx
-    transport (tests pass a mock one; a run passes ``ResponseTally``)."""
+    """reliacode's backend for the settings: Anthropic's own (``AnthropicBackend``) or the
+    OpenAI-compatible one. The key is read by reliacode, from the variable named, and only
+    when a request is sent. With ``temperature=None`` reliacode leaves the field out of the
+    request, for a model that refuses it (Claude Haiku 5.5), and every response records it as
+    None. ``extra_body`` is sent with every request and recorded in every ledger line.
+    ``transport`` is an httpx transport (tests pass a mock one; a run passes
+    ``ResponseTally``)."""
+    check_settings(settings)
+    if settings.backend == "anthropic":
+        return reliacode.AnthropicBackend(
+            settings.model,
+            api_key_env=settings.api_key_env or "ANTHROPIC_API_KEY",
+            max_tokens=settings.max_tokens,
+            cache=settings.cache,
+            thinking=dict(settings.thinking) if settings.thinking is not None else None,
+            effort=settings.effort,
+            structured_output=settings.structured_output,
+            temperature=settings.temperature,
+            extra_body=dict(settings.extra_body) or None,
+            base_url=settings.base_url,
+            api_version=settings.api_version or ANTHROPIC_API_VERSION,
+            transport=transport,
+        )
     return reliacode.OpenAICompatibleBackend(
         settings.base_url,
         settings.model,
@@ -359,9 +465,14 @@ def manifest_for(
     names = variable_names(codebook, settings)
     if settings.recipe not in RECIPES:
         raise TaggingError(f"the recipe is one of {', '.join(RECIPES)}, not {settings.recipe}")
+    check_settings(settings)
     record = asdict(settings)
     record["variables"] = names
     record["extra_body"] = dict(settings.extra_body)
+    record["thinking"] = dict(settings.thinking) if settings.thinking is not None else None
+    if settings.backend == "anthropic":
+        # The header every request sends, recorded even when the backend's default is used.
+        record["api_version"] = settings.api_version or ANTHROPIC_API_VERSION
     if settings.recipe == "per_unit":
         # Every row of a work carries the unit prompt's hash: one prompt asks for them all.
         unit = unit_prompt(codebook, names)
@@ -974,6 +1085,9 @@ class Execution:
     started_utc: str
     ended_utc: str
     seconds: float
+    #: A batch run's batches (ids, asks, times, counts) and this start's warm-ups.
+    batches: list[dict[str, Any]] = field(default_factory=list)
+    warm_ups: list[dict[str, Any]] = field(default_factory=list)
 
 
 def execute(
@@ -989,14 +1103,31 @@ def execute(
     count_tokens: TokenCounter | None = None,
     on_part: Callable[[Path, int], None] | None = None,
     inner_transport: httpx.BaseTransport | None = None,
+    **batch_options: Any,
 ) -> Execution:
     """One start of a run, the same from the command line and from the Kaggle kernel: open
     (or resume) the run, code what is missing with a locked ledger, and record the start and
     its end in ``invocations.jsonl``. Counts only; no text is printed or written. A
     ``backend_factory`` that takes a ``transport`` gets a ``ResponseTally`` over
-    ``inner_transport`` (by default a real connection; tests pass a mock one)."""
+    ``inner_transport`` (by default a real connection; tests pass a mock one). A batch run
+    (``settings.route == "batches"``) goes to ``execute_batches``, with ``batch_options``."""
     import time
 
+    if settings.route == "batches":
+        return execute_batches(
+            codebook,
+            units,
+            run_dir,
+            manifest,
+            budget=budget,
+            prices=prices,
+            settings=settings,
+            backend_factory=backend_factory,
+            count_tokens=count_tokens,
+            on_part=on_part,
+            inner_transport=inner_transport,
+            **batch_options,
+        )
     manifest = open_run(run_dir, manifest)
     ledger = LockedLedger(run_dir / LEDGER, prices=prices, budget=budget)
     tally = ResponseTally(inner_transport)
@@ -1052,6 +1183,414 @@ def execute(
     return Execution(outcome, ledger.calls, totals, run_dir, manifest, started, _now(), seconds)
 
 
+# -- Anthropic's Message Batches -------------------------------------------------------------------
+
+#: The invented text of a warm-up: no work's text, written for the purpose.
+WARM_UP_TITLE = "An invented study, written only to warm the prompt cache"
+WARM_UP_SENTENCES = (
+    "This abstract is invented and describes no real study.",
+    "It imagines a survey of the residents of a small town about how they follow local news.",
+    "The imagined respondents read a newspaper, watch television and use social media.",
+    "The invented results compare how often each group says it trusts each source.",
+    "Nothing here reports data, and no real person, place or publication is named.",
+)
+
+
+def warm_up_text(characters: int, size: int = 0) -> str:
+    """An invented unit at least ``characters`` characters and ``size`` UTF-8 bytes long: the
+    invented title and sentences, repeated as often as needed."""
+    sentences: list[str] = []
+    while True:
+        text = unit_text(WARM_UP_TITLE, " ".join(sentences))
+        if sentences and len(text) >= characters and len(text.encode("utf-8")) >= size:
+            return text
+        sentences.append(WARM_UP_SENTENCES[len(sentences) % len(WARM_UP_SENTENCES)])
+
+
+def warm_up(
+    codebook: Any, backend: Any, ledger: Any, names: Sequence[str], text: str
+) -> dict[str, Any]:
+    """One synchronous call, one call per work with the rules, on the invented ``text``:
+    recorded in the ledger, its codes discarded. Returns its counts (no text, no answer)."""
+    before = ledger.calls
+    reliacode.code(
+        codebook,
+        {WARM_UP_ID: text},
+        backend=backend,
+        variables=list(names),
+        attempts=1,
+        ledger=ledger,
+        recipe="per_unit",
+        rules=unit_rules(codebook, names),
+    )
+    entry = ledger.entries()[before]
+    return {
+        "ledger_line": before + 1,
+        "text_characters": len(text),
+        "text_bytes": len(text.encode("utf-8")),
+        "text_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        "prompt_tokens": entry.prompt_tokens,
+        "completion_tokens": entry.completion_tokens,
+        "reasoning_tokens": entry.reasoning_tokens,
+        "cache_write_tokens": entry.cache_write_tokens,
+        "cache_read_tokens": entry.cache_read_tokens,
+        "finish_reason": entry.finish_reason,
+        "cost": ledger.prices.cost(entry) if ledger.prices is not None else None,
+        "codes": "discarded",
+    }
+
+
+class RoundStart(Exception):
+    """A round of batches was about to be sent before any call had a size: the call is
+    stopped there, before anything is kept back or sent, so the warm-up can come first."""
+
+    def __init__(self, ask: int, requests: int) -> None:
+        super().__init__(f"a round of {requests} requests for ask {ask}")
+        self.ask = ask
+        self.requests = requests
+
+
+_SENDING = re.compile(r"Sending ([\d,]+) requests? for ask (\d+) in ")
+_SENT = re.compile(r"Batch (\S+) sent: ([\d,]+) requests? \(ask (\d+)\)")
+
+
+class Rounds:
+    """reliacode's progress lines for a batch run (``code_in_batches``' ``report``), with a
+    warm-up before each round.
+
+    reliacode writes "Sending N requests for ask K ..." just before it keeps back a round's
+    worst case and sends it. Here, that line first makes the warm-up (``warm``), so the round
+    is sent right after it. When no call in the ledger has a size yet, reliacode could not
+    keep back the round's worst case, so the line stops the call instead (``RoundStart``),
+    before anything is sent; the caller warms up and calls again, and the next line of that
+    round is ``covered``. The lines are kept and echoed: ids and counts, never a text.
+    """
+
+    def __init__(
+        self,
+        warm: Callable[[str, int, int], None],
+        sized: Callable[[], bool],
+        echo: Callable[[str], object] = print,
+    ) -> None:
+        self.warm = warm
+        self.sized = sized
+        self.echo = echo
+        self.phase = "first"
+        self.covered = False
+        self.lines: list[str] = []
+        self.sent: list[dict[str, Any]] = []
+
+    def __call__(self, line: str) -> None:
+        sending = _SENDING.match(line)
+        if sending:
+            ask, requests = int(sending.group(2)), int(sending.group(1).replace(",", ""))
+            if self.covered:
+                self.covered = False
+            elif not self.sized():
+                raise RoundStart(ask, requests)
+            else:
+                self.warm(self.phase, ask, requests)
+        sent = _SENT.match(line)
+        if sent:
+            self.sent.append(
+                {
+                    "batch_id": sent.group(1),
+                    "phase": self.phase,
+                    "ask": int(sent.group(3)),
+                    "requests": int(sent.group(2).replace(",", "")),
+                }
+            )
+        self.lines.append(line)
+        self.echo(f"  {line}")
+
+
+def resubmitted(state: Path) -> bool:
+    """Whether a run's failed requests were already sent once more: some request appears in
+    two batches of the same ask in reliacode's state file."""
+    if not state.exists():
+        return False
+    data = json.loads(state.read_text(encoding="utf-8"))
+    seen = Counter(
+        (batch.get("ask"), custom_id)
+        for batch in data.get("batches", [])
+        for custom_id in batch.get("custom_ids", [])
+    )
+    return any(n > 1 for n in seen.values())
+
+
+def failed_rows(
+    failure: Any, codebook: Any, manifest: Mapping[str, Any], endpoint: str
+) -> list[dict[str, Any]]:
+    """The rows of a work whose request got no answer, even when sent once more: no code, and
+    the reason (the API's result type and the ask)."""
+    reason = (
+        f"no answer: the batch request for ask {failure.ask} ended as {failure.reason}, and "
+        "again when it was sent once more"
+    )
+    return [
+        {
+            **refused_row(str(failure.unit), v, 0, codebook, manifest),
+            "missing_reason": reason,
+            "answers": failure.ask - 1,
+            "endpoint": endpoint,
+            "finish_reason": f"batch_{failure.reason}",
+        }
+        for v in manifest["variables"]
+    ]
+
+
+def request_sizes(
+    codebook: Any, texts: Iterable[str], backend: Any, names: Sequence[str]
+) -> list[int]:
+    """The bytes each text's first request takes in a batch, as reliacode counts them when it
+    splits a round (its JSON line, ``custom_id`` and ``params``, plus 2). The request without
+    its text is built once; each text adds its own JSON-escaped bytes. Counts only."""
+    prompt = unit_prompt(codebook, names)
+    body, _ = backend._request(prompt.messages(""), prompt.json_schema)
+    sizes = []
+    for n, text in enumerate(texts, 1):
+        line = {"custom_id": f"a1-t{n}", "params": body}
+        empty = len(json.dumps(line, ensure_ascii=False).encode("utf-8")) + 2
+        sizes.append(empty + len(json.dumps(text, ensure_ascii=False)[1:-1].encode("utf-8")))
+    return sizes
+
+
+def batches_needed(sizes: Sequence[int]) -> int:
+    """How many batches reliacode's split makes of requests of these sizes: at most 100,000
+    requests and 240 MiB each, in order."""
+    from reliacode.batches import _MAX_BYTES, _MAX_REQUESTS
+
+    count, size, batches = 0, 0, 0
+    for length in sizes:
+        if count and (count >= _MAX_REQUESTS or size + length > _MAX_BYTES):
+            batches, count, size = batches + 1, 0, 0
+        count, size = count + 1, size + length
+    return batches + (1 if count else 0)
+
+
+def _batch_record(info: Any) -> dict[str, Any]:
+    return {**info.model_dump(mode="json"), "seconds": info.seconds}
+
+
+def execute_batches(
+    codebook: Any,
+    units: Sequence[tuple[str, str]],
+    run_dir: Path,
+    manifest: Mapping[str, Any],
+    *,
+    budget: Any,
+    prices: Any = None,
+    settings: Settings,
+    backend_factory: Callable[..., Any] = make_backend,
+    count_tokens: TokenCounter | None = None,
+    on_part: Callable[[Path, int], None] | None = None,
+    inner_transport: httpx.BaseTransport | None = None,
+    adopt_batch: str | None = None,
+    resubmit_unconfirmed: bool = False,
+    echo: Callable[[str], object] = print,
+) -> Execution:
+    """One start of a batch run (``route="batches"``): every work by Message Batches, one call
+    per work with the rules, a warm-up before each round, the failed requests sent once more,
+    and the parts written from the results. The same call again resumes the run: nothing is
+    sent or recorded twice. Counts, ids and paths only; no text is printed or written."""
+    import time
+
+    check_settings(settings)
+    manifest = open_run(run_dir, manifest)
+    if manifest.get("route") != "batches" or manifest.get("recipe") != "per_unit":
+        raise TaggingError("this run was not started as a batch run of one call per work")
+    names = list(manifest["variables"])
+    prompt = unit_prompt(codebook, names)
+    if prompt.hash != manifest["unit_prompt"]["hash"]:
+        raise TaggingError("the unit prompt is not the manifest's: start a new run id")
+    ledger = reliacode.Ledger(run_dir / LEDGER, prices=prices, budget=budget)
+    if "transport" in inspect.signature(backend_factory).parameters:
+        backend = backend_factory(settings, transport=inner_transport)
+    else:
+        backend = backend_factory(settings)
+    started, clock = _now(), time.monotonic()
+    record_invocation(
+        run_dir,
+        {
+            "event": "start",
+            "recipe": "per_unit",
+            "route": "batches",
+            "budget": budget.model_dump(),
+            "prices_read_on": str(prices.read_on) if prices is not None else None,
+            "prices": prices.model_dump(mode="json") if prices is not None else None,
+            "poll_every": settings.poll_every,
+            "calls_in_ledger": ledger.calls,
+        },
+    )
+    ids = {w for w, _ in units}
+    done = done_pairs(run_dir, codebook, manifest, ids)
+    outcome = Outcome(len(units), len(names), len(done))
+    texts: dict[str, str] = {}
+    refused: list[dict[str, Any]] = []
+    for w, text in units:
+        ok, tokens = fits(codebook, names[0], text, manifest, count_tokens, prompt)
+        if ok:
+            texts[w] = text
+        elif not any((w, v) in done for v in names):
+            refused += [refused_row(w, v, tokens, codebook, manifest) for v in names]
+    pending = [w for w in texts if any((w, v) not in done for v in names)]
+    results: list[Any] = []
+    failures: tuple[Any, ...] = ()
+    infos: list[dict[str, Any]] = []
+    kinds: Counter[str] = Counter()
+    warm_ups: list[dict[str, Any]] = []
+    state = run_dir / STATE
+    finished = False
+    if pending:
+        text = warm_up_text(
+            max(len(t) for t in texts.values()), max(len(t.encode("utf-8")) for t in texts.values())
+        )
+
+        def warm(phase: str, ask: int, requests: int) -> None:
+            info = {"phase": phase, "ask": ask, "requests_in_round": requests}
+            info.update(warm_up(codebook, backend, ledger, names, text))
+            record_invocation(run_dir, {"event": "warm_up", **info})
+            warm_ups.append(info)
+            echo(
+                f"  warm-up before {phase} round, ask {ask} ({requests} requests): ledger line "
+                f"{info['ledger_line']}, {info['prompt_tokens']} in ({info['cache_write_tokens']} "
+                f"written to the cache, {info['cache_read_tokens']} read), "
+                f"{info['completion_tokens']} out; codes discarded"
+            )
+
+        def sized() -> bool:
+            return any(e.prompt_tokens is not None for e in ledger.entries())
+
+        rounds = Rounds(warm, sized, echo)
+        again = False
+        done_once = resubmitted(state)
+        while True:
+            asks = AskProblems()
+            try:
+                with asks:
+                    run = reliacode.code_in_batches(
+                        codebook,
+                        texts,
+                        backend=backend,
+                        state=state,
+                        variables=names,
+                        attempts=int(manifest["attempts"]),
+                        ledger=ledger,
+                        recipe="per_unit",
+                        rules=unit_rules(codebook, names),
+                        poll_every=settings.poll_every,
+                        resubmit_failed=again,
+                        adopt_batch=adopt_batch,
+                        resubmit_unconfirmed=resubmit_unconfirmed,
+                        report=rounds,
+                    )
+            except RoundStart as start:
+                # Nothing was sent or kept back for this round: warm up, then call again.
+                adopt_batch, resubmit_unconfirmed = None, False
+                try:
+                    warm(rounds.phase, start.ask, start.requests)
+                except (reliacode.BudgetError, reliacode.BackendError) as error:
+                    _stopped(outcome, error)
+                    break
+                rounds.covered = True
+                continue
+            except reliacode.BudgetError as error:
+                kinds = asks.kinds
+                results = list(error.run.results) if error.run is not None else []
+                _stopped(outcome, error)
+                break
+            except reliacode.BackendError as error:
+                _stopped(outcome, error)
+                break
+            adopt_batch, resubmit_unconfirmed = None, False
+            # Each call reads every batch of the run again, so the last call's kinds are all.
+            kinds = asks.kinds
+            results, failures = list(run.run.results), run.failed
+            infos = [_batch_record(b) for b in run.batches]
+            if failures and not again and not done_once:
+                again = done_once = True
+                rounds.phase = "resubmit"
+                record_invocation(
+                    run_dir,
+                    {
+                        "event": "resubmit",
+                        "requests": len(failures),
+                        "reasons": dict(Counter(f.reason for f in failures)),
+                    },
+                )
+                continue
+            finished = True
+            break
+        sent = rounds.sent
+    else:
+        finished, sent = True, []
+    rows = rows_of([r for r in results if str(r.unit) in set(pending)], manifest) + refused
+    if finished:
+        for failure in {str(f.unit): f for f in failures}.values():
+            if str(failure.unit) in set(pending):
+                rows += failed_rows(failure, codebook, manifest, backend.batches_endpoint)
+    order = {w: n for n, (w, _) in enumerate(units)}
+    by_work: dict[str, list[dict[str, Any]]] = {}
+    for row in sorted(rows, key=lambda r: order[r["id"]]):
+        by_work.setdefault(row["id"], []).append(row)
+    works = list(by_work)
+    for chunk in _chunks(works, int(manifest["part_size"])):
+        part_rows = [row for w in chunk for row in by_work[w]]
+        path, pairs = write_part(run_dir, part_rows, codebook, manifest, ids, done)
+        done |= pairs
+        outcome.pairs_coded += len(part_rows)
+        outcome.missing += sum(r["code"] is None for r in part_rows)
+        outcome.refused += sum(r["finish_reason"] == "refused" for r in part_rows)
+        outcome.parts_written.append(path.name)
+        if on_part is not None:
+            on_part(path, len(part_rows))
+    seconds = time.monotonic() - clock
+    totals = ledger.summary().total
+    record_invocation(
+        run_dir,
+        {
+            "event": "end",
+            "route": "batches",
+            "stopped": outcome.stopped,
+            "detail": outcome.detail,
+            "codes_this_start": outcome.pairs_coded,
+            "codes_done": outcome.pairs_done,
+            "codes_total": outcome.pairs_total,
+            "refused": outcome.refused,
+            "missing": outcome.missing,
+            "seconds": round(seconds, 1),
+            "calls_in_ledger": ledger.calls,
+            "ledger_cost": totals.cost,
+            "ask_problems": dict(sorted(kinds.items())),
+            "warm_ups": len(warm_ups),
+            "sent": sent,
+            "batches": infos,
+            "failed": dict(Counter(f.reason for f in failures)),
+            "resubmitted": resubmitted(state),
+        },
+    )
+    return Execution(
+        outcome,
+        ledger.calls,
+        totals,
+        run_dir,
+        dict(manifest),
+        started,
+        _now(),
+        seconds,
+        batches=infos,
+        warm_ups=warm_ups,
+    )
+
+
+def _stopped(outcome: Outcome, error: BaseException) -> None:
+    if isinstance(error, reliacode.BudgetError):
+        outcome.stopped, outcome.detail = "budget", f"the {error.limit} limit"
+    else:
+        outcome.stopped = "backend"
+        outcome.detail = getattr(error, "reason", None) or "failed"
+
+
 def record_invocation(run_dir: Path, entry: Mapping[str, Any]) -> None:
     with (run_dir / INVOCATIONS).open("a", encoding="utf-8") as handle:
         handle.write(json.dumps({"at_utc": _now(), **entry}) + "\n")
@@ -1072,6 +1611,13 @@ def run_summary(run_dir: Path) -> dict[str, Any]:
         "rows": rows,
         "missing": dict(sorted(missing.items())),
     }
+
+
+def load_prices(path: Path) -> Any:
+    """A price table file: reliacode's ``PriceTable`` as JSON, under ``table`` when the file
+    also says where the prices were read."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    return reliacode.PriceTable.model_validate(data.get("table", data))
 
 
 def price_table(model: str, read_on: date, per_million_in: float, per_million_out: float) -> Any:

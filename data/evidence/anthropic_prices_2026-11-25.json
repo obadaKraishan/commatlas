@@ -1,0 +1,27 @@
+{
+  "source": "Anthropic's pricing page (platform.claude.com/docs/en/about-claude/pricing), Claude Haiku 5.5, read on 2026-11-25",
+  "note": "USD per million tokens. Up to 100,000 prompt tokens: input 0.10, 5-minute cache write 0.125, 1-hour cache write 0.20, cache read 0.01, output 0.50. Above 100,000 (a prompt's length counts all its input tokens, cache reads and writes included): 0.50, 0.625, 1.00, 0.05 and 2.50, for all its tokens. Message Batches: 50% off every price, stacking with the cache multipliers.",
+  "table": {
+    "currency": "USD",
+    "read_on": "2026-11-25",
+    "prices": {
+      "claude-haiku-5-5": {
+        "input_per_million": 0.10,
+        "output_per_million": 0.50,
+        "cache_write_5m_per_million": 0.125,
+        "cache_write_1h_per_million": 0.20,
+        "cache_read_per_million": 0.01,
+        "batch_discount": 0.5,
+        "long_prompt_above": 100000,
+        "long_prompt_price": {
+          "input_per_million": 0.50,
+          "output_per_million": 2.50,
+          "cache_write_5m_per_million": 0.625,
+          "cache_write_1h_per_million": 1.00,
+          "cache_read_per_million": 0.05,
+          "batch_discount": 0.5
+        }
+      }
+    }
+  }
+}

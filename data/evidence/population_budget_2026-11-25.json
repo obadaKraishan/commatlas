@@ -1,0 +1,264 @@
+{
+  "from_run": "gold-v2-claude-haiku-5-5",
+  "prices_read_on": "2026-11-25",
+  "population_works": 189516,
+  "measured": {
+    "first_asks": 294,
+    "second_asks": 1,
+    "second_ask_rate": 0.0034,
+    "warm_ups": 2,
+    "shared_prefix_tokens": 16951,
+    "shared_prefix_values_seen": [
+      16951
+    ],
+    "plain_input_tokens_fit": {
+      "intercept": 2.0,
+      "per_character": 0.31171
+    },
+    "output_tokens_per_first_ask": 577.0,
+    "largest_completion": 1112,
+    "requests_reading_the_cache": 294,
+    "hit_rate": 1.0,
+    "mean_cost_of_a_second_ask": 0.000225555
+  },
+  "population": {
+    "mean_unit_characters": 1218.7,
+    "mean_plain_input_tokens": 381.9,
+    "longest_unit_characters": 26314
+  },
+  "batches": {
+    "gold_bytes_per_request": {
+      "mean": 55418,
+      "largest": 58900,
+      "smallest": 54436
+    },
+    "requests_in_one_240_MiB_batch_at_the_gold_mean": 4541,
+    "population_bytes_per_request": {
+      "mean": 55430,
+      "largest": 80559
+    },
+    "population_batches_in_one_run": 42,
+    "population_batches_in_slices": 57
+  },
+  "per_work_first_ask": {
+    "at_the_gold_batch_hit_rate": 0.00024810085879769383,
+    "at_30_percent": 0.0013753423587976937,
+    "at_98_percent": 0.0002803077587976938,
+    "no_caching": 0.001010895858797694,
+    "worst_every_request_a_1h_write": 0.001858445858797694
+  },
+  "cases": {
+    "at_the_gold_batch_hit_rate": {
+      "hit_rate": 1.0,
+      "per_work": 0.00024810085879769383,
+      "first_asks": 47.02,
+      "second_asks": 0.15
+    },
+    "at_30_percent": {
+      "hit_rate": 0.3,
+      "per_work": 0.0013753423587976937,
+      "first_asks": 260.65,
+      "second_asks": 0.15
+    },
+    "at_98_percent": {
+      "hit_rate": 0.98,
+      "per_work": 0.0002803077587976938,
+      "first_asks": 53.12,
+      "second_asks": 0.15
+    },
+    "no_caching": {
+      "hit_rate": null,
+      "per_work": 0.001010895858797694,
+      "first_asks": 191.58,
+      "second_asks": 0.15
+    },
+    "worst_every_request_a_1h_write": {
+      "hit_rate": 0.0,
+      "per_work": 0.001858445858797694,
+      "first_asks": 352.21,
+      "second_asks": 0.15
+    }
+  },
+  "totals_with_second_asks_and_warm_ups": {
+    "at_the_gold_batch_hit_rate": 47.35,
+    "at_30_percent": 260.98,
+    "at_98_percent": 53.45,
+    "no_caching": 191.91,
+    "worst_every_request_a_1h_write": 352.54
+  },
+  "monthly_claude_credit": 200.0,
+  "slice_size": 10000,
+  "slices": [
+    {
+      "slice": 1,
+      "works": 10000,
+      "gold_works_inside": 12,
+      "longest_unit_characters": 21793,
+      "batches_for_ask_1": 3,
+      "expected_cost": 2.5,
+      "cost_limit_at_its_worst_case": 26.72
+    },
+    {
+      "slice": 2,
+      "works": 10000,
+      "gold_works_inside": 13,
+      "longest_unit_characters": 26283,
+      "batches_for_ask_1": 3,
+      "expected_cost": 2.5,
+      "cost_limit_at_its_worst_case": 28.12
+    },
+    {
+      "slice": 3,
+      "works": 10000,
+      "gold_works_inside": 19,
+      "longest_unit_characters": 26314,
+      "batches_for_ask_1": 3,
+      "expected_cost": 2.5,
+      "cost_limit_at_its_worst_case": 28.13
+    },
+    {
+      "slice": 4,
+      "works": 10000,
+      "gold_works_inside": 19,
+      "longest_unit_characters": 24931,
+      "batches_for_ask_1": 3,
+      "expected_cost": 2.5,
+      "cost_limit_at_its_worst_case": 27.7
+    },
+    {
+      "slice": 5,
+      "works": 10000,
+      "gold_works_inside": 14,
+      "longest_unit_characters": 26117,
+      "batches_for_ask_1": 3,
+      "expected_cost": 2.5,
+      "cost_limit_at_its_worst_case": 28.07
+    },
+    {
+      "slice": 6,
+      "works": 10000,
+      "gold_works_inside": 10,
+      "longest_unit_characters": 26265,
+      "batches_for_ask_1": 3,
+      "expected_cost": 2.5,
+      "cost_limit_at_its_worst_case": 28.12
+    },
+    {
+      "slice": 7,
+      "works": 10000,
+      "gold_works_inside": 23,
+      "longest_unit_characters": 20254,
+      "batches_for_ask_1": 3,
+      "expected_cost": 2.5,
+      "cost_limit_at_its_worst_case": 26.23
+    },
+    {
+      "slice": 8,
+      "works": 10000,
+      "gold_works_inside": 14,
+      "longest_unit_characters": 20048,
+      "batches_for_ask_1": 3,
+      "expected_cost": 2.5,
+      "cost_limit_at_its_worst_case": 26.17
+    },
+    {
+      "slice": 9,
+      "works": 10000,
+      "gold_works_inside": 19,
+      "longest_unit_characters": 24035,
+      "batches_for_ask_1": 3,
+      "expected_cost": 2.5,
+      "cost_limit_at_its_worst_case": 27.42
+    },
+    {
+      "slice": 10,
+      "works": 10000,
+      "gold_works_inside": 13,
+      "longest_unit_characters": 23860,
+      "batches_for_ask_1": 3,
+      "expected_cost": 2.5,
+      "cost_limit_at_its_worst_case": 27.36
+    },
+    {
+      "slice": 11,
+      "works": 10000,
+      "gold_works_inside": 17,
+      "longest_unit_characters": 23063,
+      "batches_for_ask_1": 3,
+      "expected_cost": 2.5,
+      "cost_limit_at_its_worst_case": 27.11
+    },
+    {
+      "slice": 12,
+      "works": 10000,
+      "gold_works_inside": 13,
+      "longest_unit_characters": 25023,
+      "batches_for_ask_1": 3,
+      "expected_cost": 2.5,
+      "cost_limit_at_its_worst_case": 27.73
+    },
+    {
+      "slice": 13,
+      "works": 10000,
+      "gold_works_inside": 12,
+      "longest_unit_characters": 24171,
+      "batches_for_ask_1": 3,
+      "expected_cost": 2.5,
+      "cost_limit_at_its_worst_case": 27.46
+    },
+    {
+      "slice": 14,
+      "works": 10000,
+      "gold_works_inside": 17,
+      "longest_unit_characters": 23990,
+      "batches_for_ask_1": 3,
+      "expected_cost": 2.5,
+      "cost_limit_at_its_worst_case": 27.41
+    },
+    {
+      "slice": 15,
+      "works": 10000,
+      "gold_works_inside": 22,
+      "longest_unit_characters": 24846,
+      "batches_for_ask_1": 3,
+      "expected_cost": 2.5,
+      "cost_limit_at_its_worst_case": 27.67
+    },
+    {
+      "slice": 16,
+      "works": 10000,
+      "gold_works_inside": 13,
+      "longest_unit_characters": 26282,
+      "batches_for_ask_1": 3,
+      "expected_cost": 2.5,
+      "cost_limit_at_its_worst_case": 28.12
+    },
+    {
+      "slice": 17,
+      "works": 10000,
+      "gold_works_inside": 15,
+      "longest_unit_characters": 23827,
+      "batches_for_ask_1": 3,
+      "expected_cost": 2.5,
+      "cost_limit_at_its_worst_case": 27.35
+    },
+    {
+      "slice": 18,
+      "works": 10000,
+      "gold_works_inside": 14,
+      "longest_unit_characters": 25632,
+      "batches_for_ask_1": 3,
+      "expected_cost": 2.5,
+      "cost_limit_at_its_worst_case": 27.92
+    },
+    {
+      "slice": 19,
+      "works": 9516,
+      "gold_works_inside": 15,
+      "longest_unit_characters": 24572,
+      "batches_for_ask_1": 3,
+      "expected_cost": 2.38,
+      "cost_limit_at_its_worst_case": 26.25
+    }
+  ]
+}

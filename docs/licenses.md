@@ -68,13 +68,21 @@ planned tagger. It is not frozen until the one-call-per-work recipe has its own 
   `llm_generated_unreviewed` (the maintainer, 2026-11-24): a model's output on a row no person
   reviewed, whose validity is the tag's score on the gold set.
 
-## Where the pilots' texts went, and the terms read
-Only the 29 pilot works' titles and abstracts have been sent to a hosted model; no gold work
-has been.
+## Where the texts went, and the terms read
+The 29 pilot works' and the 294 gold works' titles and abstracts have been sent to hosted
+models; no other work's text has been.
 
-**Anthropic** (Claude Haiku 5.5, 2026-11-24 and 2026-11-25). The texts went through its API
-(the OpenAI-compatible endpoint). Anthropic does not use API data for training without
-permission (its data-retention page, read 2026-11-24).
+**Anthropic** (Claude Haiku 5.5, 2026-11-24 and 2026-11-25).
+- **The pilot works** went through its API: the OpenAI-compatible endpoint (2026-11-24 and
+  2026-11-25), then its own Messages API by Message Batches (runs c and d, 2026-11-25).
+- **The 294 gold works** went once, on 2026-11-25, through its own Messages API by Message
+  Batches, under the frozen set-up (`data/gold/freeze_2026-11-25.json`). Each warm-up sent only
+  an invented text.
+- **The terms read:**
+  - Anthropic does not use API data for training without permission (its data-retention page,
+    read 2026-11-24);
+  - the Message Batches page (read 2026-11-25): "Batch results are available for 29 days after
+    creation." The run's own state file holds only batch ids, custom ids and counts.
 
 **OpenRouter, then Parasail** (gpt-oss-120b, 2026-11-25). Every request named one endpoint
 (`parasail/fp4`), with no fallback. It also required OpenRouter's data-collection setting
@@ -103,17 +111,23 @@ The texts are abstracts from published journals, not participant data.
 subject category, from the 2025 edition (decision D2 of P12). For each journal it records the
 edition, the quartile in that category and the rank in that category.
 
-**SCImago's terms.** SCImago's site refuses scripted requests, so these texts were read
-through search-engine captures on 2026-11-11, first by the planner and again for this page.
-The maintainer should confirm the wording in a browser.
-- **The grant**, on the SJR portal: "All the information shown in the SCImago Journal Country
-  & Rank website can be used for non-commercial purposes as long as it is cited."
-- **The citation it asks for:** SCImago, (n.d.). SJR - SCImago Journal & Country Rank
-  [Portal]. Retrieved (date), from https://www.scimagojr.com
-- **The legal notice** (<https://www.scimagojr.com/legal-notice.php>): "Regardless of their
-  intended purpose, the total or partial reproduction, use, exploitation, distribution and
-  commercialisation, requires in any case the prior written authorisation from the
-  CONTROLLER." The controller is SCImago Research Group, S.L.
+**SCImago's terms, as the planner read the pages on 2026-11-25.** SCImago's site refuses
+scripted requests, so the pages were read in a browser by the planner. They replace the grant
+quoted here before ("can be used for non-commercial purposes as long as it is cited"), which
+came from a search capture and is on none of SCImago's pages now.
+- **scimagolab.com/faqs-2/:** "All the information shown on our website can be used as long as
+  the SJCR's website is cited." and "All information contained in the SCImago rankings is open
+  access."
+- **scimagojr.com/aboutus.php:** "If you use the information contained in this website in a
+  scientific paper or report, please include cite as follows:", followed by the citation, which
+  CommAtlas uses: SCImago, (n.d.). SJR - SCImago Journal & Country Rank [Portal]. Retrieved
+  (date), from https://www.scimagojr.com. The page also gives "Contact e-mail:
+  contact@scimago.es".
+- **scimagojr.com/legal-notice.php:** "Regardless of their intended purpose, the total or
+  partial reproduction, use, exploitation, distribution and commercialisation, requires in any
+  case the prior written authorisation from the CONTROLLER." The controller is SCImago Research
+  Group, S.L.
+- **scimagojr.com/help.php?q=FAQ:** nothing on reuse or distribution.
 - **Scopus.** SJR is computed from Scopus data. Elsevier's policy for journal metrics also
   bars any commercial use of them without its written permission
   (<https://dev.elsevier.com/journal_metrics.html>). CommAtlas is non-commercial.
@@ -132,10 +146,11 @@ The maintainer should confirm the wording in a browser.
 - **The SJR export is not redistributed.** It lives in `data/external/`, which is gitignored.
 - **Internal use.** The quartile stratifies the gold set and helps scope tagging. Inside the
   private repository that is the non-commercial, cited use the grant allows.
-- **The permission request.** It is drafted in
-  [drafts/scimago-permission.md](drafts/scimago-permission.md), for the maintainer to send to
-  contact@scimago.es. It asks to redistribute category membership and quartiles under CC BY
-  4.0, or else under a non-commercial license.
+- **The permission request.** The maintainer sent it to contact@scimago.es on 2026-11-25
+  ([drafts/scimago-permission.md](drafts/scimago-permission.md), with the one sentence changed
+  before sending). It asks to redistribute category membership and quartiles under CC BY 4.0,
+  or else under a non-commercial license. No answer yet; **the rule stays:** no quartiles,
+  ranks or SJR values in anything public until SCImago agrees in writing.
 
 ### Tracked files with SJR-derived values
 Found on 2026-11-11 with `git grep` over the tracked files and `git log -G` over the history,

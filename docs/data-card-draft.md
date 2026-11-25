@@ -39,7 +39,8 @@ These are the local, unreleased numbers. They cover works published from 2000-01
 **Exclusions.** 3,509 works are flagged in `data/exclusions.csv`. They are works that OpenAlex
 attributes to the source of the Journal of Media Literacy Education but that are other items
 of a university repository (P15 D2). They stay in the raw data and in the table, flagged, and
-every count below leaves them out.
+every count below leaves them out. The problem was reported to OpenAlex on 2026-11-25
+([openalex-report.md](openalex-report.md)); no answer yet.
 
 | | Works |
 |---|---|
@@ -151,11 +152,15 @@ abstract.
 
 **SJR data (P15 D6, P18).** The journal list uses the SCImago Journal Rank (SJR) 2025
 "Communication" category.
-- **SCImago's terms.** Its site grants that "all the information shown in the SCImago Journal
-  Country & Rank website can be used for non-commercial purposes as long as it is cited". Its
-  legal notice (<https://www.scimagojr.com/legal-notice.php>) requires "the prior written
-  authorisation" of SCImago for any "reproduction, use, exploitation, distribution and
-  commercialisation". These texts were read through search captures on 2026-11-11.
+- **SCImago's terms** (its pages as read on 2026-11-25). Its FAQ (scimagolab.com/faqs-2/)
+  says that "All the information shown on our website can be used as long as the SJCR's
+  website is cited." and "All information contained in the SCImago rankings is open access."
+  Its legal notice (<https://www.scimagojr.com/legal-notice.php>) says that "Regardless of their
+  intended purpose, the total or partial reproduction, use, exploitation, distribution and
+  commercialisation, requires in any case the prior written authorisation from the
+  CONTROLLER."
+- **The permission request** was sent to SCImago (contact@scimago.es) on 2026-11-25. It asks
+  to redistribute category membership and the Communication quartile; there is no answer yet.
 - **So the public release carries** each journal's identifiers and its inclusion reason (in
   the SJR 2025 Communication category), with the citation SCImago asks for: SCImago, (n.d.).
   SJR - SCImago Journal & Country Rank [Portal]. Retrieved November 11, 2026, from
@@ -241,16 +246,31 @@ The gold codes are the cells on which the two coders agree (see below).
 
 See [licenses.md](licenses.md) for the details, including the SJR columns of the journal list.
 
-**Decision (model license, D6): Claude Haiku 5.5 planned, not frozen (2026-11-24).** The
-pilot on 29 works made Claude Haiku 5.5 the planned tagger. It cleared the bar on the main
-variables where two open models did not; the figures are in
-[tagging-model-options.md](tagging-model-options.md).
-- **The one-call-per-work pilot (2026-11-25)** ran Haiku and one open-weight challenger,
-  gpt-oss-120b, twice each, and chose by a rule fixed before any call. Haiku stays the
-  planned tagger: gpt-oss fell short on agreement with the pilot codes and on agreeing with
-  itself.
-- **Before the freeze,** the pilot is repeated on Anthropic's native API (caching, batches),
-  the set-up the population runs on.
+**Decision (model license, D6): Claude Haiku 5.5, frozen on 2026-11-25.** The pilot on 29
+works made Claude Haiku 5.5 the planned tagger (2026-11-24), and the one-call-per-work pilot
+kept it against an open-weight challenger, gpt-oss-120b, by a rule fixed before any call
+(2026-11-25). The figures are in [tagging-model-options.md](tagging-model-options.md).
+
+**The tagger, as frozen** (`data/gold/freeze_2026-11-25.json`):
+- **The model:** `claude-haiku-5-5`, through Anthropic's own Messages API, every work by
+  Message Batches (API version `2026-10-21`).
+- **One call per work** for all 16 variables, with the codebook's seven cross-variable rules
+  stated in the prompt and checked in the answer. A broken rule or an unusable answer is asked
+  again once, and the last answer decides.
+- **At its default sampling:** no temperature is sent (the API refuses one), and no seed.
+  Adaptive thinking (`{"type": "adaptive", "display": "omitted"}`) and effort `medium` are
+  sent, as the model's documented defaults. Structured output holds each answer to the codes'
+  JSON Schema, and an answer may use up to 4,000 tokens.
+- **How far it agrees with itself,** measured on the 29 pilot works (development figures): two
+  runs on this set-up (2026-11-25) gave the same code on 28 of 29 works for `primary_topic`,
+  28 for `primary_method` and 28 for `empirical`. The two runs through the compatibility
+  endpoint earlier that day agreed on 29, 28 and 28. Repeatability on the gold works is
+  measured again inside the population run (the [validation plan](validation-plan.md), step 5).
+- **The gold set was tagged once and scored once** (2026-11-25): 29 tags meet the 0.70 bar,
+  9 of them with the interval's lower end under it, 6 fail, and 3 have too few positives in
+  the gold codes to be validated. The table is in
+  [tagging-model-options.md](tagging-model-options.md); the tags that fail are not released as
+  they are, and the maintainer decides between dropping and merging them.
 - **If Haiku's tags are released,** they carry Anthropic's terms, the exception recorded in
   [licenses.md](licenses.md).
 - **Scoring.** The tags are scored by the [validation plan](validation-plan.md), fixed before any
@@ -288,6 +308,8 @@ A work's title and abstract are sent to a model only to tag it. Where each went:
 | The 29 pilot works (the development set) | Claude Haiku 5.5, through Anthropic's API | 2026-11-24 |
 | The 29 pilot works, one call per work | Claude Haiku 5.5, through Anthropic's API (its OpenAI-compatible endpoint), twice | 2026-11-25 |
 | The 29 pilot works, one call per work | gpt-oss-120b through OpenRouter, served only by Parasail (`parasail/fp4`), twice. Every request required OpenRouter's data-collection setting "deny" and zero data retention, with no fallback to another provider. The terms were read on 2026-11-25: Parasail's privacy policy (8 September 2026) and terms (10 November 2025), and OpenRouter's privacy policy (31 August 2026); see [licenses.md](licenses.md) | 2026-11-25 |
+| The 29 pilot works, one call per work | Claude Haiku 5.5, through Anthropic's own Messages API by Message Batches (runs c and d), twice. Anthropic's batch page: "Batch results are available for 29 days after creation." | 2026-11-25 |
+| The 294 gold works (titles and abstracts), one call per work, once | Claude Haiku 5.5, through Anthropic's own Messages API by Message Batches, under the frozen set-up (`data/gold/freeze_2026-11-25.json`). The terms are in [licenses.md](licenses.md), read on 2026-11-24 and 2026-11-25 | 2026-11-25 |
 | The 29 pilot works and the 294 gold works (ids, titles, abstracts only) | A private Kaggle dataset, read by a private Kaggle kernel that runs the open models on Kaggle's GPUs. Nothing the kernel reads or writes is public, and its logs hold no title or abstract | 2026-11-24 |
 | The rest of the population | Nowhere yet; only with the maintainer's approval, when the population is tagged | |
 

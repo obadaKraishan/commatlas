@@ -6,6 +6,39 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed (the native pilot, the freeze and the gold run, 2026-11-25)
+- **reliacode is pinned to commit `b73f389`**, which adds `AnthropicBackend` (Anthropic's own
+  Messages API, with prompt caching, thinking, effort and structured output, each sent and
+  recorded), `code_in_batches` (the Message Batches API, with a state file and a resume that
+  never pays twice) and ledger version 3 (cache counts, batch ids, and cache and batch prices).
+  No new dependency. The codebook hash, the unit prompt's hash (version 1) and all 16
+  per-variable prompt hashes are unchanged, and the one-call-per-work pilot's scores are
+  reproduced with no difference.
+
+### Added (the native pilot, the freeze and the gold run, 2026-11-25)
+- **`commatlas tag --backend anthropic`**: Anthropic's own Messages API, with `--cache`,
+  `--thinking`, `--effort` and `--api-version` sent as given and recorded in the manifest and
+  every ledger line. **`--batches`** sends every work by Message Batches, one call per work,
+  with a state file per run, a synchronous warm-up on an invented text before each round, one
+  resubmission of expired or failed requests, and a resume that never pays twice
+  (`--adopt-batch` and `--resubmit-unconfirmed` for a batch whose creation was not confirmed).
+  `--prices FILE` reads a dated price table with cache, batch and long-prompt prices. The dry
+  run gives the requests' bytes and the batches they need.
+- **`commatlas score`**: warm-ups are counted apart; each batch's use of the cache (read,
+  written, neither), its tokens, cost and time; the native settings and the endpoint of every
+  call; cut-offs at `max_tokens`; the matching cells per tag between two runs; and
+  `--accept RUN RUN`, the rule that accepts the native set-up.
+- **The pilot on the native set-up** (`results/pilot_v1_native_development_scores.json`): runs
+  c and d met the rule fixed before any call.
+- **The freeze** (`data/gold/freeze_2026-11-25.json`) and **the gold run, tagged once and
+  scored once** (`results/gold_v2_scores.json`): 29 tags meet the 0.70 bar (9 with the interval
+  below it), 6 fail and 3 are not validated. The proposals for the failing tags are in
+  `docs/tagging-model-options.md`, with their counts in `results/gold_v2_failing_tags.json`.
+- **The population's budget** (`data/evidence/population_budget_2026-11-25.json`) and Claude
+  Haiku 5.5's price table (`data/evidence/anthropic_prices_2026-11-25.json`).
+- **Records:** the SCImago request as sent and the OpenAlex ticket as filed (2026-11-25), with
+  SCImago's pages as read that day in `docs/licenses.md` and the data card.
+
 ### Changed (one call per work, 2026-11-25)
 - **reliacode is pinned to commit `c69b4e8`**, which adds request fields (`temperature=None`,
   `extra_body`, reasoning tokens) and one call per unit with rules across variables. The

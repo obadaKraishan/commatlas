@@ -1,9 +1,41 @@
 # Ticket for OpenAlex: repository items attached to a journal source
 
-**Status: a draft for the maintainer to file.** It has not been sent.
+**Status: filed on 2026-11-25 by the maintainer through openalex.org/contact, in the shorter
+form below.** No answer yet. The CSV of the 3,509 work ids
+(`results/openalex_report_jmle_works.csv`) is offered in the ticket, not attached. The full
+report below stays as the record of the evidence.
 
-- **Where:** OpenAlex's contact form at <https://openalex.org/contact> (its designated channel
-  for data issues), with a copy to support@openalex.org.
+## The ticket as filed (2026-11-25)
+**Subject:** Repository items attached to the source S2764761010 (Journal of Media Literacy
+Education)
+
+```
+Hello OpenAlex team,
+
+Record: source S2764761010, Journal of Media Literacy Education (ISSN 2167-8715).
+
+What is wrong: thousands of works attached to this source are not articles of the journal. They are items from other collections of the University of Rhode Island's Digital Commons repository, where the journal was once hosted: senior honors projects, theses, dissertations, engineering capstones and more. The source lists 9,237 works, but the journal began in 2009 and publishes a few dozen items a year. For 2000 to 2026 we count 3,509 such works, and earlier years are affected too.
+
+What is right: these works belong to the repository's own source, S4377196359 (Digital Commons - URI, University of Rhode Island). Only works with a DOI under the journal's prefix 10.23860, or a landing page under digitalcommons.uri.edu/jmle/, belong to S2764761010.
+
+Evidence (counts as of 11 November 2026):
+- W101428307, a senior honors project from 2008: https://digitalcommons.uri.edu/srhonorsprog/95
+- W2397706929, a thesis from 2003: https://digitalcommons.uri.edu/theses/652
+- W100796279, a dissertation from 2011: https://digitalcommons.uri.edu/dissertations/AAI1501411
+- The 587 works dated 2000 to 2008, before the journal existed: https://api.openalex.org/works?filter=primary_location.source.id:S2764761010,from_publication_date:2000-01-01,to_publication_date:2008-12-31
+- The 4,613 works without a DOI, all years; only 24 of them are the journal's own: https://api.openalex.org/works?filter=primary_location.source.id:S2764761010,has_doi:false
+
+We have a CSV of the 3,509 work ids, 3,506 of them with their repository OAI identifier, and are glad to send it.
+
+We found this while building CommAtlas, a dataset of communication research. Thank you for OpenAlex.
+
+Obada Kraishan
+College of Media and Communication, Texas Tech University
+```
+
+## The full report (the draft of 2026-11-11, kept as the record)
+- **Where it was meant to go:** OpenAlex's contact form at <https://openalex.org/contact> (its
+  designated channel for data issues), with a copy to support@openalex.org.
 - **Attachment:** `results/openalex_report_jmle_works.csv`.
 - **What is in it:** counts as of 2026-11-11, work ids and OAI ids only. No titles.
 

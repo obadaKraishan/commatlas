@@ -248,7 +248,7 @@ def test_cli_tag_prints_no_text_and_a_dry_run_makes_no_call(
     with pytest.raises(SystemExit):
         main([*base, "--works", "gold"])
     assert main([*args, "--cost-limit", "1"]) == 2
-    assert "needs --price-in" in capsys.readouterr().err
+    assert "a cost limit needs the prices" in capsys.readouterr().err
     # Extra request fields must be one JSON object.
     assert main([*args, "--extra-body", '["low"]', "--dry-run"]) == 2
     assert "should be a JSON object" in capsys.readouterr().err
