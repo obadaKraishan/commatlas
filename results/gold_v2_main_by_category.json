@@ -1,0 +1,543 @@
+{
+  "run": "gold-v2-claude-haiku-5-5",
+  "variables": {
+    "primary_topic": {
+      "variable": "primary_topic",
+      "works": 280,
+      "agree": 219,
+      "categories": [
+        {
+          "category": "political",
+          "reference": 18,
+          "model": 18,
+          "both": 15,
+          "one_vs_rest_percent": 97.85714285714286,
+          "one_vs_rest_alpha": 0.8222010178117048,
+          "one_vs_rest_alpha_low": 0.6504065040650406,
+          "one_vs_rest_alpha_high": 0.9437031344525103
+        },
+        {
+          "category": "journalism",
+          "reference": 19,
+          "model": 18,
+          "both": 16,
+          "one_vs_rest_percent": 98.21428571428571,
+          "one_vs_rest_alpha": 0.8555630199989664,
+          "one_vs_rest_alpha_low": 0.6997851772287863,
+          "one_vs_rest_alpha_high": 0.9659611651899558
+        },
+        {
+          "category": "media_effects",
+          "reference": 5,
+          "model": 4,
+          "both": 2,
+          "one_vs_rest_percent": 98.21428571428571,
+          "one_vs_rest_alpha": null,
+          "one_vs_rest_alpha_low": null,
+          "one_vs_rest_alpha_high": null
+        },
+        {
+          "category": "health",
+          "reference": 21,
+          "model": 21,
+          "both": 18,
+          "one_vs_rest_percent": 97.85714285714286,
+          "one_vs_rest_alpha": 0.8458356315499173,
+          "one_vs_rest_alpha_low": 0.6973768394113884,
+          "one_vs_rest_alpha_high": 0.9486118771833058
+        },
+        {
+          "category": "interpersonal",
+          "reference": 12,
+          "model": 13,
+          "both": 11,
+          "one_vs_rest_percent": 98.92857142857143,
+          "one_vs_rest_alpha": 0.8746168224299066,
+          "one_vs_rest_alpha_low": 0.6894444444444444,
+          "one_vs_rest_alpha_high": 1.0
+        },
+        {
+          "category": "organizational",
+          "reference": 10,
+          "model": 6,
+          "both": 6,
+          "one_vs_rest_percent": 98.57142857142857,
+          "one_vs_rest_alpha": 0.7431066176470589,
+          "one_vs_rest_alpha_low": 0.43637830207703165,
+          "one_vs_rest_alpha_high": 0.9506140118385016
+        },
+        {
+          "category": "strategic",
+          "reference": 21,
+          "model": 17,
+          "both": 15,
+          "one_vs_rest_percent": 97.14285714285714,
+          "one_vs_rest_alpha": 0.7745513208308127,
+          "one_vs_rest_alpha_low": 0.5851357082273113,
+          "one_vs_rest_alpha_high": 0.9130969714193875
+        },
+        {
+          "category": "technology",
+          "reference": 14,
+          "model": 15,
+          "both": 9,
+          "one_vs_rest_percent": 96.07142857142857,
+          "one_vs_rest_alpha": 0.6006883563867783,
+          "one_vs_rest_alpha_low": 0.33387498645867186,
+          "one_vs_rest_alpha_high": 0.792962962962963
+        },
+        {
+          "category": "intercultural_intergroup",
+          "reference": 3,
+          "model": 2,
+          "both": 2,
+          "one_vs_rest_percent": 99.64285714285714,
+          "one_vs_rest_alpha": null,
+          "one_vs_rest_alpha_low": null,
+          "one_vs_rest_alpha_high": null
+        },
+        {
+          "category": "identity",
+          "reference": 15,
+          "model": 20,
+          "both": 14,
+          "one_vs_rest_percent": 97.5,
+          "one_vs_rest_alpha": 0.787047619047619,
+          "one_vs_rest_alpha_low": 0.6029829545454546,
+          "one_vs_rest_alpha_high": 0.9249462943071965
+        },
+        {
+          "category": "language_discourse",
+          "reference": 15,
+          "model": 15,
+          "both": 13,
+          "one_vs_rest_percent": 98.57142857142857,
+          "one_vs_rest_alpha": 0.8593710691823899,
+          "one_vs_rest_alpha_low": 0.6932130007927313,
+          "one_vs_rest_alpha_high": 0.9711126039997933
+        },
+        {
+          "category": "rhetoric",
+          "reference": 9,
+          "model": 8,
+          "both": 8,
+          "one_vs_rest_percent": 99.64285714285714,
+          "one_vs_rest_alpha": 0.939443180587152,
+          "one_vs_rest_alpha_low": 0.7641681901279708,
+          "one_vs_rest_alpha_high": 1.0
+        },
+        {
+          "category": "education",
+          "reference": 19,
+          "model": 18,
+          "both": 15,
+          "one_vs_rest_percent": 97.5,
+          "one_vs_rest_alpha": 0.7977882279985531,
+          "one_vs_rest_alpha_low": 0.6238084469052124,
+          "one_vs_rest_alpha_high": 0.9249593036161833
+        },
+        {
+          "category": "children_youth",
+          "reference": 4,
+          "model": 2,
+          "both": 2,
+          "one_vs_rest_percent": 99.28571428571429,
+          "one_vs_rest_alpha": null,
+          "one_vs_rest_alpha_low": null,
+          "one_vs_rest_alpha_high": null
+        },
+        {
+          "category": "popular_culture",
+          "reference": 12,
+          "model": 8,
+          "both": 7,
+          "one_vs_rest_percent": 97.85714285714286,
+          "one_vs_rest_alpha": 0.6894444444444444,
+          "one_vs_rest_alpha_low": 0.3955383292383295,
+          "one_vs_rest_alpha_high": 0.8979327855820705
+        },
+        {
+          "category": "visual_film",
+          "reference": 22,
+          "model": 18,
+          "both": 16,
+          "one_vs_rest_percent": 97.14285714285714,
+          "one_vs_rest_alpha": 0.785,
+          "one_vs_rest_alpha_low": 0.6029829545454546,
+          "one_vs_rest_alpha_high": 0.9133378119993799
+        },
+        {
+          "category": "industries_policy",
+          "reference": 22,
+          "model": 17,
+          "both": 17,
+          "one_vs_rest_percent": 98.21428571428571,
+          "one_vs_rest_alpha": 0.8624440179142674,
+          "one_vs_rest_alpha_low": 0.723404255319149,
+          "one_vs_rest_alpha_high": 0.9659611651899558
+        },
+        {
+          "category": "global",
+          "reference": 2,
+          "model": 4,
+          "both": 2,
+          "one_vs_rest_percent": 99.28571428571429,
+          "one_vs_rest_alpha": null,
+          "one_vs_rest_alpha_low": null,
+          "one_vs_rest_alpha_high": null
+        },
+        {
+          "category": "history",
+          "reference": 5,
+          "model": 9,
+          "both": 5,
+          "one_vs_rest_percent": 98.57142857142857,
+          "one_vs_rest_alpha": 0.7074829931972789,
+          "one_vs_rest_alpha_low": 0.32731648616125153,
+          "one_vs_rest_alpha_high": 0.939443180587152
+        },
+        {
+          "category": "theory_critique",
+          "reference": 7,
+          "model": 13,
+          "both": 7,
+          "one_vs_rest_percent": 97.85714285714286,
+          "one_vs_rest_alpha": 0.6894444444444444,
+          "one_vs_rest_alpha_low": 0.38458715596330273,
+          "one_vs_rest_alpha_high": 0.9055424129773573
+        },
+        {
+          "category": "environment_science",
+          "reference": 13,
+          "model": 11,
+          "both": 9,
+          "one_vs_rest_percent": 97.85714285714286,
+          "one_vs_rest_alpha": 0.7392723880597015,
+          "one_vs_rest_alpha_low": 0.45672238002657023,
+          "one_vs_rest_alpha_high": 0.9194756554307116
+        },
+        {
+          "category": "methods",
+          "reference": 10,
+          "model": 8,
+          "both": 8,
+          "one_vs_rest_percent": 99.28571428571429,
+          "one_vs_rest_alpha": 0.8854038540385404,
+          "one_vs_rest_alpha_low": 0.661826981246219,
+          "one_vs_rest_alpha_high": 1.0
+        },
+        {
+          "category": "other",
+          "reference": 0,
+          "model": 5,
+          "both": 0,
+          "one_vs_rest_percent": 98.21428571428571,
+          "one_vs_rest_alpha": null,
+          "one_vs_rest_alpha_low": null,
+          "one_vs_rest_alpha_high": null
+        },
+        {
+          "category": "not_communication",
+          "reference": 2,
+          "model": 10,
+          "both": 2,
+          "one_vs_rest_percent": 97.14285714285714,
+          "one_vs_rest_alpha": null,
+          "one_vs_rest_alpha_low": null,
+          "one_vs_rest_alpha_high": null
+        }
+      ],
+      "confusions": {
+        "children_youth": {
+          "language_discourse": 1,
+          "education": 1
+        },
+        "education": {
+          "history": 1,
+          "journalism": 1,
+          "technology": 1,
+          "interpersonal": 1
+        },
+        "environment_science": {
+          "technology": 1,
+          "education": 1,
+          "not_communication": 1,
+          "history": 1
+        },
+        "health": {
+          "language_discourse": 1,
+          "education": 1,
+          "strategic": 1
+        },
+        "identity": {
+          "theory_critique": 1
+        },
+        "industries_policy": {
+          "journalism": 1,
+          "identity": 1,
+          "other": 1,
+          "not_communication": 1,
+          "strategic": 1
+        },
+        "intercultural_intergroup": {
+          "media_effects": 1
+        },
+        "interpersonal": {
+          "health": 1
+        },
+        "journalism": {
+          "identity": 1,
+          "media_effects": 1,
+          "environment_science": 1
+        },
+        "language_discourse": {
+          "health": 1,
+          "not_communication": 1
+        },
+        "media_effects": {
+          "health": 1,
+          "political": 1,
+          "technology": 1
+        },
+        "methods": {
+          "not_communication": 2
+        },
+        "organizational": {
+          "not_communication": 1,
+          "interpersonal": 1,
+          "other": 1,
+          "technology": 1
+        },
+        "political": {
+          "technology": 1,
+          "visual_film": 1,
+          "popular_culture": 1
+        },
+        "popular_culture": {
+          "theory_critique": 2,
+          "visual_film": 1,
+          "other": 1,
+          "technology": 1
+        },
+        "rhetoric": {
+          "history": 1
+        },
+        "strategic": {
+          "identity": 2,
+          "other": 1,
+          "global": 1,
+          "environment_science": 1,
+          "political": 1
+        },
+        "technology": {
+          "not_communication": 2,
+          "theory_critique": 2,
+          "other": 1
+        },
+        "visual_film": {
+          "identity": 2,
+          "global": 1,
+          "history": 1,
+          "theory_critique": 1,
+          "political": 1
+        }
+      },
+      "note": "A diagnostic only: the variable passes as a whole and keeps every category. A category's one-vs-rest alpha is withheld when one side gives it to fewer than 5 works."
+    },
+    "primary_method": {
+      "variable": "primary_method",
+      "works": 268,
+      "agree": 219,
+      "categories": [
+        {
+          "category": "survey",
+          "reference": 34,
+          "model": 41,
+          "both": 34,
+          "one_vs_rest_percent": 97.38805970149254,
+          "one_vs_rest_alpha": 0.8916847433116414,
+          "one_vs_rest_alpha_low": 0.8022581061595925,
+          "one_vs_rest_alpha_high": 0.9588909782010115
+        },
+        {
+          "category": "experiment",
+          "reference": 19,
+          "model": 15,
+          "both": 15,
+          "one_vs_rest_percent": 98.50746268656717,
+          "one_vs_rest_alpha": 0.8746191703773143,
+          "one_vs_rest_alpha_low": 0.7274976351597177,
+          "one_vs_rest_alpha_high": 0.9723984935252541
+        },
+        {
+          "category": "manual_content_analysis",
+          "reference": 24,
+          "model": 24,
+          "both": 21,
+          "one_vs_rest_percent": 97.76119402985074,
+          "one_vs_rest_alpha": 0.8629610655737705,
+          "one_vs_rest_alpha_low": 0.7303427419354839,
+          "one_vs_rest_alpha_high": 0.958890425695405
+        },
+        {
+          "category": "computational",
+          "reference": 9,
+          "model": 7,
+          "both": 6,
+          "one_vs_rest_percent": 98.50746268656717,
+          "one_vs_rest_alpha": 0.7427884615384616,
+          "one_vs_rest_alpha_low": 0.4138689432523456,
+          "one_vs_rest_alpha_high": 0.9547437782464893
+        },
+        {
+          "category": "interviews_focus_groups",
+          "reference": 17,
+          "model": 19,
+          "both": 14,
+          "one_vs_rest_percent": 97.01492537313433,
+          "one_vs_rest_alpha": 0.7622222222222222,
+          "one_vs_rest_alpha_low": 0.5708297433202739,
+          "one_vs_rest_alpha_high": 0.9085554112234081
+        },
+        {
+          "category": "ethnography_observation",
+          "reference": 7,
+          "model": 5,
+          "both": 5,
+          "one_vs_rest_percent": 99.25373134328358,
+          "one_vs_rest_alpha": 0.8298346055979644,
+          "one_vs_rest_alpha_low": 0.4933712121212121,
+          "one_vs_rest_alpha_high": 1.0
+        },
+        {
+          "category": "case_study",
+          "reference": 20,
+          "model": 16,
+          "both": 11,
+          "one_vs_rest_percent": 94.77611940298507,
+          "one_vs_rest_alpha": 0.5838888888888889,
+          "one_vs_rest_alpha_low": 0.3568501411019973,
+          "one_vs_rest_alpha_high": 0.7622327713694173
+        },
+        {
+          "category": "rhetorical_critical_textual",
+          "reference": 56,
+          "model": 51,
+          "both": 47,
+          "one_vs_rest_percent": 95.14925373134328,
+          "one_vs_rest_alpha": 0.8484848484848485,
+          "one_vs_rest_alpha_low": 0.758602319730914,
+          "one_vs_rest_alpha_high": 0.9236172462618427
+        },
+        {
+          "category": "meta_analysis_review",
+          "reference": 6,
+          "model": 4,
+          "both": 4,
+          "one_vs_rest_percent": 99.25373134328358,
+          "one_vs_rest_alpha": null,
+          "one_vs_rest_alpha_low": null,
+          "one_vs_rest_alpha_high": null
+        },
+        {
+          "category": "secondary_archival",
+          "reference": 10,
+          "model": 14,
+          "both": 6,
+          "one_vs_rest_percent": 95.5223880597015,
+          "one_vs_rest_alpha": 0.4775390625,
+          "one_vs_rest_alpha_low": 0.1966966966966967,
+          "one_vs_rest_alpha_high": 0.716130173328617
+        },
+        {
+          "category": "mixed_methods",
+          "reference": 11,
+          "model": 5,
+          "both": 5,
+          "one_vs_rest_percent": 97.76119402985074,
+          "one_vs_rest_alpha": 0.6141826923076923,
+          "one_vs_rest_alpha_low": 0.27737056678700034,
+          "one_vs_rest_alpha_high": 0.8535851122058019
+        },
+        {
+          "category": "theoretical",
+          "reference": 53,
+          "model": 60,
+          "both": 49,
+          "one_vs_rest_percent": 94.40298507462687,
+          "one_vs_rest_alpha": 0.8321094583568693,
+          "one_vs_rest_alpha_low": 0.74584172080075,
+          "one_vs_rest_alpha_high": 0.9074074074074074
+        },
+        {
+          "category": "other",
+          "reference": 2,
+          "model": 7,
+          "both": 2,
+          "one_vs_rest_percent": 98.13432835820896,
+          "one_vs_rest_alpha": null,
+          "one_vs_rest_alpha_low": null,
+          "one_vs_rest_alpha_high": null
+        }
+      ],
+      "confusions": {
+        "case_study": {
+          "theoretical": 2,
+          "other": 2,
+          "rhetorical_critical_textual": 2,
+          "secondary_archival": 1,
+          "survey": 1,
+          "manual_content_analysis": 1
+        },
+        "computational": {
+          "secondary_archival": 3
+        },
+        "ethnography_observation": {
+          "case_study": 1,
+          "interviews_focus_groups": 1
+        },
+        "experiment": {
+          "manual_content_analysis": 1,
+          "case_study": 1,
+          "survey": 1,
+          "other": 1
+        },
+        "interviews_focus_groups": {
+          "theoretical": 2,
+          "other": 1
+        },
+        "manual_content_analysis": {
+          "secondary_archival": 1,
+          "rhetorical_critical_textual": 1,
+          "survey": 1
+        },
+        "meta_analysis_review": {
+          "theoretical": 2
+        },
+        "mixed_methods": {
+          "interviews_focus_groups": 3,
+          "survey": 2,
+          "secondary_archival": 1
+        },
+        "rhetorical_critical_textual": {
+          "theoretical": 5,
+          "case_study": 2,
+          "secondary_archival": 1,
+          "other": 1
+        },
+        "secondary_archival": {
+          "survey": 2,
+          "manual_content_analysis": 1,
+          "rhetorical_critical_textual": 1
+        },
+        "theoretical": {
+          "computational": 1,
+          "case_study": 1,
+          "interviews_focus_groups": 1,
+          "secondary_archival": 1
+        }
+      },
+      "note": "A diagnostic only: the variable passes as a whole and keeps every category. A category's one-vs-rest alpha is withheld when one side gives it to fewer than 5 works."
+    }
+  }
+}

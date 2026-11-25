@@ -1,0 +1,66 @@
+{
+  "merged": "method_existing_data",
+  "from": [
+    "method_computational",
+    "method_secondary_archival"
+  ],
+  "definition": "analysis of existing data or records, by computational or archival methods",
+  "decided_on": "2026-11-25",
+  "rule": "method_computational and method_secondary_archival become one flag, method_existing_data (\"analysis of existing data or records, by computational or archival methods\"): present when either flag is present, for each coder and for the model. The merged gold cell is rebuilt from each coder's own codes, and it is in the gold standard only where the two coders' merged values agree. It is scored once against the gold run's codes, by docs/validation-plan.md, and released only if its alpha is at least 0.70 (labelled 'passes, interval below 0.70' where the interval's lower end is under it); otherwise both flags are dropped. (The maintainer, 2026-11-25, fixed before the merged figure existed.)",
+  "gold": {
+    "sample": "gold",
+    "design": "samples_v2.csv",
+    "sheets_sha256": [
+      "6e6ec44c5b9f0d993ad4d208c8a7bcc46accf404eac165330d041dc4fe581e01",
+      "e3037b473c49f1d88b533103cd06db6469b5473d55d9bc81d5501847fbaa97b4"
+    ],
+    "file": "gold_v2_agreed_method_existing_data.csv",
+    "works": 294,
+    "agreed": 290,
+    "differ": 4,
+    "agreed_present": 38,
+    "agreed_absent": 252,
+    "each_coders_present": [
+      40,
+      40
+    ]
+  },
+  "run": {
+    "run_id": "gold-v2-claude-haiku-5-5",
+    "model": "claude-haiku-5-5"
+  },
+  "works": 294,
+  "bar": 0.7,
+  "seed": 20261124,
+  "resamples": 2000,
+  "score": {
+    "tag": "method_existing_data",
+    "works": 290,
+    "percent": 93.44827586206897,
+    "alpha": 0.7095445544554455,
+    "alpha_low": 0.5788465665920728,
+    "alpha_high": 0.8197870269117534,
+    "kappa": 0.7090505861231386,
+    "kappa_low": 0.578344346647361,
+    "kappa_high": 0.819498159989925,
+    "missing": 0,
+    "either_present": 47,
+    "present_by_side": [
+      38,
+      37
+    ],
+    "counts": {
+      "model": {
+        "present": 37,
+        "absent": 253
+      },
+      "reference": {
+        "present": 38,
+        "absent": 252
+      }
+    },
+    "verdict": "passes, interval below 0.70"
+  },
+  "decision": "released: method_existing_data (passes, interval below 0.70)",
+  "released": true
+}
