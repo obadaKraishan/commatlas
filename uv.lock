@@ -242,7 +242,7 @@ requires-dist = [
     { name = "py3langid", marker = "extra == 'language'", specifier = "==0.4.0" },
     { name = "pyalex", specifier = ">=0.21,<0.22" },
     { name = "pyarrow", specifier = ">=17" },
-    { name = "reliacode", git = "https://github.com/obadaKraishan/reliacode?rev=c69b4e8ca0aef918123a1f1230954d917b780698" },
+    { name = "reliacode", git = "https://github.com/obadaKraishan/reliacode?rev=b73f3897f91cd48f3f94eabe98deed02ff5cc4d1" },
     { name = "requests", specifier = ">=2.31" },
 ]
 provides-extras = ["language"]
@@ -1265,7 +1265,7 @@ wheels = [
 [[package]]
 name = "reliacode"
 version = "0.1.0.dev0"
-source = { git = "https://github.com/obadaKraishan/reliacode?rev=c69b4e8ca0aef918123a1f1230954d917b780698#c69b4e8ca0aef918123a1f1230954d917b780698" }
+source = { git = "https://github.com/obadaKraishan/reliacode?rev=b73f3897f91cd48f3f94eabe98deed02ff5cc4d1#b73f3897f91cd48f3f94eabe98deed02ff5cc4d1" }
 dependencies = [
     { name = "httpx" },
     { name = "pydantic" },

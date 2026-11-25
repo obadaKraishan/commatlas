@@ -29,12 +29,13 @@ classifiers = [
 # pyarrow writes the normalized works as Parquet (src/commatlas/normalize.py); reliacode loads
 # and validates the codebook (codebooks/), computes the agreement (alpha, kappa, intervals) and
 # runs the tagging (code(), the ledger, the budget stop), pinned to a commit until it is on PyPI.
-# httpx comes with reliacode, for its OpenAI-compatible backend.
+# httpx comes with reliacode, for its OpenAI-compatible backend and its backend for
+# Anthropic's own API (prompt caching and Message Batches).
 dependencies = [
     "openpyxl>=3.1",
     "pyalex>=0.21,<0.22",
     "pyarrow>=17",
-    "reliacode @ git+https://github.com/obadaKraishan/reliacode@c69b4e8ca0aef918123a1f1230954d917b780698",
+    "reliacode @ git+https://github.com/obadaKraishan/reliacode@b73f3897f91cd48f3f94eabe98deed02ff5cc4d1",
     "requests>=2.31",
 ]
 
