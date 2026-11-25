@@ -612,7 +612,8 @@ def score_lines(record: dict[str, Any]) -> list[str]:
         out.append(
             f"  second asks {r['second_asks']} by kind {r['ask_problems']}; cut off by the limit "
             f"{r['cut_off_by_the_limit']}; reasoning tokens {r['reasoning_tokens']}; served by "
-            f"{r['served_by']}; cached prompt tokens {r['cached_prompt_tokens']}; cost {r['cost']}"
+            f"{r['served_by']}; cached prompt tokens {r['cached_prompt_tokens']}; "
+            f"cost {f(r['cost'], '.4f')}"
         )
     for pair, p in record["pairs"].items():
         firsts = sum(v["first_only"] for v in p["paired"].values())
