@@ -13,7 +13,7 @@ import json
 import shlex
 import sys
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -690,6 +690,159 @@ def score_lines(record: dict[str, Any]) -> list[str]:
                 f"({c['share']}); holds {c['holds']}"
             )
     return out
+
+
+def _write_json(path: str | None, record: Mapping[str, Any]) -> None:
+    if path:
+        out = Path(path)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+        print(f"wrote {out} (codes and counts, no work id)")
+
+
+def cmd_release_merged(args: argparse.Namespace, paths: Paths) -> int:
+    """The merged flag (``commatlas.release``): its gold cells rebuilt from the two coders'
+    sheets (ids and codes, data/interim/gold/, gitignored), scored once against a run's codes
+    by the validation plan, and the decision by the rule fixed before the figure. Counts
+    only."""
+    import hashlib
+
+    import reliacode
+
+    from commatlas import release, score
+    from commatlas.agreement import GOLD_COLUMNS, indicator_codebook
+    from commatlas.coding import CodingError
+    from commatlas.sample import write_rows
+
+    version = _version(args, paths)
+    files = [Path(args.coder_1), Path(args.coder_2)]
+    run_dir = Path(args.run)
+    default = f"gold_{version}_agreed_{release.MERGED}.csv"
+    out = Path(args.out) if args.out else paths.interim / "gold" / default
+    try:
+        _, sheets, sample = _two_sheets(args, paths, files, version)
+        manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
+        run = score.run_codes(run_dir)
+        if out.exists() and not args.force:
+            raise ValueError(f"{out} exists; pass --force to write it again")
+    except (reliacode.CodebookError, CodingError, OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    rows, counts = release.merged_gold(sheets[0], sheets[1], _codebook(args))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    write_rows(out, rows, GOLD_COLUMNS, overwrite=args.force)
+    reliacode.read_codes(indicator_codebook("commatlas_merged_flags", [release.MERGED]), out)
+    result = release.score_merged(
+        score.as_codes(rows), run, seed=args.seed, resamples=args.resamples
+    )
+    record = {
+        "merged": release.MERGED,
+        "from": list(release.MERGED_FROM),
+        "definition": release.MERGED_DEFINITION,
+        "decided_on": release.DECIDED_ON,
+        "rule": release.RULE,
+        "gold": {
+            "sample": sample,
+            "design": f"samples_{version}.csv",
+            "sheets_sha256": [hashlib.sha256(f.read_bytes()).hexdigest() for f in files],
+            "file": out.name,
+            **counts,
+        },
+        "run": {"run_id": manifest["run_id"], "model": manifest["model"]},
+        **result,
+    }
+    s = result["score"]
+    print(
+        f"{release.MERGED}: {counts['works']} works coded by both coders; agreed cells "
+        f"{counts['agreed']} ({counts['agreed_present']} present), differ {counts['differ']}"
+    )
+    interval = (
+        f"[{s['alpha_low']:.2f}, {s['alpha_high']:.2f}]" if s["alpha_low"] is not None else ""
+    )
+    alpha = "n/a" if s["alpha"] is None else f"{s['alpha']:.2f}"
+    print(
+        f"  scored against {manifest['run_id']}: {s['works']} works, {s['percent']:.1f}% agree, "
+        f"alpha {alpha} {interval}; present gold/model {s['present_by_side']}; {s['verdict']}"
+    )
+    print(f"  the decision by the rule: {result['decision']}")
+    print(f"wrote {out} (ids and codes, gitignored)")
+    _write_json(args.json, record)
+    return 0
+
+
+def cmd_release_tags(args: argparse.Namespace, paths: Paths) -> int:
+    """The list of tags released, from the gold scoring and the merged flag's record, each
+    with its figures, its verdict by the plan and the reason. Nothing is scored again."""
+    from commatlas import release
+
+    try:
+        scores = json.loads(Path(args.scores).read_text(encoding="utf-8"))
+        merged = json.loads(Path(args.merged).read_text(encoding="utf-8"))
+        (run_name, run), *others = scores["runs"].items()
+        if others:
+            raise ValueError(f"{args.scores} scores more than one run")
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    rows = release.release_tags(run["score"], merged)
+    record = {
+        "decided_on": release.DECIDED_ON,
+        "scores": Path(args.scores).name,
+        "run": run_name,
+        "merged": Path(args.merged).name,
+        "rule_of_few_positives": (
+            "a flag or topic marked present on fewer than 5 works by either side (the gold "
+            "codes or the model's) is not validated (docs/validation-plan.md, section 2)"
+        ),
+        "released": [r["tag"] for r in rows if r["released"]],
+        "dropped": [r["tag"] for r in rows if not r["released"] and r["kind"] != "diagnostic"],
+        "tags": rows,
+    }
+    for r in rows:
+        alpha = "n/a" if r["alpha"] is None else f"{r['alpha']:.2f}"
+        mark = "released" if r["released"] else "not released"
+        print(f"  {r['tag']:<36}{alpha:>6}  {r['verdict_by_the_plan']:<28} {mark}")
+    print(f"released {len(record['released'])}, dropped {len(record['dropped'])}")
+    _write_json(args.json, record)
+    return 0
+
+
+def cmd_release_by_category(args: argparse.Namespace, paths: Paths) -> int:
+    """A diagnostic of the two main variables: agreement per category on the gold scoring's
+    reference and run (counts and one-vs-rest figures, no work id)."""
+    import reliacode
+
+    from commatlas import release, score
+
+    try:
+        codebook = _codebook(args)
+        reference = score.read_reference(Path(args.reference))
+        run = score.run_codes(Path(args.run))
+    except (reliacode.CodebookError, OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    by_name = {v.name: v for v in codebook.variables}
+    record = {"run": Path(args.run).name, "variables": {}}
+    for name in ("primary_topic", "primary_method"):
+        d = release.by_category(
+            reference,
+            run,
+            name,
+            list(by_name[name].codes),
+            seed=args.seed,
+            resamples=args.resamples,
+        )
+        record["variables"][name] = d
+        print(f"{name}: {d['agree']} of {d['works']} works agree")
+        for c in d["categories"]:
+            alpha = c["one_vs_rest_alpha"]
+            alpha = "n/a" if alpha is None else f"{alpha:.2f}"
+            print(
+                f"  {c['category']:<28} gold {c['reference']:>3} model {c['model']:>3} "
+                f"both {c['both']:>3}  one-vs-rest alpha {alpha}"
+            )
+    _write_json(args.json, record)
+    return 0
 
 
 def _json_object(flag: str, text: str | None) -> dict[str, Any]:
@@ -1380,6 +1533,32 @@ def cmd_coding_agree(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def _two_sheets(
+    args: argparse.Namespace, paths: Paths, files: Sequence[Path], version: str
+) -> tuple[Any, list[list[dict[str, str]]], str]:
+    """The codebook and two coders' returned sheets of one sample of the design, checked as
+    `coding check --complete` checks them. Raises ValueError when they are not."""
+    from commatlas.codebook import label
+    from commatlas.coding import check_rows, read_design, read_sheet
+
+    codebook = _codebook(args)
+    sheets = [read_sheet(f) for f in files]
+    design = read_design(paths.data / "gold" / f"samples_{version}.csv")
+    current = label(codebook)
+    checks = [
+        check_rows(rows, design, codebook, codebook_label=current, complete=True) for rows in sheets
+    ]
+    sample = checks[0].sample
+    if not sample or checks[1].sample != sample:
+        raise ValueError("the two sheets are not of one sample of the design")
+    problems = sum(len(c.problems) for c in checks)
+    if problems:
+        raise ValueError(
+            f"the sheets have {problems} problems in `coding check --complete`; fix them first"
+        )
+    return codebook, sheets, sample
+
+
 def cmd_coding_gold_standard(args: argparse.Namespace, paths: Paths) -> int:
     """The gold standard for scoring model tags: the cells on which the two coders agree, in
     reliacode's long form (coder "gold"), in data/interim/gold/ (gitignored). One CSV holds the
@@ -1398,34 +1577,17 @@ def cmd_coding_gold_standard(args: argparse.Namespace, paths: Paths) -> int:
         topic_codebook,
     )
     from commatlas.codebook import label
-    from commatlas.coding import CodingError, check_rows, read_design, read_sheet
+    from commatlas.coding import CodingError
     from commatlas.sample import write_rows
 
     version = _version(args, paths)
     files = [Path(args.coder_1), Path(args.coder_2)]
     try:
-        codebook = _codebook(args)
-        sheets = [read_sheet(f) for f in files]
-        design = read_design(paths.data / "gold" / f"samples_{version}.csv")
+        codebook, sheets, sample = _two_sheets(args, paths, files, version)
     except (reliacode.CodebookError, CodingError, OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_INPUT
     current = label(codebook)
-    checks = [
-        check_rows(rows, design, codebook, codebook_label=current, complete=True) for rows in sheets
-    ]
-    sample = checks[0].sample
-    if not sample or checks[1].sample != sample:
-        print("error: the two sheets are not of one sample of the design", file=sys.stderr)
-        return EXIT_INPUT
-    problems = sum(len(c.problems) for c in checks)
-    if problems:
-        print(
-            f"error: the sheets have {problems} problems in `coding check --complete`; fix them "
-            "first",
-            file=sys.stderr,
-        )
-        return EXIT_INPUT
     folder = Path(args.out_dir) if args.out_dir else paths.interim / "gold"
     stem = f"{sample}_{version}_agreed"
     targets = [folder / f"{stem}.csv", folder / f"{stem}_topics.csv", folder / f"{stem}.json"]
@@ -2913,6 +3075,38 @@ def build_parser() -> argparse.ArgumentParser:
         help="two runs of the native set-up, for the rule that accepts it",
     )
     p.set_defaults(func=cmd_score)
+
+    rel = sub.add_parser("release", help="the tags of the release: the merged flag, the list")
+    rsub = rel.add_subparsers(dest="release_command", required=True)
+    p = rsub.add_parser(
+        "merged", help="the merged flag: gold cells from the two sheets, scored once on a run"
+    )
+    p.add_argument("--coder-1", required=True, help="coder_1's returned sheet")
+    p.add_argument("--coder-2", required=True, help="coder_2's returned sheet")
+    p.add_argument("--run", required=True, help="the run scored (data/interim/tags/<run id>)")
+    p.add_argument("--version", help="the design version (default: the newest in data/gold)")
+    p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
+    p.add_argument("--out", help="the merged gold cells (default data/interim/gold/)")
+    p.add_argument("--force", action="store_true", help="write the gold cells again")
+    p.add_argument("--seed", type=int, default=20261124, help="bootstrap seed (20261124)")
+    p.add_argument("--resamples", type=int, default=2000, help="bootstrap resamples (2000)")
+    p.add_argument("--json", help="write the record here (codes and counts, no work id)")
+    p.set_defaults(func=cmd_release_merged)
+    p = rsub.add_parser("tags", help="the tags released, with their figures and reasons")
+    p.add_argument("--scores", required=True, help="the gold scoring (commatlas score --json)")
+    p.add_argument("--merged", required=True, help="the merged flag's record (release merged)")
+    p.add_argument("--json", help="write the list here")
+    p.set_defaults(func=cmd_release_tags)
+    p = rsub.add_parser(
+        "by-category", help="a diagnostic: the main variables' agreement per category"
+    )
+    p.add_argument("--reference", required=True, help="the gold standard's CSV")
+    p.add_argument("--run", required=True, help="the run (data/interim/tags/<run id>)")
+    p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
+    p.add_argument("--seed", type=int, default=20261124, help="bootstrap seed (20261124)")
+    p.add_argument("--resamples", type=int, default=2000, help="bootstrap resamples (2000)")
+    p.add_argument("--json", help="write the diagnostic here")
+    p.set_defaults(func=cmd_release_by_category)
 
     p = sub.add_parser(
         "tag",
