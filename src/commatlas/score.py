@@ -355,9 +355,21 @@ def run_record(run_dir: Path) -> dict[str, Any]:
     for path in sorted((run_dir / "parts").glob("part-*.parquet")):
         t = pq.read_table(path, columns=["finish_reason"]).to_pylist()
         refused += sum(1 for r in t if r["finish_reason"] == "refused")
+    events = []
+    path = run_dir / "invocations.jsonl"
+    if path.exists():
+        events = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    ends = [e for e in events if e.get("event") == "end"]
+    batches = manifest.get("route") == "batches"
+    warm_lines = {e["ledger_line"] for e in events if e.get("event") == "warm_up"}
+    warm = [e for n, e in enumerate(entries, 1) if n in warm_lines]
+    if batches:
+        # A warm-up's call codes an invented text: it is counted apart from the run's calls.
+        entries = tuple(e for n, e in enumerate(entries, 1) if n not in warm_lines)
+        totals = reliacode.summarize(entries).total
     reasoning = [e.reasoning_tokens for e in entries if e.reasoning_tokens is not None]
     applied: Counter[str] = Counter()
-    for e in entries:
+    for e in [*warm, *entries]:
         if e.parameters is not None:
             p = e.parameters
             shown = {
@@ -367,12 +379,13 @@ def run_record(run_dir: Path) -> dict[str, Any]:
                 "structured_output": p.structured_output,
                 "extra_body": p.extra_body,
             }
+            # The native API's settings, when a line has them (ledger version 3).
+            for name in ("api_version", "thinking", "effort", "cache"):
+                if getattr(p, name, None) is not None:
+                    shown[name] = getattr(p, name)
+            if batches:
+                shown["endpoint"] = p.endpoint
             applied[json.dumps(shown, sort_keys=True)] += 1
-    ends = []
-    path = run_dir / "invocations.jsonl"
-    if path.exists():
-        lines = path.read_text(encoding="utf-8").splitlines()
-        ends = [e for e in map(json.loads, lines) if e.get("event") == "end"]
     served: Counter[str] = Counter()
     asks: Counter[str] = Counter()
     for e in ends:
@@ -383,7 +396,7 @@ def run_record(run_dir: Path) -> dict[str, Any]:
     def per_work(n: int | None) -> float | None:
         return round(n / works, 1) if n is not None and works else None
 
-    return {
+    record = {
         "run_id": manifest["run_id"],
         "model": manifest["model"],
         "model_revision": manifest.get("model_revision"),
@@ -402,7 +415,8 @@ def run_record(run_dir: Path) -> dict[str, Any]:
         "second_asks": sum(1 for e in entries if e.ask > 1),
         "failed": totals.failed,
         "finish_reasons": dict(sorted(finishes.items())),
-        "cut_off_by_the_limit": finishes.get("length", 0),
+        # "length" from an OpenAI-compatible endpoint, "max_tokens" from Anthropic's own API.
+        "cut_off_by_the_limit": finishes.get("length", 0) + finishes.get("max_tokens", 0),
         "input_tokens": totals.input_tokens,
         "output_tokens": totals.output_tokens,
         "reasoning_tokens": sum(reasoning) if reasoning else None,
@@ -421,6 +435,191 @@ def run_record(run_dir: Path) -> dict[str, Any]:
         "first_to_last_call_seconds": span,
         "calls_per_second": round(totals.calls / span, 3) if span else None,
     }
+    if batches:
+        record.update(batch_record(events, warm, entries))
+    return record
+
+
+def _prices(events: Sequence[Mapping[str, Any]]) -> Any:
+    """The price table of a run's last start that recorded one, or None."""
+    for event in reversed(events):
+        if event.get("event") == "start" and event.get("prices"):
+            return reliacode.PriceTable.model_validate(event["prices"])
+    return None
+
+
+def usage(entries: Sequence[Any], prices: Any) -> dict[str, Any]:
+    """Calls by what they did with the prompt cache (read it, wrote it, both, neither; failed
+    calls have no counts), with their tokens and cost, in all and per call."""
+    counted = [e for e in entries if e.prompt_tokens is not None]
+    read = [e for e in counted if (e.cache_read_tokens or 0) > 0]
+    wrote = [e for e in counted if (e.cache_write_tokens or 0) > 0]
+    both = [e for e in read if (e.cache_write_tokens or 0) > 0]
+    sums = {
+        "plain_input": sum(
+            e.prompt_tokens - (e.cache_write_tokens or 0) - (e.cache_read_tokens or 0)
+            for e in counted
+        ),
+        "cache_write": sum(e.cache_write_tokens or 0 for e in counted),
+        "cache_read": sum(e.cache_read_tokens or 0 for e in counted),
+        "output": sum(e.completion_tokens or 0 for e in counted),
+        "thinking": sum(e.reasoning_tokens or 0 for e in counted),
+    }
+    costs = [prices.cost(e) for e in counted] if prices is not None else []
+    cost = sum(costs) if costs and all(c is not None for c in costs) else None
+    n = len(counted)
+    return {
+        "calls": len(entries),
+        "read_the_cache": len(read) - len(both),
+        "wrote_the_cache": len(wrote) - len(both),
+        "read_and_wrote": len(both),
+        "neither": n - len(read) - len(wrote) + len(both),
+        "failed": len(entries) - n,
+        "tokens": sums,
+        "tokens_per_call": {k: round(v / n, 1) for k, v in sums.items()} if n else None,
+        "cost": cost,
+        "cost_per_call": cost / n if cost is not None and n else None,
+        "largest_prompt": max((e.prompt_tokens for e in counted), default=None),
+        "largest_completion": max((e.completion_tokens or 0 for e in counted), default=None),
+    }
+
+
+def batch_record(
+    events: Sequence[Mapping[str, Any]], warm: Sequence[Any], entries: Sequence[Any]
+) -> dict[str, Any]:
+    """A batch run's warm-ups and batches, each with its use of the prompt cache: counts and
+    times only. The batches are named by their phase and ask, never by their ids."""
+    prices = _prices(events)
+    sent: dict[str, Mapping[str, Any]] = {}
+    infos: dict[str, Mapping[str, Any]] = {}
+    for e in events:
+        if e.get("event") == "end":
+            sent.update({s["batch_id"]: s for s in e.get("sent") or []})
+            infos.update({b["batch_id"]: b for b in e.get("batches") or []})
+    by_batch: dict[str, list[Any]] = {}
+    for e in entries:
+        if e.batch_id is not None:
+            by_batch.setdefault(e.batch_id, []).append(e)
+    rows = []
+    for number, (batch_id, info) in enumerate(infos.items(), 1):
+        rows.append(
+            {
+                "batch": number,
+                "phase": sent.get(batch_id, {}).get("phase"),
+                "ask": info.get("ask"),
+                "requests": info.get("requests"),
+                "succeeded": info.get("succeeded"),
+                "errored": info.get("errored"),
+                "expired": info.get("expired"),
+                "canceled": info.get("canceled"),
+                "seconds_from_creation_to_end": info.get("seconds"),
+                "worst_case_cost": info.get("worst_case_cost"),
+                **usage(by_batch.get(batch_id, []), prices),
+            }
+        )
+    warm_ups = [
+        {
+            k: e.get(k)
+            for k in (
+                "phase",
+                "ask",
+                "requests_in_round",
+                "text_characters",
+                "prompt_tokens",
+                "completion_tokens",
+                "reasoning_tokens",
+                "cache_write_tokens",
+                "cache_read_tokens",
+                "finish_reason",
+                "cost",
+            )
+        }
+        for e in events
+        if e.get("event") == "warm_up"
+    ]
+    coding = usage(entries, prices)
+    warmed = usage(warm, prices)
+
+    def past(key: str) -> int | None:
+        a, b = coding[key], warmed[key]
+        return a - b if a is not None and b is not None else None
+
+    return {
+        "route": "batches",
+        "prices_read_on": str(prices.read_on) if prices is not None else None,
+        "coding_calls": coding,
+        "warm_up_calls": warmed,
+        "warm_ups": warm_ups,
+        "batches": rows,
+        "resubmissions": sum(1 for e in events if e.get("event") == "resubmit"),
+        "largest_completion_past_the_warm_up": past("largest_completion"),
+        "largest_prompt_past_the_warm_up": past("largest_prompt"),
+    }
+
+
+#: The rule for accepting Anthropic's own API (the native set-up), fixed before its pilot runs
+#: (docs/tagging-model-options.md): on the 29 pilot works, the two runs' mean matches with the
+#: pilot codes, the most works breaking a rule in a run, and the runs' agreement.
+ACCEPT_MEANS = {"primary_topic": 23.0, "primary_method": 24.5}
+ACCEPT_MOST_BREAKING = 1
+ACCEPT_AGREE = 27
+
+
+def acceptance_rule(
+    reference: Codes,
+    runs: tuple[Codes, Codes],
+    breaks: tuple[int, int],
+    *,
+    means: Mapping[str, float] = ACCEPT_MEANS,
+    most_breaking: int = ACCEPT_MOST_BREAKING,
+    agree: int = ACCEPT_AGREE,
+) -> dict[str, Any]:
+    """The native set-up is accepted when all three hold:
+    1. on each main variable, the mean of the two runs' matches with the reference is at least
+       ``means[variable]`` works (a missing code is no match);
+    2. no run has more than ``most_breaking`` works breaking a rule after its last answer;
+    3. the two runs give the same code on at least ``agree`` works, on each main variable (a
+       missing code is a disagreement)."""
+    works = {w for w, _ in reference}
+    first = {}
+    for v in MAIN:
+        m = tuple(matches(reference, run, v) for run in runs)
+        mean = (m[0] + m[1]) / 2
+        first[v] = {"matches": m, "mean": mean, "at_least": means[v], "holds": mean >= means[v]}
+    second = {
+        "works_breaking": breaks,
+        "at_most": most_breaking,
+        "holds": max(breaks) <= most_breaking,
+    }
+    third = {}
+    for v in MAIN:
+        n = same(*runs, v, works)
+        third[v] = {"same": n, "at_least": agree, "holds": n >= agree}
+    holds = (
+        all(f["holds"] for f in first.values())
+        and second["holds"]
+        and all(t["holds"] for t in third.values())
+    )
+    return {
+        "works": len(works),
+        "1_mean_matches_with_the_reference": first,
+        "2_works_breaking_a_rule": second,
+        "3_runs_agree_with_each_other": third,
+        "verdict": "accepted" if holds else "not accepted",
+    }
+
+
+def same_cells(codebook: Any, a: Codes, b: Codes) -> dict[str, int]:
+    """Per tag, the works on which two runs give the same code (a missing code is no match):
+    every variable, and every topic read as a set."""
+    names = [v.name for v in codebook.variables]
+    topics = list(codebook.variables[0].codes)
+    works = {w for w, _ in a} & {w for w, _ in b}
+    out = {v: same(a, b, v, works) for v in names}
+    ta, tb = topic_marks(a, topics), topic_marks(b, topics)
+    for t in topics:
+        out[f"topic_{t}"] = same(ta, tb, f"topic_{t}", works)
+    return out
 
 
 #: The two main variables of the rule for the choice (docs/tagging-model-options.md).

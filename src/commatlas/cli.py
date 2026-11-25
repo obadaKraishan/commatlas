@@ -515,7 +515,11 @@ def cmd_score(args: argparse.Namespace, paths: Paths) -> int:
             raise ValueError("give --reference and --reference-topics, or --pilot-sheets")
         runs = {Path(r).name: Path(r) for r in args.runs}
         codes = {name: score.run_codes(path) for name, path in runs.items()}
-        for flag, given in (("--champion", args.champion), ("--challenger", args.challenger)):
+        for flag, given in (
+            ("--champion", args.champion),
+            ("--challenger", args.challenger),
+            ("--accept", args.accept),
+        ):
             unknown = [Path(r).name for r in given or () if Path(r).name not in runs]
             if unknown:
                 raise ValueError(f"{flag} names a run that is not scored: {unknown[0]}")
@@ -556,6 +560,13 @@ def cmd_score(args: argparse.Namespace, paths: Paths) -> int:
             "between_runs": score.between_runs(
                 codebook, codes[a], codes[b], seed=args.seed, resamples=args.resamples
             ),
+            "same_cells": score.same_cells(codebook, codes[a], codes[b]),
+        }
+    if args.accept:
+        a, b = (Path(r).name for r in args.accept)
+        record["acceptance"] = {
+            "runs": [a, b],
+            **score.acceptance_rule(reference, (codes[a], codes[b]), (breaking[a], breaking[b])),
         }
     if args.champion:
         champ = [Path(r).name for r in args.champion]
@@ -615,6 +626,21 @@ def score_lines(record: dict[str, Any]) -> list[str]:
             f"{r['served_by']}; cached prompt tokens {r['cached_prompt_tokens']}; "
             f"cost {f(r['cost'], '.4f')}"
         )
+        if r.get("route") == "batches":
+            w = r["warm_up_calls"]
+            out.append(
+                f"  warm-ups {w['calls']} (cost {f(w['cost'], '.6f')}); the largest completion "
+                f"went {r['largest_completion_past_the_warm_up']} tokens past the warm-up's, the "
+                f"largest prompt {r['largest_prompt_past_the_warm_up']}"
+            )
+            for b in r["batches"]:
+                out.append(
+                    f"  batch {b['batch']} ({b['phase']}, ask {b['ask']}): {b['requests']} "
+                    f"requests, {b['seconds_from_creation_to_end']} s; read the cache "
+                    f"{b['read_the_cache']}, wrote it {b['wrote_the_cache']}, both "
+                    f"{b['read_and_wrote']}, neither {b['neither']}, failed {b['failed']}; cost "
+                    f"{f(b['cost'], '.6f')} ({f(b['cost_per_call'], '.7f')} a request)"
+                )
     for pair, p in record["pairs"].items():
         firsts = sum(v["first_only"] for v in p["paired"].values())
         seconds = sum(v["second_only"] for v in p["paired"].values())
@@ -623,6 +649,27 @@ def score_lines(record: dict[str, Any]) -> list[str]:
             if t["tag"] in ("primary_topic", "empirical", "primary_method"):
                 agree = f(t["percent"], ".0f")
                 out.append(f"  between runs {t['tag']:<16} {agree}%  alpha {f(t['alpha'])}")
+    accept = record.get("acceptance")
+    if accept:
+        out.append(
+            f"the rule for the native set-up: {accept['verdict']} ({accept['works']} works; "
+            f"runs {', '.join(accept['runs'])})"
+        )
+        for v, c in accept["1_mean_matches_with_the_reference"].items():
+            out.append(
+                f"  1. {v}: matches {c['matches']}, mean {c['mean']} (at least {c['at_least']}); "
+                f"holds {c['holds']}"
+            )
+        c = accept["2_works_breaking_a_rule"]
+        out.append(
+            f"  2. works breaking a rule: {c['works_breaking']} (at most {c['at_most']} a run); "
+            f"holds {c['holds']}"
+        )
+        for v, c in accept["3_runs_agree_with_each_other"].items():
+            out.append(
+                f"  3. {v}: the runs agree on {c['same']} works (at least {c['at_least']}); "
+                f"holds {c['holds']}"
+            )
     choice = record.get("choice")
     if choice:
         out.append(f"the rule for the choice: {choice['verdict']} ({choice['works']} works)")
@@ -713,7 +760,15 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
             workers=args.workers,
             extra_body=_json_object("--extra-body", args.extra_body),
             recipe=args.recipe,
+            backend=args.backend,
+            route="batches" if args.batches else "sync",
+            cache=args.cache,
+            thinking=_json_object("--thinking", args.thinking) or None,
+            effort=args.effort,
+            api_version=args.api_version,
+            poll_every=args.poll_every,
         )
+        tagging.check_settings(settings)
         server = (
             json.loads(Path(args.server_json).read_text(encoding="utf-8"))
             if args.server_json
@@ -746,10 +801,24 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
             if not found:
                 raise ValueError(f"{args.api_key_env} is not in the secrets file")
         counter = tagging.hf_token_counter(args.tokenizer) if args.tokenizer else None
-        if args.cost_limit is not None and (args.price_in is None or args.price_out is None):
-            raise ValueError("a cost limit needs --price-in and --price-out (USD per million)")
+        given_prices = args.price_in is not None or args.price_out is not None
+        if args.prices and (given_prices or args.prices_read_on):
+            raise ValueError("give --prices, or --price-in, --price-out and --prices-read-on")
+        if (
+            args.cost_limit is not None
+            and not args.prices
+            and not (args.price_in is not None and args.price_out is not None)
+        ):
+            raise ValueError(
+                "a cost limit needs the prices: --prices FILE, or --price-in and --price-out "
+                "(USD per million)"
+            )
         prices = None
-        if args.price_in is not None or args.price_out is not None:
+        if args.prices:
+            prices = tagging.load_prices(Path(args.prices))
+            if prices.price(args.model) is None:
+                raise ValueError(f"{args.prices} has no price for {args.model}")
+        elif given_prices:
             if args.price_in is None or args.price_out is None or not args.prices_read_on:
                 raise ValueError("give --price-in, --price-out and --prices-read-on together")
             prices = tagging.price_table(
@@ -787,6 +856,17 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
                 for _, text in units
             )
             print(f"  one call per work; unit prompt {prompt.hash}")
+            if settings.route == "batches":
+                # The backend is built only to size the requests: no request is sent.
+                sizes = tagging.request_sizes(
+                    codebook, (t for _, t in units), tagging.make_backend(settings), names
+                )
+                print(
+                    f"  batches: {len(sizes)} requests for ask 1, {sum(sizes)} bytes (mean "
+                    f"{sum(sizes) / len(sizes):.0f}, largest {max(sizes)} a request), in "
+                    f"{tagging.batches_needed(sizes)} batches of at most 240 MiB; a warm-up "
+                    "before each round"
+                )
         else:
             refused = sum(
                 not tagging.fits(codebook, v, text, manifest, counter)[0]
@@ -809,6 +889,15 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
             settings=settings,
             count_tokens=counter,
             on_part=lambda path, n: print(f"  wrote {path.name}: {n} codes", flush=True),
+            **(
+                {
+                    "adopt_batch": args.adopt_batch,
+                    "resubmit_unconfirmed": args.resubmit_unconfirmed,
+                    "echo": lambda line: print(line, flush=True),
+                }
+                if settings.route == "batches"
+                else {}
+            ),
         )
     except (tagging.TaggingError, reliacode.LedgerError, OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -825,14 +914,34 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
         f"cost {cost}; {totals.failed} failed calls; {done.seconds:.0f} s this start"
     )
     end = json.loads((run_dir / tagging.INVOCATIONS).read_text(encoding="utf-8").splitlines()[-1])
-    print(
-        f"  served by {end['served_by']}; cached prompt tokens {end['cached_prompt_tokens']}; "
-        f"second asks by kind {end['ask_problems']}"
-    )
+    if settings.route == "batches":
+        print(
+            f"  cache read {totals.cache_read_tokens}, written {totals.cache_write_tokens} tokens "
+            f"(the ledger); {len(done.warm_ups)} warm-ups this start; second asks by kind "
+            f"{end['ask_problems']}; failed requests {end['failed'] or 0}"
+        )
+        for b in done.batches:
+            print(
+                f"  batch, ask {b['ask']}: {b['requests']} requests, {b['succeeded']} succeeded, "
+                f"{b['errored']} errored, {b['expired']} expired, {b['canceled']} canceled; "
+                f"{b['seconds']} s from creation to end"
+            )
+    else:
+        print(
+            f"  served by {end['served_by']}; cached prompt tokens {end['cached_prompt_tokens']}; "
+            f"second asks by kind {end['ask_problems']}"
+        )
     if outcome.stopped == "budget":
         print(f"stopped at {outcome.detail}: raise it and run the same command to resume")
         return EXIT_BUDGET
     if outcome.stopped == "backend":
+        if outcome.detail == "batch_unconfirmed":
+            print(
+                "stopped: a batch's creation could not be confirmed. Check the Batches page of "
+                "the Claude Console, then run the same command with --adopt-batch ID (it was "
+                "created) or --resubmit-unconfirmed (it was not)"
+            )
+            return EXIT_INPUT
         print(f"stopped: the server failed ({outcome.detail}); run the same command to resume")
         return EXIT_INPUT
     return 0
@@ -2797,15 +2906,54 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--challenger", nargs=2, metavar="RUN", help="the challenger's two runs, for the rule"
     )
+    p.add_argument(
+        "--accept",
+        nargs=2,
+        metavar="RUN",
+        help="two runs of the native set-up, for the rule that accepts it",
+    )
     p.set_defaults(func=cmd_score)
 
     p = sub.add_parser(
-        "tag", help="tag works with the codebook through an OpenAI-compatible endpoint"
+        "tag",
+        help="tag works with the codebook through an OpenAI-compatible endpoint or Anthropic's API",
     )
     p.add_argument("--run-id", required=True, help="the run, in data/interim/tags/<run id>/")
     p.add_argument("--model", required=True, help="the model's name as the server knows it")
     p.add_argument("--model-license", required=True, help="the model's license, e.g. apache-2.0")
-    p.add_argument("--base-url", required=True, help="e.g. http://localhost:8000/v1")
+    p.add_argument(
+        "--base-url", required=True, help="e.g. http://localhost:8000/v1, https://api.anthropic.com"
+    )
+    p.add_argument(
+        "--backend",
+        choices=["openai", "anthropic"],
+        default="openai",
+        help="an OpenAI-compatible endpoint (default), or Anthropic's own Messages API",
+    )
+    p.add_argument(
+        "--batches",
+        action="store_true",
+        help="Anthropic only: send every work by Message Batches, with a warm-up before each round",
+    )
+    p.add_argument("--cache", choices=["5m", "1h"], help="Anthropic only: the cache's time to live")
+    p.add_argument(
+        "--thinking", help='Anthropic only: the thinking setting, e.g. {"type": "adaptive"}'
+    )
+    p.add_argument(
+        "--effort",
+        choices=["low", "medium", "high", "xhigh", "max"],
+        help="Anthropic only: the effort, sent as output_config.effort",
+    )
+    p.add_argument("--api-version", help="Anthropic only: the anthropic-version header (pinned)")
+    p.add_argument(
+        "--poll-every", type=float, default=60.0, help="seconds between looks at a batch (60)"
+    )
+    p.add_argument("--adopt-batch", help="a batch whose creation was not confirmed, to use it")
+    p.add_argument(
+        "--resubmit-unconfirmed",
+        action="store_true",
+        help="send again the requests of a batch that was checked not to exist",
+    )
     p.add_argument("--api-key-env", help="the NAME of the variable that holds the key, if any")
     which = p.add_mutually_exclusive_group(required=True)
     which.add_argument("--works", choices=["pilot", "gold", "population"], help="which works")
@@ -2818,6 +2966,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--price-in", type=float, help="USD per million input tokens")
     p.add_argument("--price-out", type=float, help="USD per million output tokens")
     p.add_argument("--prices-read-on", help="the date the prices were read (YYYY-MM-DD)")
+    p.add_argument(
+        "--prices", help="a price table file (reliacode's PriceTable as JSON), with cache prices"
+    )
     p.add_argument("--temperature", type=float, default=0.0)
     p.add_argument(
         "--no-temperature",
