@@ -1,13 +1,15 @@
 # The tagging model: the options, the pilot, and the choice
 
-**Status (2026-11-25): Claude Haiku 5.5 stays the planned tagger, and nothing is frozen yet.**
+**Status (2026-11-25): Claude Haiku 5.5 is the tagger, on Anthropic's own API by Message
+Batches.** The native set-up and the rule that accepts it are in section 00, fixed before any of
+its calls. The pilot is repeated on it (runs c and d); if the rule holds, the set-up is frozen
+(`data/gold/freeze_<date>.json`) and the gold set is tagged once and scored once.
 - **The one-call-per-work pilot** (sections 0a and 0b) ran Haiku and the open-weight challenger
-  `openai/gpt-oss-120b` twice each on the 29 pilot works.
-- **By the rule below,** fixed before any call, Haiku is the choice. gpt-oss matched the pilot
-  codes on 8 fewer works on `primary_topic` and 6 fewer on `primary_method`, and its two runs
-  agreed on 25 and 26 of 29 works, under the 27 the rule asks.
-- **Next:** reliacode gains Anthropic's native API, with prompt caching and batches. The pilot
-  is then repeated on it, and only then come the freeze and the gold set, scored once.
+  `openai/gpt-oss-120b` twice each on the 29 pilot works, through Anthropic's
+  OpenAI-compatible endpoint and OpenRouter.
+- **By the rule of that pilot,** fixed before any call, Haiku is the choice. gpt-oss matched the
+  pilot codes on 8 fewer works on `primary_topic` and 6 fewer on `primary_method`, and its two
+  runs agreed on 25 and 26 of 29 works, under the 27 the rule asks.
 
 The first pilot (section 0, 2026-11-24) asked one variable a call. It made Haiku the planned
 tagger: Haiku cleared the bar on the main variables where neither open model did, and it
@@ -46,6 +48,61 @@ Then come the freeze and the gold set, scored once.
 **The plan of record** (when the project started): released tags from an Apache-2.0 model on
 Kaggle, with Claude Haiku as a second coder. The pilot moved it, and `docs/licenses.md` records
 the exception.
+
+## 00. The native set-up (2026-11-25): fixed before its calls
+reliacode (commit `b73f389`) now speaks Anthropic's own Messages API (`AnthropicBackend`) and
+its Message Batches API (`code_in_batches`). The gold set and the population both run on this
+set-up; the pilot is repeated on it first.
+
+**The set-up** (`commatlas tag --backend anthropic --batches`):
+
+| Setting | Value |
+|---|---|
+| Model | `claude-haiku-5-5` (Anthropic's model id; there is no separate revision) |
+| Endpoint | `https://api.anthropic.com/v1/messages/batches` for every real work; `/v1/messages` for the warm-ups only |
+| API version | `2026-10-21` (`anthropic-version`, as reliacode pins and records it) |
+| `max_tokens` | 4,000; every answer cut off by the limit (`stop_reason` `max_tokens`) is counted |
+| Thinking | `{"type": "adaptive", "display": "omitted"}`, sent. Anthropic's docs, as read on 2026-11-25, give these as Haiku 5.5's defaults, which the one-call-per-work pilot ran under. If the API refuses `display`, only `display` is dropped, and the change is reported |
+| Effort | `medium` (`output_config.effort`), sent; the docs give it as the default |
+| Structured output | on: `output_config.format` with the JSON Schema reliacode builds |
+| Temperature | not sent (API version 2026-10-21 refuses it), recorded as not sent |
+| Prompt cache | `1h` on the shared system prompt (the unit prompt), as Anthropic's batch page advises for batches |
+| Recipe | one call per work (`per_unit`) with the codebook's seven rules, unchanged; the second asks go as a second round of batches, and the last answer decides |
+| Prices | Haiku 5.5's, read on 2026-11-25 (`data/evidence/anthropic_prices_2026-11-25.json`): per million tokens up to 100,000 prompt tokens, $0.10 in, $0.125 for a 5-minute cache write, $0.20 for a 1-hour write, $0.01 for a cache read and $0.50 out; the higher prices above 100,000 tokens; 50% off in a batch. The budget stop is on |
+
+**A warm-up before each round.** Just before a round of batches is sent (the first asks, the
+second asks, or the one resubmission), one synchronous call codes an invented text, at least as
+long as the run's longest text, through the same backend and the same system prompt.
+- It writes the 1-hour cache, so that the batch's requests can read it.
+- It gives the ledger the size of a call, from which reliacode keeps back the round's worst
+  case: every request as large as the largest call so far, all its input written to the cache,
+  at the batch price.
+- Its codes are discarded. Its ledger line is kept, and the run's records name it as a warm-up.
+
+**Each run has its own run id and state file.** A request that expires or fails has no codes;
+it is sent again once, in the same run, and counted. Nothing else is sent again. The same
+command resumes a run after any stop, and never pays twice.
+
+**Caching changes no answer.** Anthropic's prompt-caching page: "Prompt caching has no effect
+on output token generation. The response you receive is identical to what you would get if
+prompt caching were not used." The cache's time to live is therefore a cost setting. It is
+recorded with every run, but it sits outside the frozen method, and it may be chosen again for
+the population from the measured hit rate.
+
+**The rule for accepting the native set-up (fixed on 2026-11-25, before any call).** Runs c and
+d are the 29 pilot works, twice, each by batch with its own warm-up, scored with `commatlas
+score` against the pilot codes (development figures, codes made under codebook 0.2). The set-up
+is accepted if all three hold (`commatlas score --accept C D`, `score.acceptance_rule`):
+1. **Agreement.** The mean of runs c and d's matches with the pilot codes is at least 23 of 29
+   works on `primary_topic` and at least 24.5 on `primary_method`: 2 works below the Haiku means
+   of the one-call-per-work pilot (25 and 26.5), as that pilot's rule allowed. A missing code is
+   no match.
+2. **Rule breaks.** No run has more than 1 work breaking a rule after its last answer.
+3. **Repeatability.** Runs c and d give the same code on at least 27 of 29 works, on
+   `primary_topic` and on `primary_method`. A missing code is a disagreement.
+
+**If any of these fails, nothing is frozen and no gold work is sent.** Runs c and d are also
+reported beside runs a and b, as counts of matching cells per tag.
 
 ## 0a. The one-call-per-work pilot (2026-11-25): the set-up, fixed before the runs
 **The recipe.** `commatlas tag --recipe per_unit` uses reliacode's `recipe="per_unit"`
