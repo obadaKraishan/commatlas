@@ -1,22 +1,243 @@
 # The tagging model: the options, the pilot, and the choice
 
-**Status (2026-11-24): Claude Haiku 5.5 is the planned tagger, and nothing is frozen yet.** The
-planner chose it after the pilot below. It clears the bar on the main variables where neither
-open model does, and it agreed with itself on both. The open models' one-call-per-variable
-recipe would also need about ten weeks of Kaggle GPU time.
+**Status (2026-11-25): Claude Haiku 5.5 stays the planned tagger, and nothing is frozen yet.**
+- **The one-call-per-work pilot** (sections 0a and 0b) ran Haiku and the open-weight challenger
+  `openai/gpt-oss-120b` twice each on the 29 pilot works.
+- **By the rule below,** fixed before any call, Haiku is the choice. gpt-oss matched the pilot
+  codes on 8 fewer works on `primary_topic` and 6 fewer on `primary_method`, and its two runs
+  agreed on 25 and 26 of 29 works, under the 27 the rule asks.
+- **Next:** reliacode gains Anthropic's native API, with prompt caching and batches. The pilot
+  is then repeated on it, and only then come the freeze and the gold set, scored once.
 
-**The rule for the freeze.** The next pilot tries the one-call-per-work recipe (section 0.2)
-on the same 29 works, with Haiku and one open-weight challenger:
-- **the challenger:** `openai/gpt-oss-120b` (Apache-2.0), through OpenRouter, at temperature 0
-  and low reasoning effort;
-- **when it is preferred:** if it matches Haiku on `primary_topic` and `primary_method`, with no
-  more works breaking the cross-variable rules. Its license is open, and its weights never
-  retire.
-- **Otherwise Haiku is frozen.**
+The first pilot (section 0, 2026-11-24) asked one variable a call. It made Haiku the planned
+tagger: Haiku cleared the bar on the main variables where neither open model did, and it
+agreed with itself on both.
+
+**The rule for the choice (fixed on 2026-11-25, before any call of the next pilot).** The
+one-call-per-work pilot (section 0a) runs Claude Haiku 5.5 and one open-weight challenger,
+`openai/gpt-oss-120b` (Apache-2.0), twice each (runs a and b) on the same 29 works, scored
+against the pilot codes. **gpt-oss-120b is preferred if all three hold:**
+1. **Agreement.** On `primary_topic` and on `primary_method`, the mean of its two runs'
+   matches is at most 2 works below the mean of Haiku's two runs. A match is a work whose code
+   equals the pilot code; a missing code is no match.
+2. **Rule breaks.** The mean number of works breaking a rule is no higher than Haiku's. A work
+   breaks a rule when its final codes break one of the cross-variable rules, or when a code is
+   missing because the last answer broke one. Breaks in a first answer, which reliacode asks
+   again, are reported but do not decide.
+3. **Repeatability.** Its two runs give the same code on at least 90% of the works, so at least
+   27 of 29, on `primary_topic` and on `primary_method`. A missing code in either run is a
+   disagreement.
+
+**Otherwise Haiku is the choice.** These are development figures (29 works, coded under
+codebook 0.2), and they are reported as such. `commatlas score --champion … --challenger …`
+applies the rule (`score.choice_rule`). The rule makes precise the one recorded after the
+first pilot: gpt-oss is preferred if it "matches Haiku on `primary_topic` and
+`primary_method`, with no more works breaking the cross-variable rules". Its license is open,
+and its weights never retire.
+
+**Nothing is frozen by the pilot.** The frozen set-up must be the one the population runs on:
+- **If Haiku is chosen,** reliacode first gains Anthropic's native API (prompt caching,
+  batches, their prices), and the pilot is repeated there.
+- **If gpt-oss is chosen,** the maintainer picks where its population runs, and the pilot is
+  repeated there unless it is the same pinned provider.
+
+Then come the freeze and the gold set, scored once.
 
 **The plan of record** (when the project started): released tags from an Apache-2.0 model on
 Kaggle, with Claude Haiku as a second coder. The pilot moved it, and `docs/licenses.md` records
 the exception.
+
+## 0a. The one-call-per-work pilot (2026-11-25): the set-up, fixed before the runs
+**The recipe.** `commatlas tag --recipe per_unit` uses reliacode's `recipe="per_unit"`
+(reliacode commit `c69b4e8`). Each work is one call for all 16 variables, and the answer is
+one JSON object with a code for each. The codebook's cross-variable rules are stated in the
+prompt and checked in the answer:
+- a broken rule, or an answer that cannot be used, is asked again once;
+- if the last answer still breaks a rule, the variables it names are missing, with the reason.
+
+The rules are the seven sentences of `coding.RULE_SENTENCES`, in codebook 1.0's own words.
+Their checks are exactly those of `coding.rule_problems`, which `coding check` applies to the
+coders' sheets; no rule is new:
+1. secondary_topic_1 must differ from primary_topic. Code none when there is no further topic.
+2. secondary_topic_2 must differ from primary_topic and from secondary_topic_1. Code none when
+   there is no third topic.
+3. Code secondary_topic_2 only when secondary_topic_1 is not none.
+4. When primary_topic is not_communication, code both secondary topics as none.
+5. Code primary_method as theoretical if and only if empirical is not_empirical.
+6. Code primary_method as mixed_methods only when at least two method flags are present.
+7. When primary_method is not theoretical or mixed_methods, code one of the methods whose flag
+   is present: the one that produces the main findings.
+
+The unit prompt (version 1) with these rules has the hash
+`sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea`. A test pins it.
+
+**The candidates.** Each runs twice, with two workers, `max_tokens` 4,000 (every answer cut
+off by the limit is counted), strict `json_schema` output, and its key loaded by name in the
+run's own process:
+
+| | Claude Haiku 5.5 | gpt-oss-120b |
+|---|---|---|
+| Model | `claude-haiku-5-5` | `openai/gpt-oss-120b` (Apache-2.0) |
+| Endpoint | Anthropic's OpenAI-compatible endpoint | OpenRouter (`https://openrouter.ai/api/v1`), one provider: Parasail |
+| Temperature | not sent: the model refuses it | not sent, so the provider's default applies |
+| Thinking or reasoning | no `thinking` field (the model's default: adaptive thinking) | `"reasoning": {"effort": "low"}`, the field OpenRouter's reasoning documentation names |
+| Seed | not sent | 1 for run a, 2 for run b. The provider lists `seed`; OpenRouter says "Determinism is not guaranteed for some models" |
+| Prices, per million tokens (read 2026-11-25) | $0.10 in, $0.50 out | $0.10 in, $0.75 out, $0.055 cached input |
+| Budget | $1, held by reliacode's ledger | $1, held by reliacode's ledger |
+
+**gpt-oss's temperature changes from the earlier plan.** The plan above said "temperature 0".
+The pilot leaves the field out instead, because OpenAI's gpt-oss README, under "Recommended
+Sampling Parameters", says: "We recommend sampling with `temperature=1.0` and `top_p=1.0`." The
+two runs measure how far the model agrees with itself.
+
+**The provider, chosen by reading, not by trying (read on 2026-11-25).** OpenRouter lists 23
+endpoints for gpt-oss-120b. The sources were its endpoint and provider listings
+(`/api/v1/models/openai/gpt-oss-120b/endpoints`, `/api/v1/providers`, and the
+zero-data-retention list `/api/v1/endpoints/zdr`), kept as
+`data/evidence/openrouter_gpt-oss-120b_endpoints_2026-11-25.json`, and its documentation. The endpoint had to
+meet five conditions:
+- **Who it is:** not a company on the Texas prohibited-technology list (DIR, "Last Updated
+  February 4, 2026"), nor an affiliate of one.
+- **Its data terms:** it neither stores nor trains on prompts.
+- **What it accepts:** `json_schema` structured output and the reasoning setting.
+- **Precision:** the released precision, where the listing gives one. The weights were
+  "post-trained with MXFP4 quantization of the MoE weights", listed as `fp4`.
+- **Prices:** listed per million tokens.
+
+**Parasail's `parasail/fp4` endpoint meets all five:**
+- **Who it is:** Parasail, Inc., of San Mateo, California. The listing gives its headquarters
+  as US, and the Texas list does not name it.
+- **Its data terms:**
+  - its privacy policy (8 September 2026) says "We do not store or log any personal data you
+    send as Input" to the serverless service, and "We will not use your Input, or your Output
+    ... to train our own models";
+  - its terms (10 November 2025) keep serverless inputs only "for the time it takes to
+    generate Output and deliver that Output";
+  - OpenRouter lists the endpoint as zero data retention, with no safety retention.
+- **What it accepts:** `structured_outputs`, `response_format`, `reasoning` and `seed`.
+- **Precision:** `fp4`.
+- **Context:** 131,072 tokens.
+
+**The others were left out:**
+- Near AI is cheaper, but its own terms give no retention period for inference prompts.
+- BaseTen does not take a seed.
+- DeepInfra and Crusoe serve bf16.
+- Groq, Together, Fireworks, SambaNova, Google, Amazon Bedrock and DigitalOcean list no
+  precision.
+- CoreWeave was degraded.
+- SiliconFlow is not on the zero-data-retention list.
+
+**The routing sent with every request,** and recorded in every ledger line:
+
+```json
+{"provider": {"only": ["parasail/fp4"], "allow_fallbacks": false, "require_parameters": true,
+              "data_collection": "deny", "zdr": true, "quantizations": ["fp4"]},
+ "reasoning": {"effort": "low"}}
+```
+
+What each field does:
+- `only` with `allow_fallbacks: false` keeps every call on the one endpoint.
+- `require_parameters` refuses a provider that lacks a requested parameter.
+- `data_collection: "deny"` uses "only providers which do not collect user data".
+- `zdr` restricts routing "to only ZDR (Zero Data Retention) endpoints".
+
+The run also counts the provider named in each answer, so the record shows who served every
+call.
+
+**OpenRouter's own terms.** Its privacy policy (last updated 31 August 2026) says "OpenRouter
+does not use your Inputs or Outputs for model training". The pages read do not say whether its
+own prompt logging is off by default. That is an account setting
+(openrouter.ai/settings/privacy), which the maintainer checks.
+
+## 0b. The one-call-per-work pilot: the results (2026-11-25)
+**What ran.** Four runs coded the 29 pilot works with one call per work:
+- `claude-haiku-5-5`, runs a and b;
+- `openai/gpt-oss-120b` on Parasail, runs a and b.
+
+Every run coded all 464 cells, with no missing code, no refused work, no failed call and no
+answer cut off by the 4,000-token limit. The scores are in
+`results/pilot_v1_unit_development_scores.json`. These are development figures: 29 works,
+coded under codebook 0.2.
+
+| Tag (% agree / alpha) | Haiku a | Haiku b | gpt-oss a | gpt-oss b | Haiku a, one call per variable | Haiku b, one call per variable | Haiku a vs b | gpt-oss a vs b |
+|---|---|---|---|---|---|---|---|---|
+| `primary_topic` | 86% / 0.85 | 86% / 0.85 | 59% / 0.56 | 59% / 0.56 | 86% / 0.85 | 86% / 0.85 | 100% / 1.00 | 86% / 0.85 |
+| `empirical` | 97% / 0.91 | 93% / 0.83 | 79% / 0.49 | 83% / 0.59 | 97% / 0.91 | 93% / 0.83 | 97% / 0.92 | 97% / 0.92 |
+| `primary_method` | 93% / 0.92 | 90% / 0.88 | 69% / 0.63 | 72% / 0.67 | 90% / 0.88 | 90% / 0.88 | 97% / 0.96 | 90% / 0.87 |
+| `method_survey` | 100% / 1.00 | 100% / 1.00 | 97% / 0.91 | 100% / 1.00 | 97% / 0.91 | 97% / 0.91 | 100% / 1.00 | 97% / 0.91 |
+| `method_secondary_archival` | 90% / 0.52 | 90% / 0.52 | 79% / 0.29 | 86% / 0.53 | 72% / 0.26 | 79% / 0.44 | 100% / under 5 positives | 93% / 0.76 |
+| `method_rhetorical_critical_textual` | 97% / under 5 positives | 100% / under 5 positives | 86% / 0.27 | 86% / 0.27 | 76% / 0.38 | 72% / 0.32 | 97% / under 5 positives | 100% / under 5 positives |
+| `secondary_topic_1` (diagnostic) | 55% / 0.48 | 52% / 0.44 | 45% / 0.26 | 48% / 0.29 | 45% / 0.37 | 48% / 0.40 | 72% / 0.69 | 69% / 0.53 |
+| `secondary_topic_2` (diagnostic) | 59% / 0.32 | 55% / 0.28 | 72% / 0.04 | 76% / −0.06 | 48% / 0.20 | 45% / 0.20 | 79% / 0.73 | 93% / −0.01 |
+| `topic_political` | 93% / 0.79 | 93% / 0.79 | 93% / 0.79 | 93% / 0.79 | 90% / 0.67 | 93% / 0.76 | 93% / 0.81 | 100% / 1.00 |
+| `topic_technology` | 90% / 0.77 | 90% / 0.77 | 83% / 0.51 | 86% / 0.63 | 90% / 0.75 | 90% / 0.75 | 100% / 1.00 | 97% / 0.89 |
+| `topic_visual_film` | 97% / 0.89 | 97% / 0.89 | 100% / 1.00 | 93% / 0.71 | 97% / 0.87 | 90% / 0.67 | 100% / 1.00 | 93% / 0.71 |
+| `topic_industries_policy` | 100% / 1.00 | 100% / 1.00 | 93% / 0.71 | 93% / 0.71 | 100% / 1.00 | 100% / 1.00 | 100% / 1.00 | 100% / under 5 positives |
+| Works breaking a rule | 0 of 29 | 0 of 29 | 0 of 29 | 0 of 29 | 13 of 29 | 16 of 29 | | |
+| Second asks | 0 | 0 | 0 | 1 (rule 5, fixed by the second answer) | 0 | 0 | | |
+
+How to read it:
+- **The two right-hand columns** are each model's two runs against each other.
+- **The "one call per variable" columns** are the first pilot's Haiku runs (section 0).
+- **The other flags and topics** have fewer than 5 positives in 29 works (all figures:
+  the JSON).
+
+**The rule, applied** (`commatlas score --champion … --challenger …`):
+
+| Condition | Haiku (a, b) | gpt-oss (a, b) | Holds? |
+|---|---|---|---|
+| 1. `primary_topic` matches, mean | 25, 25 (25.0) | 17, 17 (17.0) | no: 8 below, the rule allows 2 |
+| 1. `primary_method` matches, mean | 27, 26 (26.5) | 20, 21 (20.5) | no: 6 below |
+| 2. Works breaking a rule, mean | 0, 0 (0) | 0, 0 (0) | yes |
+| 3. Runs agree, `primary_topic` | 29 of 29 | 25 of 29 (86%) | no: the rule asks 27 |
+| 3. Runs agree, `primary_method` | 28 of 29 | 26 of 29 (90%, 89.7% exactly) | no |
+
+**Haiku is the choice.**
+
+**What one call per work changed for Haiku:**
+- **The main variables** are as good as before or better: `primary_method` matched 27 and 26
+  works, against 26 and 26.
+- **No work breaks a rule,** against 13 and 16 with one call per variable. The model now sees
+  its own primary topic, and no answer needed a second ask.
+- **The secondary topics** rose, from 0.37–0.40 to 0.44–0.48 (first) and from 0.20 to
+  0.28–0.32 (second). They stay diagnostic.
+- **The weak method flags** rose too: `method_secondary_archival` went from 0.26–0.44 to 0.52.
+
+**Tokens, cost and time,** as measured, per work:
+
+| | Haiku a | Haiku b | gpt-oss a | gpt-oss b |
+|---|---|---|---|---|
+| Calls | 29 | 29 | 29 | 30 |
+| Input tokens a work | 17,412 | 17,412 | 9,818 | 10,170 |
+| Output tokens a work | 569 | 578 | 296 | 305 |
+| Of which reasoning | not reported (the endpoint leaves the field empty) | not reported | 148 | 151 |
+| Prompt tokens read from the provider's cache | none reported | none reported | 267,072 of 284,718 | 294,384 of 294,916 |
+| Cost by the ledger (list prices, no cache discount) | $0.0587 | $0.0589 | $0.0349 | $0.0361 |
+| Time, 2 workers | 49 s | 48 s | 52 s | 41 s |
+
+Notes on the table:
+- **The unit prompt** is the shared prefix of every call. A least-squares fit of each call's
+  prompt tokens on its text's length gives 16,937 tokens for Haiku and 9,526 for gpt-oss.
+- **Every gpt-oss answer** was served by Parasail, the one provider named. The record counts
+  the provider in each answer: 29 of 29 in run a, and 30 of 30 in run b.
+
+**Estimates for the population (189,516 works).** They use the measured tokens, with the input
+at the population's mean unit length (1,219 characters, against the pilot's 1,438) and the
+prices read on 2026-11-25:
+
+| Recipe | Estimate |
+|---|---|
+| Haiku through Anthropic's native API, Message Batches, the unit prompt read from the cache on every call | about $47 |
+| The same, with batches but no caching | about $191 |
+| The same, if every request writes the cache and none reads it (the worst case for a 5-minute cache) | about $232 |
+| Haiku as run here (the OpenAI-compatible endpoint: no caching, no batches) | about $383 |
+| gpt-oss-120b on Parasail, with the cached share measured here (97%) | about $149 |
+| gpt-oss-120b on Parasail, no caching | about $231 |
+
+- **The tokens.** Haiku is about 3.3 billion input and 109 million output tokens; gpt-oss is
+  1.9 billion and 57 million.
+- **Cache hits in a batch** are best effort, so Haiku's native cost lies between the first two
+  rows. The first pilot's per-variable recipe was about $770 as run.
 
 ## 0. The pilot (2026-11-24): 29 works, one call per variable
 **What ran.** Each candidate coded the 29 pilot works, the development set. That is 464 calls
@@ -91,12 +312,14 @@ primary topic, because the model cannot see the primary topic it gave.
   $50. The same recipe without batches is roughly $70 to $100. Both are estimates from these
   token counts; the next pilot measures them.
 
-### 0.2 The one-call-per-work recipe (to be built in reliacode)
-- **Anthropic's native API**, with prompt caching and the Message Batches API.
+### 0.2 The one-call-per-work recipe (built in reliacode, except the native API)
+- **Anthropic's native API**, with prompt caching and the Message Batches API: not built yet.
+  It is the next step, since Haiku is the choice.
 - **One call per work** for all 16 variables, with the codebook's cross-variable rules stated in
-  the prompt and checked in the answer.
-- **The request fields** (reliacode issue 21): thinking set and recorded, and temperature left
-  out when a model refuses it.
+  the prompt and checked in the answer: built in reliacode commit `c69b4e8`, and run in
+  sections 0a and 0b.
+- **The request fields** (reliacode issue 21): built in the same commit. Temperature is left
+  out when a model refuses it, and extra fields such as reasoning are sent and recorded.
 
 The sections below are the options as laid out before the pilot, with the costs estimated then.
 The pilot's measured figures above replace their rates and Haiku's token counts.

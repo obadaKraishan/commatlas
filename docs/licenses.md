@@ -56,13 +56,47 @@ planned tagger. It is not frozen until the one-call-per-work recipe has its own 
   Apache-2.0 or MIT models.
 - **What every tag records:** the model, its license as "Anthropic commercial terms", the
   prompt and codebook hashes, and the provenance `llm_generated_unreviewed`.
-- **An open challenger.** The recipe's pilot also runs `openai/gpt-oss-120b` (Apache-2.0). If it
-  matches Haiku on `primary_topic` and `primary_method`, with no more rule breaks, it is
-  preferred and this exception is not needed. See
+- **An open challenger.** The recipe's pilot (2026-11-25) also ran `openai/gpt-oss-120b`
+  (Apache-2.0). It would have been preferred, making this exception unneeded, under the rule
+  fixed before the runs. It fell short of that rule:
+  - 8 fewer works matched on `primary_topic`, and 6 fewer on `primary_method`;
+  - its two runs agreed on 25 and 26 of 29 works.
+
+  So the exception stands, and nothing is frozen yet. See
   [tagging-model-options.md](tagging-model-options.md).
 - **The provenance value.** A model's tag on a work no person looked at is
   `llm_generated_unreviewed` (the maintainer, 2026-11-24): a model's output on a row no person
   reviewed, whose validity is the tag's score on the gold set.
+
+## Where the pilots' texts went, and the terms read
+Only the 29 pilot works' titles and abstracts have been sent to a hosted model; no gold work
+has been.
+
+**Anthropic** (Claude Haiku 5.5, 2026-11-24 and 2026-11-25). The texts went through its API
+(the OpenAI-compatible endpoint). Anthropic does not use API data for training without
+permission (its data-retention page, read 2026-11-24).
+
+**OpenRouter, then Parasail** (gpt-oss-120b, 2026-11-25). Every request named one endpoint
+(`parasail/fp4`), with no fallback. It also required OpenRouter's data-collection setting
+"deny" ("use only providers which do not collect user data") and zero data retention ("no
+routine storage of prompts or responses after processing"). The terms were read on
+2026-11-25:
+- **Parasail, Inc.** (San Mateo, California):
+  - its privacy policy (8 September 2026): "We do not store or log any personal data you send
+    as Input" to the serverless service, and "We will not use your Input, or your Output ...
+    to train our own models";
+  - its terms (10 November 2025): serverless inputs are kept only "for the time it takes to
+    generate Output and deliver that Output".
+- **OpenRouter:**
+  - its privacy policy (last updated 31 August 2026): "OpenRouter does not use your Inputs or
+    Outputs for model training";
+  - its zero-data-retention page: OpenRouter screens all inference requests, ZDR traffic
+    included, for child sexual abuse material.
+  - Its own prompt logging is an account setting, which the maintainer checks.
+- **The Texas prohibited-technology list** (DIR, last updated 4 February 2026) names neither
+  company.
+
+The texts are abstracts from published journals, not participant data.
 
 ## SCImago Journal Rank (SJR): D6 of P15, settled by P18
 **What the list takes from SJR.** The list includes every journal in SJR's "Communication"

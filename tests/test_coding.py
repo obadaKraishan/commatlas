@@ -239,6 +239,112 @@ def test_rule_problems():
     assert rule_problems({**off, "secondary_topic_1": "none", "secondary_topic_2": "none"}) == []
 
 
+#: Which of the cross-variable rules (1 to 7) each kind of rule_problems message belongs to.
+_KIND_RULE = (
+    ("secondary_topic_1", "repeats primary_topic", 1),
+    ("secondary_topic_2", "repeats primary_topic", 2),
+    ("secondary_topic_2", "repeats secondary_topic_1", 2),
+    ("secondary_topic_2", "is a topic while secondary_topic_1 is none", 3),
+    ("secondary_topic_1", "work has no secondary topic", 4),
+    ("secondary_topic_2", "work has no secondary topic", 4),
+    ("primary_method", "which is only for a not_empirical work", 5),
+    ("primary_method", "but a not_empirical work is theoretical", 5),
+    ("primary_method", "which needs two or more flags present", 6),
+    ("primary_method", "_", 7),  # "is survey, but method_survey is absent"
+)
+
+
+def _kind_rule(variable, message):
+    for name, words, number in _KIND_RULE:
+        if variable == name and words in message:
+            return number
+    raise AssertionError(f"an unmapped rule_problems message: {variable} {message}")
+
+
+def _broken(rules, row):
+    return {
+        n
+        for n, rule in enumerate(rules, 1)
+        if not rule.check({name: row[name] for name in rule.variables})
+    }
+
+
+def test_the_rules_as_reliacode_rules_are_exactly_the_checks_of_rule_problems(monkeypatch):
+    import random
+
+    import reliacode
+
+    from commatlas.coding import RULE_SENTENCES, cross_variable_rules, rule_problems
+
+    monkeypatch.chdir(ROOT)
+    codebook = load(DEFAULT_CODEBOOK)
+    rules = cross_variable_rules(codebook)
+    assert [r.text for r in rules] == [text for text, _ in RULE_SENTENCES]
+    assert all(isinstance(r, reliacode.Rule) for r in rules) and len(rules) == 7
+    flags = [v.name for v in codebook.variables if v.name.startswith("method_")]
+    assert all(set(flags) <= set(rules[n].variables) for n in (5, 6)) and len(flags) == 11
+    # The prompt states them in this order, and the unit prompt names every rule.
+    prompt = reliacode.coding.build_unit_prompt(codebook, rules=rules)
+    assert all(f"- {r.text}" in prompt.system for r in rules)
+    # A seeded draw that makes every rule's edge common: few topics, many flags present.
+    rng = random.Random(20261125)
+    codes = {v.name: list(v.codes) for v in codebook.variables}
+    topics = ["political", "health", "methods", "not_communication", "other"]
+    seconds = ["none", "political", "health", "methods", "other"]
+    for _ in range(20_000):
+        row = {name: rng.choice(values) for name, values in codes.items()}
+        row["primary_topic"] = rng.choice(topics)
+        row["secondary_topic_1"] = rng.choice(seconds)
+        row["secondary_topic_2"] = rng.choice(seconds)
+        for f in flags:
+            row[f] = "present" if rng.random() < 0.15 else "absent"
+        expected = {_kind_rule(v, m) for v, m in rule_problems(row)}
+        assert _broken(rules, row) == expected, row
+    # The edges by hand: "none" passes wherever the codebook allows an empty secondary topic.
+    ok = {name: values[0] for name, values in codes.items()} | dict.fromkeys(flags, "absent")
+    ok |= {
+        "primary_topic": "political",
+        "secondary_topic_1": "none",
+        "secondary_topic_2": "none",
+        "empirical": "empirical",
+        "primary_method": "survey",
+        "method_survey": "present",
+    }
+    assert _broken(rules, ok) == set() and rule_problems(ok) == []
+    off = {**ok, "primary_topic": "not_communication"}
+    assert _broken(rules, off) == set()
+    assert _broken(rules, {**off, "secondary_topic_1": "health"}) == {4}
+    assert _broken(rules, {**ok, "secondary_topic_2": "health"}) == {3}
+    assert _broken(rules, {**ok, "secondary_topic_1": "political"}) == {1}
+    two = {**ok, "secondary_topic_1": "health"}
+    assert _broken(rules, {**two, "secondary_topic_2": "health"}) == {2}
+    assert _broken(rules, {**two, "secondary_topic_2": "political"}) == {2}
+    theory = {**ok, "empirical": "not_empirical", "primary_method": "theoretical"}
+    assert _broken(rules, theory) == set()
+    assert _broken(rules, {**theory, "empirical": "empirical"}) == {5}
+    mixed = {**ok, "primary_method": "mixed_methods"}
+    assert _broken(rules, mixed) == {6}
+    assert _broken(rules, {**mixed, "method_experiment": "present"}) == set()
+    assert _broken(rules, {**ok, "primary_method": "other"}) == {7}
+
+
+#: The one-call-per-work prompt of codebook 1.0 with its seven rules (reliacode c69b4e8, unit
+#: prompt version 1). A change to the codebook, the rules or reliacode's unit recipe moves it.
+UNIT_PROMPT_HASH = "sha256:68379604128b1d8d678aa4a4aeaf0efe8278ff8a58969067cfee7f849b66aaea"
+
+
+def test_the_unit_prompt_of_codebook_1_0_and_its_rules_is_pinned(monkeypatch):
+    from reliacode.coding import UNIT_PROMPT_VERSION, build_unit_prompt
+
+    from commatlas.coding import cross_variable_rules
+
+    monkeypatch.chdir(ROOT)
+    codebook = load(DEFAULT_CODEBOOK)
+    prompt = build_unit_prompt(codebook, rules=cross_variable_rules(codebook))
+    assert UNIT_PROMPT_VERSION == 1 and len(prompt.variables) == 16
+    assert prompt.hash == UNIT_PROMPT_HASH
+
+
 def test_coding_check_passes_a_blank_sheet_and_counts_what_is_not_coded(
     tmp_path, monkeypatch, capsys
 ):

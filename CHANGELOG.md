@@ -6,6 +6,51 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed (one call per work, 2026-11-25)
+- **reliacode is pinned to commit `c69b4e8`**, which adds request fields (`temperature=None`,
+  `extra_body`, reasoning tokens) and one call per unit with rules across variables. The
+  codebook hash and all 16 per-variable prompt hashes are unchanged.
+- **`--no-temperature` now uses reliacode's own `temperature=None`.** The commatlas wrapper
+  that left the field out is retired.
+
+### Added (one call per work, 2026-11-25)
+- **The one-call-per-work pilot** (`results/pilot_v1_unit_development_scores.json`): Haiku
+  5.5 and gpt-oss-120b, twice each, on the 29 pilot works. By the rule, Haiku stays the choice;
+  no work broke a rule. The table, the measured tokens and costs, and the population estimates
+  are in `docs/tagging-model-options.md`. The data card and `docs/licenses.md` record where the
+  texts went (Anthropic; OpenRouter, then Parasail), with the terms read and dated.
+- **The rule for the choice between Haiku 5.5 and gpt-oss-120b,** fixed before the pilot's
+  runs in `docs/tagging-model-options.md`, with gpt-oss's provider (Parasail, through
+  OpenRouter) chosen by reading its terms. gpt-oss's temperature is left out, as OpenAI
+  recommends 1.0, instead of the 0 planned earlier. The dated endpoint listing is kept in
+  `data/evidence/`.
+- **The cross-variable rules as reliacode `Rule`s** (`coding.cross_variable_rules`): seven
+  sentences in codebook 1.0's own words, with exactly the checks of `coding.rule_problems`
+  (tested on a seeded draw of 20,000 rows). No rule is new. The unit prompt's hash is pinned in
+  a test.
+- **`commatlas tag --recipe per_unit`**: one call per work for all 16 variables, with the
+  cross-variable rules stated in the prompt and checked in the answer (reliacode's
+  `recipe="per_unit"`). A broken rule is asked again once; if the last answer still breaks
+  it, the variables it names are missing with the reason. The manifest records the unit
+  prompt's hash, its version and the rules. A work's tokens are on its first row, so a sum
+  over the rows counts each call once.
+- **Each start's record** (`invocations.jsonl`) gains the ledger's cost, the kinds of problem
+  behind every second ask, and who served the answers, with the prompt tokens read from a
+  cache. These are counts only, read from reliacode's log lines and the answers' `provider`
+  and `usage` fields.
+- **`commatlas score` additions:**
+  - **Missing codes by kind of reason:** a broken rule (by number), an answer that is not
+    JSON, a field left out, a code outside the variable's codes, a refusal for the context.
+  - **Works breaking a rule:** the works whose final codes break one, or with a code missing
+    because the last answer broke one.
+  - **Each run's record** gains the second asks and their kinds, the answers cut off by the
+    limit, the reasoning tokens, the tokens per work, the settings as the answers record
+    them, who served the answers, the cached prompt tokens, the cost and the time.
+  - **The rule for the choice** (`--champion RUN RUN --challenger RUN RUN`), as fixed in
+    `docs/tagging-model-options.md`. The first pilot's scores are reproduced unchanged.
+- **`commatlas tag --extra-body JSON`**: extra request fields, such as a provider's routing or
+  a reasoning setting, sent with every request and recorded in every ledger line.
+
 ### Added (the tagging pilot, 2026-11-24)
 - **`commatlas score`**: tagging runs against reference codes, by the validation plan.
   - **Per tag:** reliacode's alpha and kappa with intervals, percent agreement, works, counts,

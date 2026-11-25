@@ -1,0 +1,452 @@
+{
+ "read_utc": "2026-11-25T13:18Z",
+ "sources": [
+  "https://openrouter.ai/api/v1/models/openai/gpt-oss-120b/endpoints",
+  "https://openrouter.ai/api/v1/endpoints/zdr",
+  "https://openrouter.ai/api/v1/providers"
+ ],
+ "model": "openai/gpt-oss-120b",
+ "chosen": "parasail/fp4",
+ "endpoints": [
+  {
+   "provider": "Near AI",
+   "endpoint": "near-ai/fp4",
+   "headquarters": null,
+   "quantization": "fp4",
+   "context": 131072,
+   "usd_per_million_in": 0.03,
+   "usd_per_million_out": 0.15,
+   "usd_per_million_cached_in": 0.015,
+   "accepts": [
+    "structured_outputs",
+    "response_format",
+    "reasoning",
+    "seed"
+   ],
+   "status": 0,
+   "uptime_last_1d": 100,
+   "zero_data_retention": true,
+   "safety_retention": false
+  },
+  {
+   "provider": "Venice",
+   "endpoint": "venice/int4",
+   "headquarters": "US",
+   "quantization": "int4",
+   "context": 128000,
+   "usd_per_million_in": 0.03,
+   "usd_per_million_out": 0.15,
+   "usd_per_million_cached_in": 0.03,
+   "accepts": [
+    "reasoning"
+   ],
+   "status": 0,
+   "uptime_last_1d": 100,
+   "zero_data_retention": true,
+   "safety_retention": false
+  },
+  {
+   "provider": "CoreWeave",
+   "endpoint": "coreweave/fp4",
+   "headquarters": "US",
+   "quantization": "fp4",
+   "context": 131072,
+   "usd_per_million_in": 0.03,
+   "usd_per_million_out": 0.17,
+   "usd_per_million_cached_in": 0.03,
+   "accepts": [
+    "structured_outputs",
+    "response_format",
+    "reasoning",
+    "seed"
+   ],
+   "status": -2,
+   "uptime_last_1d": 95.41666666666667,
+   "zero_data_retention": true,
+   "safety_retention": false
+  },
+  {
+   "provider": "AkashML",
+   "endpoint": "akashml/fp4",
+   "headquarters": null,
+   "quantization": "fp4",
+   "context": 131072,
+   "usd_per_million_in": 0.03,
+   "usd_per_million_out": 0.187,
+   "usd_per_million_cached_in": 0.03,
+   "accepts": [
+    "structured_outputs",
+    "response_format",
+    "reasoning",
+    "seed"
+   ],
+   "status": 0,
+   "uptime_last_1d": 94.65277777777777,
+   "zero_data_retention": true,
+   "safety_retention": false
+  },
+  {
+   "provider": "DeepInfra",
+   "endpoint": "deepinfra/bf16",
+   "headquarters": "US",
+   "quantization": "bf16",
+   "context": 131072,
+   "usd_per_million_in": 0.037,
+   "usd_per_million_out": 0.17,
+   "usd_per_million_cached_in": 0.0185,
+   "accepts": [
+    "structured_outputs",
+    "response_format",
+    "reasoning",
+    "seed"
+   ],
+   "status": 0,
+   "uptime_last_1d": 99.93055555555556,
+   "zero_data_retention": true,
+   "safety_retention": false
+  },
+  {
+   "provider": "Crusoe",
+   "endpoint": "crusoe/bf16",
+   "headquarters": "US",
+   "quantization": "bf16",
+   "context": 131072,
+   "usd_per_million_in": 0.05,
+   "usd_per_million_out": 0.25,
+   "usd_per_million_cached_in": 0.05,
+   "accepts": [
+    "structured_outputs",
+    "response_format",
+    "reasoning",
+    "seed"
+   ],
+   "status": 0,
+   "uptime_last_1d": 100,
+   "zero_data_retention": true,
+   "safety_retention": false
+  },
+  {
+   "provider": "DigitalOcean",
+   "endpoint": "digitalocean",
+   "headquarters": "US",
+   "quantization": "unknown",
+   "context": 128000,
+   "usd_per_million_in": 0.06,
+   "usd_per_million_out": 0.42,
+   "usd_per_million_cached_in": 0.012,
+   "accepts": [
+    "reasoning"
+   ],
+   "status": 0,
+   "uptime_last_1d": 100,
+   "zero_data_retention": true,
+   "safety_retention": false
+  },
+  {
+   "provider": "Mancer 2",
+   "endpoint": "mancer/fp8",
+   "headquarters": null,
+   "quantization": "fp8",
+   "context": 131072,
+   "usd_per_million_in": 0.085,
+   "usd_per_million_out": 0.375,
+   "usd_per_million_cached_in": 0.085,
+   "accepts": [
+    "structured_outputs",
+    "response_format",
+    "reasoning",
+    "seed"
+   ],
+   "status": 0,
+   "uptime_last_1d": 100,
+   "zero_data_retention": true,
+   "safety_retention": false
+  },
+  {
+   "provider": "Google",
+   "endpoint": "google-vertex/global",
+   "headquarters": "US",
+   "quantization": "unknown",
+   "context": 131072,
+   "usd_per_million_in": 0.09,
+   "usd_per_million_out": 0.36,
+   "usd_per_million_cached_in": null,
+   "accepts": [
+    "structured_outputs",
+    "response_format",
+    "reasoning",
+    "seed"
+   ],
+   "status": 0,
+   "uptime_last_1d": 100,
+   "zero_data_retention": true,
+   "safety_retention": true
+  },
+  {
+   "provider": "BaseTen",
+   "endpoint": "baseten/fp4/us",
+   "headquarters": "US",
+   "quantization": "fp4",
+   "context": 128072,
+   "usd_per_million_in": 0.1,
+   "usd_per_million_out": 0.5,
+   "usd_per_million_cached_in": 0.1,
+   "accepts": [
+    "structured_outputs",
+    "response_format",
+    "reasoning"
+   ],
+   "status": 0,
+   "uptime_last_1d": 100,
+   "zero_data_retention": true,
+   "safety_retention": false
+  },
+  {
+   "provider": "BaseTen",
+   "endpoint": "baseten/fp4",
+   "headquarters": "US",
+   "quantization": "fp4",
+   "context": 128072,
+   "usd_per_million_in": 0.1,
+   "usd_per_million_out": 0.5,
+   "usd_per_million_cached_in": 0.1,
+   "accepts": [
+    "structured_outputs",
+    "response_format",
+    "reasoning"
+   ],
+   "status": 0,
+   "uptime_last_1d": 100,
+   "zero_data_retention": true,
+   "safety_retention": false
+  },
+  {
+   "provider": "Parasail",
+   "endpoint": "parasail/fp4",
+   "headquarters": "US",
+   "quantization": "fp4",
+   "context": 131072,
+   "usd_per_million_in": 0.1,
+   "usd_per_million_out": 0.75,
+   "usd_per_million_cached_in": 0.055,
+   "accepts": [
+    "structured_outputs",
+    "response_format",
+    "reasoning",
+    "seed"
+   ],
+   "status": 0,
+   "uptime_last_1d": 100,
+   "zero_data_retention": true,
+   "safety_retention": false
+  },
+  {
+   "provider": "SambaNova",
+   "endpoint": "sambanova",
+   "headquarters": "US",
+   "quantization": "unknown",
+   "context": 131072,
+   "usd_per_million_in": 0.14,
+   "usd_per_million_out": 0.95,
+   "usd_per_million_cached_in": null,
+   "accepts": [
+    "reasoning"
+   ],
+   "status": 0,
+   "uptime_last_1d": 99.63898916967509,
+   "zero_data_retention": true,
+   "safety_retention": false
+  },
+  {
+   "provider": "Fireworks",
+   "endpoint": "fireworks",
+   "headquarters": "US",
+   "quantization": "unknown",
+   "context": 131072,
+   "usd_per_million_in": 0.15,
+   "usd_per_million_out": 0.6,
+   "usd_per_million_cached_in": 0.015,
+   "accepts": [
+    "structured_outputs",
+    "response_format",
+    "reasoning"
+   ],
+   "status": -5,
+   "uptime_last_1d": 0,
+   "zero_data_retention": true,
+   "safety_retention": false
+  },
+  {
+   "provider": "Amazon Bedrock",
+   "endpoint": "amazon-bedrock/eu-west-1",
+   "headquarters": "US",
+   "quantization": "unknown",
+   "context": 131072,
+   "usd_per_million_in": 0.15,
+   "usd_per_million_out": 0.6,
+   "usd_per_million_cached_in": null,
+   "accepts": [
+    "reasoning"
+   ],
+   "status": 0,
+   "uptime_last_1d": 100,
+   "zero_data_retention": true,
+   "safety_retention": false
+  },
+  {
+   "provider": "Nebius",
+   "endpoint": "nebius/fp4",
+   "headquarters": "NL",
+   "quantization": "fp4",
+   "context": 131072,
+   "usd_per_million_in": 0.15,
+   "usd_per_million_out": 0.6,
+   "usd_per_million_cached_in": 0.1,
+   "accepts": [
+    "structured_outputs",
+    "response_format",
+    "reasoning",
+    "seed"
+   ],
+   "status": 0,
+   "uptime_last_1d": 100,
+   "zero_data_retention": true,
+   "safety_retention": false
+  },
+  {
+   "provider": "Amazon Bedrock",
+   "endpoint": "amazon-bedrock",
+   "headquarters": "US",
+   "quantization": "unknown",
+   "context": 131072,
+   "usd_per_million_in": 0.15,
+   "usd_per_million_out": 0.6,
+   "usd_per_million_cached_in": null,
+   "accepts": [
+    "reasoning"
+   ],
+   "status": 0,
+   "uptime_last_1d": 99.77460555972952,
+   "zero_data_retention": true,
+   "safety_retention": false
+  },
+  {
+   "provider": "SiliconFlow",
+   "endpoint": "siliconflow/fp8",
+   "headquarters": "SG",
+   "quantization": "fp8",
+   "context": 131072,
+   "usd_per_million_in": 0.15,
+   "usd_per_million_out": 0.6,
+   "usd_per_million_cached_in": 0.075,
+   "accepts": [
+    "structured_outputs",
+    "response_format",
+    "reasoning"
+   ],
+   "status": 0,
+   "uptime_last_1d": 100,
+   "zero_data_retention": false,
+   "safety_retention": null
+  },
+  {
+   "provider": "Together",
+   "endpoint": "together",
+   "headquarters": "US",
+   "quantization": "unknown",
+   "context": 131072,
+   "usd_per_million_in": 0.15,
+   "usd_per_million_out": 0.6,
+   "usd_per_million_cached_in": null,
+   "accepts": [
+    "structured_outputs",
+    "response_format",
+    "reasoning"
+   ],
+   "status": 0,
+   "uptime_last_1d": 96.15110477548112,
+   "zero_data_retention": true,
+   "safety_retention": false
+  },
+  {
+   "provider": "Groq",
+   "endpoint": "groq",
+   "headquarters": "US",
+   "quantization": "unknown",
+   "context": 131072,
+   "usd_per_million_in": 0.15,
+   "usd_per_million_out": 0.6,
+   "usd_per_million_cached_in": 0.075,
+   "accepts": [
+    "structured_outputs",
+    "response_format",
+    "reasoning",
+    "seed"
+   ],
+   "status": 0,
+   "uptime_last_1d": 99.72222222222223,
+   "zero_data_retention": true,
+   "safety_retention": false
+  },
+  {
+   "provider": "Parasail",
+   "endpoint": "parasail/fast",
+   "headquarters": "US",
+   "quantization": "fp4",
+   "context": 131072,
+   "usd_per_million_in": 0.15,
+   "usd_per_million_out": 0.75,
+   "usd_per_million_cached_in": null,
+   "accepts": [
+    "structured_outputs",
+    "response_format",
+    "reasoning",
+    "seed"
+   ],
+   "status": 0,
+   "uptime_last_1d": 100,
+   "zero_data_retention": true,
+   "safety_retention": false
+  },
+  {
+   "provider": "PrimeIntellect",
+   "endpoint": "primeintellect/fp4",
+   "headquarters": null,
+   "quantization": "fp4",
+   "context": 131072,
+   "usd_per_million_in": 0.336,
+   "usd_per_million_out": 0.719,
+   "usd_per_million_cached_in": 0.302,
+   "accepts": [
+    "structured_outputs",
+    "response_format",
+    "reasoning",
+    "seed"
+   ],
+   "status": 0,
+   "uptime_last_1d": 99.85855728429985,
+   "zero_data_retention": true,
+   "safety_retention": false
+  },
+  {
+   "provider": "Cerebras",
+   "endpoint": "cerebras/fp16",
+   "headquarters": "US",
+   "quantization": "fp16",
+   "context": 131072,
+   "usd_per_million_in": 0.35,
+   "usd_per_million_out": 0.75,
+   "usd_per_million_cached_in": 0.35,
+   "accepts": [
+    "structured_outputs",
+    "response_format",
+    "reasoning",
+    "seed"
+   ],
+   "status": 0,
+   "uptime_last_1d": 100,
+   "zero_data_retention": true,
+   "safety_retention": false
+  }
+ ]
+}

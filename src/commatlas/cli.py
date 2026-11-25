@@ -515,6 +515,12 @@ def cmd_score(args: argparse.Namespace, paths: Paths) -> int:
             raise ValueError("give --reference and --reference-topics, or --pilot-sheets")
         runs = {Path(r).name: Path(r) for r in args.runs}
         codes = {name: score.run_codes(path) for name, path in runs.items()}
+        for flag, given in (("--champion", args.champion), ("--challenger", args.challenger)):
+            unknown = [Path(r).name for r in given or () if Path(r).name not in runs]
+            if unknown:
+                raise ValueError(f"{flag} names a run that is not scored: {unknown[0]}")
+        if bool(args.champion) != bool(args.challenger):
+            raise ValueError("give --champion and --challenger together, two runs each")
     except (reliacode.CodebookError, CodingError, OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_INPUT
@@ -529,20 +535,40 @@ def cmd_score(args: argparse.Namespace, paths: Paths) -> int:
         "runs": {},
         "pairs": {},
     }
+    breaking: dict[str, int] = {}
     for name, path in runs.items():
         scored = score.score(
             codebook, reference, topics, codes[name], seed=args.seed, resamples=args.resamples
         )
+        missing, missing_works = score.run_missing(path)
+        breaking[name] = score.breaking_works(codes[name], missing_works)
         record["runs"][name] = {
             "record": score.run_record(path),
             "score": scored,
             "rule_breaks": score.rule_breaks(codes[name]),
+            "missing": missing,
+            "works_breaking_a_rule": breaking[name],
+            "matches": {v: score.matches(reference, codes[name], v) for v in names},
         }
     for a, b in itertools.combinations(runs, 2):
         record["pairs"][f"{a} | {b}"] = {
             "paired": score.paired(reference, codes[a], codes[b], names),
             "between_runs": score.between_runs(
                 codebook, codes[a], codes[b], seed=args.seed, resamples=args.resamples
+            ),
+        }
+    if args.champion:
+        champ = [Path(r).name for r in args.champion]
+        chall = [Path(r).name for r in args.challenger]
+        record["choice"] = {
+            "champion": champ,
+            "challenger": chall,
+            **score.choice_rule(
+                reference,
+                (codes[champ[0]], codes[champ[1]]),
+                (codes[chall[0]], codes[chall[1]]),
+                (breaking[champ[0]], breaking[champ[1]]),
+                (breaking[chall[0]], breaking[chall[1]]),
             ),
         }
     for line in score_lines(record):
@@ -578,6 +604,17 @@ def score_lines(record: dict[str, Any]) -> list[str]:
             )
         b = run["rule_breaks"]
         out.append(f"  rule breaks: {b['works_with_a_break']} of {b['works']} works {b['by_rule']}")
+        m = run["missing"]
+        out.append(
+            f"  works breaking a rule (final codes, or missing for a rule): "
+            f"{run['works_breaking_a_rule']}; missing codes by kind {m['missing_codes_by_kind']}"
+        )
+        out.append(
+            f"  second asks {r['second_asks']} by kind {r['ask_problems']}; cut off by the limit "
+            f"{r['cut_off_by_the_limit']}; reasoning tokens {r['reasoning_tokens']}; served by "
+            f"{r['served_by']}; cached prompt tokens {r['cached_prompt_tokens']}; "
+            f"cost {f(r['cost'], '.4f')}"
+        )
     for pair, p in record["pairs"].items():
         firsts = sum(v["first_only"] for v in p["paired"].values())
         seconds = sum(v["second_only"] for v in p["paired"].values())
@@ -586,7 +623,36 @@ def score_lines(record: dict[str, Any]) -> list[str]:
             if t["tag"] in ("primary_topic", "empirical", "primary_method"):
                 agree = f(t["percent"], ".0f")
                 out.append(f"  between runs {t['tag']:<16} {agree}%  alpha {f(t['alpha'])}")
+    choice = record.get("choice")
+    if choice:
+        out.append(f"the rule for the choice: {choice['verdict']} ({choice['works']} works)")
+        for v, c in choice["1_agreement_with_the_reference"].items():
+            out.append(
+                f"  1. {v}: matches, champion {c['champion_matches']} (mean "
+                f"{c['champion_mean']}), challenger {c['challenger_matches']} (mean "
+                f"{c['challenger_mean']}); holds {c['holds']}"
+            )
+        c = choice["2_works_breaking_a_rule"]
+        out.append(
+            f"  2. works breaking a rule: champion {c['champion_works_breaking']}, challenger "
+            f"{c['challenger_works_breaking']}; holds {c['holds']}"
+        )
+        for v, c in choice["3_runs_agree_with_each_other"].items():
+            out.append(
+                f"  3. {v}: the challenger's runs agree on {c['challenger_same']} works "
+                f"({c['share']}); holds {c['holds']}"
+            )
     return out
+
+
+def _json_object(flag: str, text: str | None) -> dict[str, Any]:
+    """A command-line JSON object (empty when not given)."""
+    if not text:
+        return {}
+    value = json.loads(text)
+    if not isinstance(value, dict):
+        raise ValueError(f"{flag} should be a JSON object, such as '{{\"reasoning\": {{}}}}'")
+    return value
 
 
 def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
@@ -645,6 +711,8 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
             context_tokens=args.context_tokens,
             answer_reserve=args.answer_reserve,
             workers=args.workers,
+            extra_body=_json_object("--extra-body", args.extra_body),
+            recipe=args.recipe,
         )
         server = (
             json.loads(Path(args.server_json).read_text(encoding="utf-8"))
@@ -654,7 +722,9 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
         if args.longest_unit_json:
             longest = json.loads(Path(args.longest_unit_json).read_text(encoding="utf-8"))
         elif not args.units:
-            longest = tagging.longest_unit(codebook, table, tagging.population_ids(table))
+            longest = tagging.longest_unit(
+                codebook, table, tagging.population_ids(table), args.recipe
+            )
         else:
             longest = {}
         manifest = tagging.manifest_for(
@@ -710,11 +780,19 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
         except (tagging.TaggingError, OSError) as exc:
             print(f"error: {exc}", file=sys.stderr)
             return EXIT_INPUT
-        refused = sum(
-            not tagging.fits(codebook, v, text, manifest, counter)[0]
-            for _, text in units
-            for v in names
-        )
+        if args.recipe == "per_unit":
+            prompt = tagging.unit_prompt(codebook, names)
+            refused = sum(
+                not tagging.fits(codebook, names[0], text, manifest, counter, prompt)[0]
+                for _, text in units
+            )
+            print(f"  one call per work; unit prompt {prompt.hash}")
+        else:
+            refused = sum(
+                not tagging.fits(codebook, v, text, manifest, counter)[0]
+                for _, text in units
+                for v in names
+            )
         print(f"dry run: {refused} calls would be refused for the context; no call is made")
         print(f"  nothing is written; the run would go to {run_dir}")
         return 0
@@ -745,6 +823,11 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
     print(
         f"  ledger totals: tokens in {totals.input_tokens}, out {totals.output_tokens}; "
         f"cost {cost}; {totals.failed} failed calls; {done.seconds:.0f} s this start"
+    )
+    end = json.loads((run_dir / tagging.INVOCATIONS).read_text(encoding="utf-8").splitlines()[-1])
+    print(
+        f"  served by {end['served_by']}; cached prompt tokens {end['cached_prompt_tokens']}; "
+        f"second asks by kind {end['ask_problems']}"
     )
     if outcome.stopped == "budget":
         print(f"stopped at {outcome.detail}: raise it and run the same command to resume")
@@ -2708,6 +2791,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=20261124, help="bootstrap seed (20261124)")
     p.add_argument("--resamples", type=int, default=2000, help="bootstrap resamples (2000)")
     p.add_argument("--json", help="write the scores here (codes and counts, no work id)")
+    p.add_argument(
+        "--champion", nargs=2, metavar="RUN", help="the planned model's two runs, for the rule"
+    )
+    p.add_argument(
+        "--challenger", nargs=2, metavar="RUN", help="the challenger's two runs, for the rule"
+    )
     p.set_defaults(func=cmd_score)
 
     p = sub.add_parser(
@@ -2736,9 +2825,19 @@ def build_parser() -> argparse.ArgumentParser:
         help="send no temperature (for a model that refuses it); recorded as not sent",
     )
     p.add_argument("--seed", type=int)
+    p.add_argument(
+        "--extra-body",
+        help="extra request fields as a JSON object (routing, reasoning); recorded in the ledger",
+    )
     p.add_argument("--max-tokens", type=int, help="a limit on each answer's tokens")
     p.add_argument("--no-structured-output", action="store_true", help="send no JSON schema")
     p.add_argument("--attempts", type=int, default=2, help="answers per code (2)")
+    p.add_argument(
+        "--recipe",
+        choices=["per_variable", "per_unit"],
+        default="per_variable",
+        help="one call per variable (default), or one call per work with the codebook's rules",
+    )
     p.add_argument("--part-size", type=int, default=200, help="works per part (200)")
     p.add_argument(
         "--model-revision", help="the weights' commit, when the server serves pinned weights"
