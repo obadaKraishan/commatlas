@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import shlex
 import sys
 from collections import Counter
@@ -845,6 +846,280 @@ def cmd_release_by_category(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def _population_settings(manifest: Mapping[str, Any], run: str, factor: float) -> Any:
+    """The settings of a slice: the reference run's, with the slice's run id and warm-up."""
+    from dataclasses import fields
+
+    from commatlas import tagging
+
+    names = {f.name for f in fields(tagging.Settings)}
+    values = {k: manifest[k] for k in names if k in manifest}
+    values["variables"] = tuple(manifest["variables"])
+    values.update(run_id=run, warm_up_factor=factor)
+    return tagging.Settings(**values)
+
+
+def _slice_command(
+    m: Mapping[str, Any], row: Mapping[str, Any], args: argparse.Namespace, server: Path
+) -> list[str]:
+    """The `commatlas tag` command of one slice, every setting from the reference run."""
+    cmd = ["uv", "run", "commatlas", "tag", "--run-id", row["run_id"], "--model", m["model"]]
+    cmd += ["--model-license", m["model_license"], "--base-url", m["base_url"]]
+    cmd += ["--api-key-env", m["api_key_env"], "--backend", m["backend"], "--batches"]
+    cmd += ["--recipe", m["recipe"], "--cache", m["cache"], "--thinking", json.dumps(m["thinking"])]
+    cmd += ["--effort", m["effort"], "--max-tokens", str(m["max_tokens"])]
+    if m["temperature"] is None:
+        cmd.append("--no-temperature")
+    cmd += ["--api-version", m["api_version"], "--attempts", str(m["attempts"])]
+    cmd += ["--part-size", str(m["part_size"]), "--answer-reserve", str(m["answer_reserve"])]
+    cmd += ["--prices", args.prices, "--poll-every", f"{args.poll_every:g}"]
+    cmd += ["--server-json", str(server), "--works", "population", "--slice", str(row["slice"])]
+    cmd += ["--slice-size", str(args.slice_size), "--same-as", args.same_as]
+    cmd += ["--freeze", args.freeze, "--warm-up-factor", f"{args.warm_up_factor:g}"]
+    cmd += ["--cost-limit", f"{row['cost_limit']:.2f}", "--call-limit", str(row["call_limit"])]
+    return [*cmd, "--load-secret"]
+
+
+def cmd_population_plan(args: argparse.Namespace, paths: Paths) -> int:
+    """The dry run of every slice of the population (``commatlas.population``): sizes,
+    batches, warm-ups and cost limits, and each slice's `commatlas tag` command. No call is
+    made; counts only."""
+    import hashlib
+
+    import reliacode
+
+    from commatlas import population, tagging
+
+    table = paths.interim / "works.parquet"
+    try:
+        codebook = _codebook(args)
+        gold_dir = Path(args.same_as)
+        manifest = json.loads((gold_dir / tagging.MANIFEST).read_text(encoding="utf-8"))
+        prices = tagging.load_prices(Path(args.prices))
+        price = prices.price(manifest["model"])
+        if price is None:
+            raise ValueError(f"{args.prices} has no price for {manifest['model']}")
+        records = [json.loads(Path(f).read_text(encoding="utf-8")) for f in args.warm_ups_from]
+        fit = population.warm_up_fit(population.warm_up_points(records))
+        gold = set(tagging.read_ids_file(Path(args.gold_ids)))
+        ids = tagging.population_ids(table)
+        texts = dict(tagging.read_units(table, ids))
+    except (reliacode.CodebookError, tagging.TaggingError, OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    settings = _population_settings(manifest, population.run_id(1), args.warm_up_factor)
+    backend = tagging.make_backend(settings)  # built only to size the requests: nothing is sent
+    names = list(manifest["variables"])
+    out_dir = Path(args.out_dir) if args.out_dir else paths.interim / "tags" / "population-v1"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    server = out_dir / "server.json"
+    server.write_text(json.dumps(manifest["server"], indent=2) + "\n", encoding="utf-8")
+    rows = []
+    for k in range(1, tagging.slice_count(len(ids), args.slice_size) + 1):
+        chosen = tagging.slice_ids(ids, k, args.slice_size)
+        unit_texts = [texts[w] for w in chosen]
+        sizes = tagging.request_sizes(codebook, unit_texts, backend, names)
+        row = population.plan_slice(
+            k,
+            unit_texts,
+            len(gold & set(chosen)),
+            sizes,
+            fit=fit,
+            factor=args.warm_up_factor,
+            max_tokens=int(manifest["max_tokens"]),
+            price=price,
+            cache=manifest["cache"],
+        )
+        row["command"] = shlex.join(_slice_command(manifest, row, args, server))
+        rows.append(row)
+        print(
+            f"slice {k:>2}: {row['works']} works ({row['gold_works_inside']} gold), longest "
+            f"{row['longest_unit_characters']} characters, warm-up {row['warm_up_characters']} "
+            f"(~{row['warm_up_prompt_tokens_predicted']} prompt tokens), "
+            f"{row['batches_for_ask_1']} batches, cost limit ${row['cost_limit']:.2f}"
+        )
+    plan = {
+        "what": (
+            "The population run's slices, planned before any of their calls: counts and limits "
+            "only (no id, no text)."
+        ),
+        "population_works": len(ids),
+        "slice_size": args.slice_size,
+        "gold_run": manifest["run_id"],
+        "gold_works_inside": sum(r["gold_works_inside"] for r in rows),
+        "freeze": Path(args.freeze).name,
+        "prices": {
+            "file": args.prices,
+            "read_on": str(prices.read_on),
+            "sha256": hashlib.sha256(Path(args.prices).read_bytes()).hexdigest(),
+        },
+        "warm_up_factor": args.warm_up_factor,
+        "warm_up_fit": {
+            "intercept_tokens": fit[0],
+            "tokens_a_character": fit[1],
+            "points": population.warm_up_points(records),
+            "from": [Path(f).name for f in args.warm_ups_from],
+        },
+        "cost_limit_rule": (
+            "the reserve reliacode keeps back before the first round: every request as large as "
+            "the warm-up's prompt (predicted, raised by 2%) and an answer of max_tokens, all "
+            "input written to the 1h cache, at the batch price; plus three warm-ups at the "
+            "synchronous price. A ceiling on the reserve, not the spend."
+        ),
+        "cap": population.CAP,
+        "hit_rate_floor": population.HIT_FLOOR,
+        "slices": rows,
+        "batches_for_ask_1": sum(r["batches_for_ask_1"] for r in rows),
+    }
+    print(
+        f"{len(rows)} slices, {sum(r['works'] for r in rows)} works ({plan['gold_works_inside']} "
+        f"gold), {plan['batches_for_ask_1']} batches for ask 1; cost limits "
+        f"${min(r['cost_limit'] for r in rows):.2f} to ${max(r['cost_limit'] for r in rows):.2f}"
+    )
+    print(f"wrote {server} (the reference run's server description)")
+    _write_json(args.json, plan)
+    return 0
+
+
+def _slice_records(plan: Mapping[str, Any], tags: Path, prices: Any) -> dict[int, Any]:
+    from commatlas import population
+
+    out = {}
+    for s in plan["slices"]:
+        run_dir = tags / s["run_id"]
+        if (run_dir / "manifest.json").exists():
+            out[s["slice"]] = population.slice_record(run_dir, prices)
+    return out
+
+
+def cmd_population_check(args: argparse.Namespace, paths: Paths) -> int:
+    """The stop rule, before the next slice: each slice so far in one line, the spend, the
+    projection and the decision, as the exit code (0 go on; 10 stop, the projection passes the
+    cap; 11 report, a slice read the cache too seldom; 12 stop, the next slice's limit could
+    pass the cap; 13 resume an unfinished slice). Counts only."""
+    from commatlas import population, tagging
+
+    try:
+        plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
+        prices = tagging.load_prices(Path(plan["prices"]["file"]))
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    tags = Path(args.tags_dir) if args.tags_dir else paths.interim / "tags"
+    records = _slice_records(plan, tags, prices)
+    other = sum(population.ledger_cost(Path(d), prices) for d in args.other_ledger or ())
+    result = population.progress(
+        plan,
+        records,
+        next_slice=args.next,
+        reported=args.reported or (),
+        cap=args.cap,
+        other_spend=other,
+    )
+    for k in sorted(records):
+        print(population.slice_line(k, records[k]))
+    projection = result["projection"]
+    shown = "n/a" if projection is None else f"${projection:.2f}"
+    print(
+        f"spent ${result['spent']:.4f} of ${result['cap']:.2f}; {result['works_done']} works done, "
+        f"{result['works_left']} left; projection {shown}: {result['decision']}"
+    )
+    out = Path(args.json) if args.json else tags / "population-v1" / "progress.json"
+    _write_json(str(out), {"plan": Path(args.plan).name, "slices": records, **result})
+    return int(result["code"])
+
+
+def cmd_population_table(args: argparse.Namespace, paths: Paths) -> int:
+    """The model's codes, one row per work of the population, every variable and the merged
+    flag, in data/interim (gitignored); its counts beside it. Every population id once."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    import reliacode
+
+    from commatlas import population, tagging
+
+    try:
+        codebook = _codebook(args)
+        plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
+    except (reliacode.CodebookError, OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    names = [v.name for v in codebook.variables]
+    tags = Path(args.tags_dir) if args.tags_dir else paths.interim / "tags"
+    rows: list[dict[str, Any]] = []
+    for s in plan["slices"]:
+        run_dir = tags / s["run_id"]
+        manifest = json.loads((run_dir / tagging.MANIFEST).read_text(encoding="utf-8"))
+        part = population.table_rows(run_dir, s["slice"], names, manifest)
+        if len(part) != s["works"]:
+            print(
+                f"error: slice {s['slice']} has {len(part)} works in its parts, not {s['works']}",
+                file=sys.stderr,
+            )
+            return EXIT_INPUT
+        rows += part
+    seen = Counter(r["id"] for r in rows)
+    twice = sum(1 for n in seen.values() if n > 1)
+    expected = set(tagging.population_ids(paths.interim / "works.parquet"))
+    if twice or set(seen) != expected:
+        print(
+            f"error: {twice} works appear twice; {len(expected - set(seen))} population works "
+            f"are missing and {len(set(seen) - expected)} are not in the population",
+            file=sys.stderr,
+        )
+        return EXIT_INPUT
+    out = Path(args.out) if args.out else tags / "population-v1" / population.TABLE
+    out.parent.mkdir(parents=True, exist_ok=True)
+    rows.sort(key=lambda r: r["id"])
+    pq.write_table(pa.Table.from_pylist(rows, schema=population.table_schema(names)), out)
+    summary = population.table_summary(rows, names)
+    print(
+        f"wrote {out}: {summary['works']} works, every population id once; "
+        f"{summary['works_with_a_missing_code']} with a missing code (ids and codes, gitignored)"
+    )
+    _write_json(args.json, {"table": out.name, **summary})
+    return 0
+
+
+def cmd_population_repeat(args: argparse.Namespace, paths: Paths) -> int:
+    """The repeatability check: the gold works, tagged again in the slices, against the gold
+    run, per tag. Reported only. Counts only."""
+    import pyarrow.parquet as pq
+    import reliacode
+
+    from commatlas import population, score, tagging
+
+    try:
+        codebook = _codebook(args)
+        plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
+        ids = tagging.read_ids_file(Path(args.gold_ids))
+        gold = score.run_codes(Path(args.gold_run))
+    except (reliacode.CodebookError, OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    tags = Path(args.tags_dir) if args.tags_dir else paths.interim / "tags"
+    wanted = set(ids)
+    codes: dict[tuple[str, str], Any] = {}
+    for s in plan["slices"]:
+        for path in tagging.part_paths(tags / s["run_id"]):
+            for r in pq.read_table(path, columns=["id", "variable", "code"]).to_pylist():
+                if r["id"] in wanted:
+                    codes[(r["id"], r["variable"])] = r["code"]
+    result = population.repeatability(
+        codebook, gold, codes, ids, seed=args.seed, resamples=args.resamples
+    )
+    record = {"gold_run": Path(args.gold_run).name, "plan": Path(args.plan).name, **result}
+    print(
+        f"repeatability: {result['works_compared']} of {result['works_asked']} gold works "
+        "compared, the gold run against the population run"
+    )
+    for t in result["tags"]:
+        alpha = "n/a" if t["alpha"] is None else f"{t['alpha']:.2f}"
+        print(f"  {t['tag']:<36}{t['works']:>4} {t['percent']:>6.1f}%  alpha {alpha}")
+    _write_json(args.json, record)
+    return 0
+
+
 def _json_object(flag: str, text: str | None) -> dict[str, Any]:
     """A command-line JSON object (empty when not given)."""
     if not text:
@@ -894,6 +1169,12 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
             )
             ids = tagging.select_ids(args.works, table, design=design)
             kind = args.works
+        if args.slice is not None:
+            if args.works != "population":
+                raise ValueError("--slice is a slice of the population: give --works population")
+            population = len(ids)
+            ids = tagging.slice_ids(ids, args.slice, args.slice_size)
+            kind = tagging.slice_kind(args.slice, population, args.slice_size)
         settings = tagging.Settings(
             run_id=args.run_id,
             model=args.model,
@@ -920,6 +1201,7 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
             effort=args.effort,
             api_version=args.api_version,
             poll_every=args.poll_every,
+            warm_up_factor=args.warm_up_factor,
         )
         tagging.check_settings(settings)
         server = (
@@ -943,6 +1225,32 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
             server=server,
             longest_unit=longest,
         )
+        if args.same_as or args.freeze:
+            if not (args.same_as and args.freeze and args.prices):
+                raise ValueError("--same-as and --freeze go together, with --prices")
+            import hashlib
+
+            reference = json.loads(
+                (Path(args.same_as) / tagging.MANIFEST).read_text(encoding="utf-8")
+            )
+            freeze = json.loads(Path(args.freeze).read_text(encoding="utf-8"))
+            differences = tagging.frozen_differences(
+                manifest,
+                reference,
+                freeze,
+                prices_sha256=hashlib.sha256(Path(args.prices).read_bytes()).hexdigest(),
+                reliacode_commit=tagging.installed_reliacode_commit(),
+            )
+            if differences:
+                for line in differences:
+                    print(f"  differs from the frozen set-up: {line}", file=sys.stderr)
+                raise ValueError(
+                    f"{len(differences)} settings differ from the frozen set-up: nothing is sent"
+                )
+            print(
+                f"frozen set-up: every fixed setting equals {reference['run_id']}'s and the "
+                f"freeze file's ({Path(args.freeze).name}); only the run id and the works differ"
+            )
         if args.load_secret:
             if not args.api_key_env:
                 raise ValueError("--load-secret needs --api-key-env, the variable's name")
@@ -1019,6 +1327,15 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
                     f"{sum(sizes) / len(sizes):.0f}, largest {max(sizes)} a request), in "
                     f"{tagging.batches_needed(sizes)} batches of at most 240 MiB; a warm-up "
                     "before each round"
+                )
+                longest_text = max(len(t) for _, t in units)
+                warm = tagging.warm_up_text(
+                    math.ceil(settings.warm_up_factor * longest_text),
+                    max(len(t.encode("utf-8")) for _, t in units),
+                )
+                print(
+                    f"  the warm-up text: {len(warm)} characters, {settings.warm_up_factor} times "
+                    f"the longest text here ({longest_text} characters)"
                 )
         else:
             refused = sum(
@@ -3108,6 +3425,52 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", help="write the diagnostic here")
     p.set_defaults(func=cmd_release_by_category)
 
+    pop = sub.add_parser("population", help="the population run in slices: plan, check, table")
+    psub = pop.add_subparsers(dest="population_command", required=True)
+    p = psub.add_parser("plan", help="the dry run of every slice: sizes, batches, cost limits")
+    p.add_argument("--same-as", required=True, help="the reference run (the gold run's folder)")
+    p.add_argument("--freeze", required=True, help="the freeze file")
+    p.add_argument("--prices", required=True, help="the price table file")
+    p.add_argument("--gold-ids", required=True, help="the gold works' ids (data/interim/gold)")
+    p.add_argument(
+        "--warm-ups-from", nargs="+", required=True, help="score records with measured warm-ups"
+    )
+    p.add_argument("--warm-up-factor", type=float, default=1.35, help="the warm-up's length (1.35)")
+    p.add_argument("--slice-size", type=int, default=10_000, help="works per slice (10000)")
+    p.add_argument("--poll-every", type=float, default=30.0, help="seconds between looks (30)")
+    p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
+    p.add_argument("--out-dir", help="where the server file goes (data/interim/tags/population-v1)")
+    p.add_argument("--json", help="write the plan here (counts only)")
+    p.set_defaults(func=cmd_population_plan)
+    p = psub.add_parser("check", help="the stop rule: the spend, the projection, the decision")
+    p.add_argument("--plan", required=True, help="the plan (population plan --json)")
+    p.add_argument("--next", type=int, help="the slice that would run next")
+    p.add_argument(
+        "--reported", type=int, nargs="+", help="slices whose low cache rate was reported"
+    )
+    p.add_argument("--cap", type=float, default=100.0, help="the cap on the whole run (100)")
+    p.add_argument("--other-ledger", nargs="+", help="other runs counted against the cap")
+    p.add_argument("--tags-dir", help="the runs' folder (default data/interim/tags)")
+    p.add_argument("--json", help="the progress record (default: in the runs' folder)")
+    p.set_defaults(func=cmd_population_check)
+    p = psub.add_parser("table", help="one row per work: every code and the merged flag")
+    p.add_argument("--plan", required=True, help="the plan (population plan --json)")
+    p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
+    p.add_argument("--tags-dir", help="the runs' folder (default data/interim/tags)")
+    p.add_argument("--out", help="the table (default data/interim/tags/population-v1/)")
+    p.add_argument("--json", help="write the counts here")
+    p.set_defaults(func=cmd_population_table)
+    p = psub.add_parser("repeat", help="the gold works in the slices against the gold run")
+    p.add_argument("--plan", required=True, help="the plan (population plan --json)")
+    p.add_argument("--gold-run", required=True, help="the gold run's folder")
+    p.add_argument("--gold-ids", required=True, help="the gold works' ids")
+    p.add_argument("--codebook", help="the codebook (default codebooks/commatlas_v0.yaml)")
+    p.add_argument("--tags-dir", help="the runs' folder (default data/interim/tags)")
+    p.add_argument("--seed", type=int, default=20261124, help="bootstrap seed (20261124)")
+    p.add_argument("--resamples", type=int, default=2000, help="bootstrap resamples (2000)")
+    p.add_argument("--json", help="write the check here (counts only)")
+    p.set_defaults(func=cmd_population_repeat)
+
     p = sub.add_parser(
         "tag",
         help="tag works with the codebook through an OpenAI-compatible endpoint or Anthropic's API",
@@ -3152,6 +3515,26 @@ def build_parser() -> argparse.ArgumentParser:
     which = p.add_mutually_exclusive_group(required=True)
     which.add_argument("--works", choices=["pilot", "gold", "population"], help="which works")
     which.add_argument("--ids", help="a file of work ids, one per line")
+    p.add_argument(
+        "--slice", type=int, help="with --works population: only this slice (from 1), in id order"
+    )
+    p.add_argument(
+        "--slice-size", type=int, default=10_000, help="works per slice of the population (10000)"
+    )
+    p.add_argument(
+        "--same-as",
+        metavar="RUN_DIR",
+        help="refuse to run unless every fixed setting equals this run's (the gold run's)",
+    )
+    p.add_argument(
+        "--freeze", help="the freeze file whose hashes, model and settings must also match"
+    )
+    p.add_argument(
+        "--warm-up-factor",
+        type=float,
+        default=1.0,
+        help="a batch run's warm-up text, as a multiple of its longest text in characters (1.0)",
+    )
     p.add_argument("--version", help="the design version for pilot and gold (default: newest)")
     p.add_argument("--variables", nargs="+", help="only these variables (default: all)")
     p.add_argument("--call-limit", type=int, required=True, help="the most calls in the ledger")
