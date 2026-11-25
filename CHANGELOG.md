@@ -14,6 +14,11 @@ All notable changes to this project are recorded here. The format follows
   that left the field out is retired.
 
 ### Added (one call per work, 2026-11-25)
+- **The one-call-per-work pilot** (`results/pilot_v1_unit_development_scores.json`): Haiku
+  5.5 and gpt-oss-120b, twice each, on the 29 pilot works. By the rule, Haiku stays the choice;
+  no work broke a rule. The table, the measured tokens and costs, and the population estimates
+  are in `docs/tagging-model-options.md`. The data card and `docs/licenses.md` record where the
+  texts went (Anthropic; OpenRouter, then Parasail), with the terms read and dated.
 - **The rule for the choice between Haiku 5.5 and gpt-oss-120b,** fixed before the pilot's
   runs in `docs/tagging-model-options.md`, with gpt-oss's provider (Parasail, through
   OpenRouter) chosen by reading its terms. gpt-oss's temperature is left out, as OpenAI
@@ -42,7 +47,7 @@ All notable changes to this project are recorded here. The format follows
     limit, the reasoning tokens, the tokens per work, the settings as the answers record
     them, who served the answers, the cached prompt tokens, the cost and the time.
   - **The rule for the choice** (`--champion RUN RUN --challenger RUN RUN`), as fixed in
-    `docs/tagging-model-options.md`. R88's scores are reproduced unchanged.
+    `docs/tagging-model-options.md`. The first pilot's scores are reproduced unchanged.
 - **`commatlas tag --extra-body JSON`**: extra request fields, such as a provider's routing or
   a reasoning setting, sent with every request and recorded in every ledger line.
 

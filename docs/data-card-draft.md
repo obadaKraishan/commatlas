@@ -245,8 +245,12 @@ See [licenses.md](licenses.md) for the details, including the SJR columns of the
 pilot on 29 works made Claude Haiku 5.5 the planned tagger. It cleared the bar on the main
 variables where two open models did not; the figures are in
 [tagging-model-options.md](tagging-model-options.md).
-- **Before the freeze,** a one-call-per-work recipe is piloted with Haiku and one open-weight
-  challenger, gpt-oss-120b. The open model is preferred if it matches Haiku.
+- **The one-call-per-work pilot (2026-11-25)** ran Haiku and one open-weight challenger,
+  gpt-oss-120b, twice each, and chose by a rule fixed before any call. Haiku stays the
+  planned tagger: gpt-oss fell short on agreement with the pilot codes and on agreeing with
+  itself.
+- **Before the freeze,** the pilot is repeated on Anthropic's native API (caching, batches),
+  the set-up the population runs on.
 - **If Haiku's tags are released,** they carry Anthropic's terms, the exception recorded in
   [licenses.md](licenses.md).
 - **Scoring.** The tags are scored by the [validation plan](validation-plan.md), fixed before any
@@ -282,6 +286,8 @@ A work's title and abstract are sent to a model only to tag it. Where each went:
 | Texts | Sent to | When |
 |---|---|---|
 | The 29 pilot works (the development set) | Claude Haiku 5.5, through Anthropic's API | 2026-11-24 |
+| The 29 pilot works, one call per work | Claude Haiku 5.5, through Anthropic's API (its OpenAI-compatible endpoint), twice | 2026-11-25 |
+| The 29 pilot works, one call per work | gpt-oss-120b through OpenRouter, served only by Parasail (`parasail/fp4`), twice. Every request required OpenRouter's data-collection setting "deny" and zero data retention, with no fallback to another provider. The terms were read on 2026-11-25: Parasail's privacy policy (8 September 2026) and terms (10 November 2025), and OpenRouter's privacy policy (31 August 2026); see [licenses.md](licenses.md) | 2026-11-25 |
 | The 29 pilot works and the 294 gold works (ids, titles, abstracts only) | A private Kaggle dataset, read by a private Kaggle kernel that runs the open models on Kaggle's GPUs. Nothing the kernel reads or writes is public, and its logs hold no title or abstract | 2026-11-24 |
 | The rest of the population | Nowhere yet; only with the maintainer's approval, when the population is tagged | |
 
