@@ -39,7 +39,8 @@ These are the local, unreleased numbers. They cover works published from 2000-01
 **Exclusions.** 3,509 works are flagged in `data/exclusions.csv`. They are works that OpenAlex
 attributes to the source of the Journal of Media Literacy Education but that are other items
 of a university repository (P15 D2). They stay in the raw data and in the table, flagged, and
-every count below leaves them out.
+every count below leaves them out. The problem was reported to OpenAlex on 2026-11-25
+([openalex-report.md](openalex-report.md)); no answer yet.
 
 | | Works |
 |---|---|
@@ -151,11 +152,15 @@ abstract.
 
 **SJR data (P15 D6, P18).** The journal list uses the SCImago Journal Rank (SJR) 2025
 "Communication" category.
-- **SCImago's terms.** Its site grants that "all the information shown in the SCImago Journal
-  Country & Rank website can be used for non-commercial purposes as long as it is cited". Its
-  legal notice (<https://www.scimagojr.com/legal-notice.php>) requires "the prior written
-  authorisation" of SCImago for any "reproduction, use, exploitation, distribution and
-  commercialisation". These texts were read through search captures on 2026-11-11.
+- **SCImago's terms** (its pages as read on 2026-11-25). Its FAQ (scimagolab.com/faqs-2/)
+  says that "All the information shown on our website can be used as long as the SJCR's
+  website is cited." and "All information contained in the SCImago rankings is open access."
+  Its legal notice (<https://www.scimagojr.com/legal-notice.php>) says that "Regardless of their
+  intended purpose, the total or partial reproduction, use, exploitation, distribution and
+  commercialisation, requires in any case the prior written authorisation from the
+  CONTROLLER."
+- **The permission request** was sent to SCImago (contact@scimago.es) on 2026-11-25. It asks
+  to redistribute category membership and the Communication quartile; there is no answer yet.
 - **So the public release carries** each journal's identifiers and its inclusion reason (in
   the SJR 2025 Communication category), with the citation SCImago asks for: SCImago, (n.d.).
   SJR - SCImago Journal & Country Rank [Portal]. Retrieved November 11, 2026, from

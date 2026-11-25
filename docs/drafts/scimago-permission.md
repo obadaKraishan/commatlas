@@ -1,6 +1,8 @@
-# Draft: a permission request to SCImago
+# The permission request to SCImago (sent 2026-11-25)
 
-**Status: a draft for the maintainer to send. It has not been sent.**
+**Status: sent on 2026-11-25 by the maintainer, to contact@scimago.es.** One sentence was
+changed before sending (the paragraph on SCImago's website, below), and the rest was sent as
+drafted. No answer yet.
 - **To:** contact@scimago.es
 - **From:** the maintainer's university address
 - **Why:** SCImago's legal notice requires prior written authorisation for any distribution
@@ -8,6 +10,8 @@
   carry no quartiles, ranks or SJR values.
 
 ---
+
+The email as sent:
 
 **Subject:** Permission request: SJR Communication category data in a non-commercial research
 dataset
@@ -25,9 +29,10 @@ subject category. We downloaded the category's export from scimagojr.com by hand
 2026, and 485 of its 499 journals are in our list today. We use the quartiles internally to
 draw a stratified sample for human coding.
 
-Your website says that its information can be used for non-commercial purposes as long as it
-is cited, and your legal notice asks for prior written authorisation for any distribution. So
-we ask before we publish anything.
+Your FAQ says that "all the information shown on our website can be used as long as the SJCR's
+website is cited", and your legal notice says that any reproduction, use or distribution,
+whatever its purpose, requires your prior written authorisation. So we ask before we publish
+anything.
 
 We would like to redistribute two fields for each journal in the dataset:
 1. **Category membership:** that the journal is in the SJR Communication category, with the
@@ -56,3 +61,11 @@ Kind regards,
 Obada Kraishan
 College of Media and Communication
 Texas Tech University
+
+---
+
+**The paragraph as first drafted,** replaced before sending: "Your website says that its
+information can be used for non-commercial purposes as long as it is cited, and your legal
+notice asks for prior written authorisation for any distribution. So we ask before we publish
+anything." Its first clause came from a search capture and is on none of SCImago's pages now;
+the sent paragraph quotes SCImago's FAQ as it reads ([licenses.md](../licenses.md)).

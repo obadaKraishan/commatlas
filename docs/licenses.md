@@ -103,17 +103,23 @@ The texts are abstracts from published journals, not participant data.
 subject category, from the 2025 edition (decision D2 of P12). For each journal it records the
 edition, the quartile in that category and the rank in that category.
 
-**SCImago's terms.** SCImago's site refuses scripted requests, so these texts were read
-through search-engine captures on 2026-11-11, first by the planner and again for this page.
-The maintainer should confirm the wording in a browser.
-- **The grant**, on the SJR portal: "All the information shown in the SCImago Journal Country
-  & Rank website can be used for non-commercial purposes as long as it is cited."
-- **The citation it asks for:** SCImago, (n.d.). SJR - SCImago Journal & Country Rank
-  [Portal]. Retrieved (date), from https://www.scimagojr.com
-- **The legal notice** (<https://www.scimagojr.com/legal-notice.php>): "Regardless of their
-  intended purpose, the total or partial reproduction, use, exploitation, distribution and
-  commercialisation, requires in any case the prior written authorisation from the
-  CONTROLLER." The controller is SCImago Research Group, S.L.
+**SCImago's terms, as the planner read the pages on 2026-11-25.** SCImago's site refuses
+scripted requests, so the pages were read in a browser by the planner. They replace the grant
+quoted here before ("can be used for non-commercial purposes as long as it is cited"), which
+came from a search capture and is on none of SCImago's pages now.
+- **scimagolab.com/faqs-2/:** "All the information shown on our website can be used as long as
+  the SJCR's website is cited." and "All information contained in the SCImago rankings is open
+  access."
+- **scimagojr.com/aboutus.php:** "If you use the information contained in this website in a
+  scientific paper or report, please include cite as follows:", followed by the citation, which
+  CommAtlas uses: SCImago, (n.d.). SJR - SCImago Journal & Country Rank [Portal]. Retrieved
+  (date), from https://www.scimagojr.com. The page also gives "Contact e-mail:
+  contact@scimago.es".
+- **scimagojr.com/legal-notice.php:** "Regardless of their intended purpose, the total or
+  partial reproduction, use, exploitation, distribution and commercialisation, requires in any
+  case the prior written authorisation from the CONTROLLER." The controller is SCImago Research
+  Group, S.L.
+- **scimagojr.com/help.php?q=FAQ:** nothing on reuse or distribution.
 - **Scopus.** SJR is computed from Scopus data. Elsevier's policy for journal metrics also
   bars any commercial use of them without its written permission
   (<https://dev.elsevier.com/journal_metrics.html>). CommAtlas is non-commercial.
@@ -132,10 +138,11 @@ The maintainer should confirm the wording in a browser.
 - **The SJR export is not redistributed.** It lives in `data/external/`, which is gitignored.
 - **Internal use.** The quartile stratifies the gold set and helps scope tagging. Inside the
   private repository that is the non-commercial, cited use the grant allows.
-- **The permission request.** It is drafted in
-  [drafts/scimago-permission.md](drafts/scimago-permission.md), for the maintainer to send to
-  contact@scimago.es. It asks to redistribute category membership and quartiles under CC BY
-  4.0, or else under a non-commercial license.
+- **The permission request.** The maintainer sent it to contact@scimago.es on 2026-11-25
+  ([drafts/scimago-permission.md](drafts/scimago-permission.md), with the one sentence changed
+  before sending). It asks to redistribute category membership and quartiles under CC BY 4.0,
+  or else under a non-commercial license. No answer yet; **the rule stays:** no quartiles,
+  ranks or SJR values in anything public until SCImago agrees in writing.
 
 ### Tracked files with SJR-derived values
 Found on 2026-11-11 with `git grep` over the tracked files and `git log -G` over the history,
