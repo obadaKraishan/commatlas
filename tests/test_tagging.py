@@ -250,6 +250,12 @@ def test_cli_tag_prints_no_text_and_a_dry_run_makes_no_call(
         main([*base, "--works", "gold"])
     assert main([*args, "--cost-limit", "1"]) == 2
     assert "needs --price-in" in capsys.readouterr().err
+    # Extra request fields must be one JSON object.
+    assert main([*args, "--extra-body", '["low"]', "--dry-run"]) == 2
+    assert "should be a JSON object" in capsys.readouterr().err
+    assert main([*args, "--extra-body", "{not json", "--dry-run"]) == 2
+    good = '{"reasoning": {"effort": "low"}}'
+    assert main([*args, "--run-id", "other-run", "--extra-body", good, "--dry-run"]) == 0
 
 
 def test_the_part_check_names_every_kind_of_problem(tmp_path, codebook):
@@ -490,26 +496,30 @@ def test_the_token_counter_renders_the_template_then_tokenizes():
     assert count(messages) == len(Tok().apply_chat_template(messages).split()) == 6  # not 2 keys
 
 
-def test_a_model_that_refuses_temperature_gets_none_sent_and_recorded():
+def _chat_handler(sent, *, model="claude-haiku-5-5", content='{"code": "x"}', extra=None):
+    """A mock chat-completions server that keeps every request body it gets."""
     import httpx
-
-    sent = []
 
     def handler(request):
         sent.append(json.loads(request.content))
         body = {
             "id": "x",
-            "model": "claude-haiku-5-5",
+            "model": model,
             "choices": [
-                {
-                    "message": {"role": "assistant", "content": '{"code": "x"}'},
-                    "finish_reason": "stop",
-                }
+                {"message": {"role": "assistant", "content": content}, "finish_reason": "stop"}
             ],
             "usage": {"prompt_tokens": 10, "completion_tokens": 3, "total_tokens": 13},
+            **(extra or {}),
         }
         return httpx.Response(200, json=body)
 
+    return handler
+
+
+def test_a_model_that_refuses_temperature_gets_none_sent_by_reliacode_itself():
+    import httpx
+
+    sent = []
     settings = tagging.Settings(
         run_id="r",
         model="claude-haiku-5-5",
@@ -517,13 +527,52 @@ def test_a_model_that_refuses_temperature_gets_none_sent_and_recorded():
         base_url="https://example.invalid/v1",
         temperature=None,
     )
-    backend = tagging.make_backend(settings)
-    assert isinstance(backend, tagging.NoTemperatureBackend)
-    backend._client = httpx.Client(transport=httpx.MockTransport(handler))
+    backend = tagging.make_backend(settings, httpx.MockTransport(_chat_handler(sent)))
+    # The wrapper is retired: reliacode's own backend leaves the field out (temperature=None).
+    assert type(backend) is reliacode.OpenAICompatibleBackend
+    assert not hasattr(tagging, "NoTemperatureBackend")
     response = backend.complete([{"role": "user", "content": "invented"}])
     assert "temperature" not in sent[0] and "seed" not in sent[0]
     assert response.parameters.temperature is None and response.text == '{"code": "x"}'
-    # With a temperature, reliacode's own backend is used and the field is sent.
-    plain = tagging.make_backend(tagging.Settings(**{**settings.__dict__, "temperature": 0.0}))
-    assert type(plain) is reliacode.OpenAICompatibleBackend
-    assert hasattr(reliacode.OpenAICompatibleBackend, "_send")
+    # With a temperature, the field is sent and recorded.
+    plain = tagging.make_backend(
+        tagging.Settings(**{**settings.__dict__, "temperature": 0.0}),
+        httpx.MockTransport(_chat_handler(sent)),
+    )
+    assert plain.complete([{"role": "user", "content": "invented"}]).parameters.temperature == 0
+    assert sent[1]["temperature"] == 0
+
+
+def test_extra_request_fields_are_sent_and_recorded_with_every_call():
+    import httpx
+
+    sent = []
+    extra = {
+        "provider": {"only": ["example/fp4"], "allow_fallbacks": False, "data_collection": "deny"},
+        "reasoning": {"effort": "low"},
+    }
+    settings = tagging.Settings(
+        run_id="r",
+        model="open/model",
+        model_license="apache-2.0",
+        base_url="https://example.invalid/v1",
+        temperature=None,
+        seed=7,
+        extra_body=extra,
+    )
+    backend = tagging.make_backend(settings, httpx.MockTransport(_chat_handler(sent)))
+    response = backend.complete([{"role": "user", "content": "invented"}])
+    assert sent[0]["provider"] == extra["provider"] and sent[0]["reasoning"] == {"effort": "low"}
+    assert sent[0]["seed"] == 7 and "temperature" not in sent[0]
+    assert response.parameters.extra_body == extra
+
+
+def test_a_manifest_from_before_the_extra_fields_still_resumes(tmp_path, codebook):
+    _, run_dir, manifest = _run(tmp_path, codebook)
+    assert manifest["extra_body"] == {}
+    old = {k: v for k, v in manifest.items() if k != "extra_body"}
+    tagging.open_run(run_dir, old)
+    assert tagging.open_run(run_dir, manifest)["run_id"] == "r1"
+    other = {**manifest, "extra_body": {"reasoning": {"effort": "low"}}}
+    with pytest.raises(tagging.TaggingError, match="extra_body"):
+        tagging.open_run(run_dir, other)

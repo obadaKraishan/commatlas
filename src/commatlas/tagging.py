@@ -118,7 +118,10 @@ FIXED = (
     "context_tokens",
     "answer_reserve",
     "server",
+    "extra_body",
 )
+#: The value of a field that a manifest written before the field existed is read as having.
+FIXED_DEFAULTS: dict[str, Any] = {"extra_body": {}}
 
 
 class TaggingError(RuntimeError):
@@ -274,41 +277,27 @@ class Settings:
     answer_reserve: int = 256
     #: Calls sent at once (threads sharing one backend and one ledger). Not fixed for a run.
     workers: int = 1
+    #: Extra request fields (reliacode's ``extra_body``), such as a provider's routing or a
+    #: reasoning setting: sent with every request and recorded in every ledger line.
+    extra_body: Mapping[str, Any] = field(default_factory=dict)
 
 
-class NoTemperatureBackend(reliacode.OpenAICompatibleBackend):
-    """reliacode's OpenAI-compatible backend for a model that refuses the ``temperature`` field
-    (Claude Haiku 5.5: "`temperature` is deprecated for this model"). The field is not sent, so
-    the model samples by its own default, and every response records the temperature as None.
-
-    It overrides reliacode's ``_send``; a test fails if a reliacode version renames it. A
-    request option in reliacode itself is to replace this.
-    """
-
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        kwargs["temperature"] = 0.0  # reliacode checks a number here; none is sent
-        super().__init__(*args, **kwargs)
-        self.temperature = None  # type: ignore[assignment]
-
-    def _send(self, body: dict[str, Any], headers: dict[str, str], key: str | None) -> Any:
-        if body.get("temperature") is None:
-            body = {k: v for k, v in body.items() if k != "temperature"}
-        return super()._send(body, headers, key)
-
-
-def make_backend(settings: Settings) -> Any:
-    """The OpenAI-compatible backend. The key is read by reliacode, from the variable named.
-    With ``temperature=None`` the field is not sent (``NoTemperatureBackend``)."""
-    options: dict[str, Any] = {
-        "api_key_env": settings.api_key_env,
-        "seed": settings.seed,
-        "max_tokens": settings.max_tokens,
-        "structured_output": settings.structured_output,
-    }
-    if settings.temperature is None:
-        return NoTemperatureBackend(settings.base_url, settings.model, **options)
+def make_backend(settings: Settings, transport: Any = None) -> Any:
+    """reliacode's OpenAI-compatible backend. The key is read by reliacode, from the variable
+    named. With ``temperature=None`` reliacode leaves the field out of the request, for a model
+    that refuses it (Claude Haiku 5.5), and every response records it as None. ``extra_body``
+    is sent with every request and recorded in every ledger line. ``transport`` is an httpx
+    transport (tests pass a mock one; a run passes ``ResponseTally``)."""
     return reliacode.OpenAICompatibleBackend(
-        settings.base_url, settings.model, temperature=settings.temperature, **options
+        settings.base_url,
+        settings.model,
+        api_key_env=settings.api_key_env,
+        temperature=settings.temperature,
+        seed=settings.seed,
+        max_tokens=settings.max_tokens,
+        structured_output=settings.structured_output,
+        transport=transport,
+        extra_body=dict(settings.extra_body) or None,
     )
 
 
@@ -357,7 +346,12 @@ def open_run(run_dir: Path, manifest: Mapping[str, Any]) -> dict[str, Any]:
         path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         return dict(manifest)
     stored = json.loads(path.read_text(encoding="utf-8"))
-    differ = [k for k in FIXED if _plain(stored.get(k)) != _plain(manifest.get(k))]
+    differ = [
+        k
+        for k in FIXED
+        if _plain(stored.get(k, FIXED_DEFAULTS.get(k)))
+        != _plain(manifest.get(k, FIXED_DEFAULTS.get(k)))
+    ]
     if differ:
         raise TaggingError(
             f"the run {stored.get('run_id')} was started with other settings "

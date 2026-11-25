@@ -34,7 +34,7 @@ dependencies = [
     "openpyxl>=3.1",
     "pyalex>=0.21,<0.22",
     "pyarrow>=17",
-    "reliacode @ git+https://github.com/obadaKraishan/reliacode@60410f5e66993eab5de986f812dc679e88ce5c22",
+    "reliacode @ git+https://github.com/obadaKraishan/reliacode@c69b4e8ca0aef918123a1f1230954d917b780698",
     "requests>=2.31",
 ]
 

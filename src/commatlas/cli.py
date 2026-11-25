@@ -589,6 +589,16 @@ def score_lines(record: dict[str, Any]) -> list[str]:
     return out
 
 
+def _json_object(flag: str, text: str | None) -> dict[str, Any]:
+    """A command-line JSON object (empty when not given)."""
+    if not text:
+        return {}
+    value = json.loads(text)
+    if not isinstance(value, dict):
+        raise ValueError(f"{flag} should be a JSON object, such as '{{\"reasoning\": {{}}}}'")
+    return value
+
+
 def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
     """Tag works with the codebook through an OpenAI-compatible endpoint (see
     ``commatlas.tagging``): resumable, written in checked parts, with reliacode's ledger and a
@@ -645,6 +655,7 @@ def cmd_tag(args: argparse.Namespace, paths: Paths) -> int:
             context_tokens=args.context_tokens,
             answer_reserve=args.answer_reserve,
             workers=args.workers,
+            extra_body=_json_object("--extra-body", args.extra_body),
         )
         server = (
             json.loads(Path(args.server_json).read_text(encoding="utf-8"))
@@ -2736,6 +2747,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="send no temperature (for a model that refuses it); recorded as not sent",
     )
     p.add_argument("--seed", type=int)
+    p.add_argument(
+        "--extra-body",
+        help="extra request fields as a JSON object (routing, reasoning); recorded in the ledger",
+    )
     p.add_argument("--max-tokens", type=int, help="a limit on each answer's tokens")
     p.add_argument("--no-structured-output", action="store_true", help="send no JSON schema")
     p.add_argument("--attempts", type=int, default=2, help="answers per code (2)")

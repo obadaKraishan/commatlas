@@ -6,6 +6,17 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed (one call per work, 2026-11-25)
+- **reliacode is pinned to commit `c69b4e8`**, which adds request fields (`temperature=None`,
+  `extra_body`, reasoning tokens) and one call per unit with rules across variables. The
+  codebook hash and all 16 per-variable prompt hashes are unchanged.
+- **`--no-temperature` now uses reliacode's own `temperature=None`.** The commatlas wrapper
+  that left the field out is retired.
+
+### Added (one call per work, 2026-11-25)
+- **`commatlas tag --extra-body JSON`**: extra request fields, such as a provider's routing or
+  a reasoning setting, sent with every request and recorded in every ledger line.
+
 ### Added (the tagging pilot, 2026-11-24)
 - **`commatlas score`**: tagging runs against reference codes, by the validation plan.
   - **Per tag:** reliacode's alpha and kappa with intervals, percent agreement, works, counts,
