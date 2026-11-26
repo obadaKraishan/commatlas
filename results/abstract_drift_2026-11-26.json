@@ -1,0 +1,512 @@
+{
+  "what": "the drift measurement: works tagged in 1.0.0 read again by free single-record lookups (logged, ids masked), each change of title or abstract sorted into a kind; counts only",
+  "sample": 200,
+  "seed": 20261126,
+  "draw": "the tagging population of 1.0.0, proportionally by publication year",
+  "population": 189516,
+  "calls": 200,
+  "credits": 0,
+  "max_calls": 220,
+  "stopped": null,
+  "normalized_form": "Unicode NFKC, lower case, punctuation (category P) removed, white space collapsed",
+  "lookups": 200,
+  "by_status": {
+    "same": 156,
+    "changed": 44,
+    "merged": 0,
+    "not_found": 0
+  },
+  "updated_date_changed": {
+    "count": 198,
+    "of": 200,
+    "share": 0.99,
+    "wilson_low": 0.9642782382838231,
+    "wilson_high": 0.9972533418664554
+  },
+  "works": 200,
+  "read": 200,
+  "changed": {
+    "count": 44,
+    "of": 200,
+    "share": 0.22,
+    "wilson_low": 0.16816538358833258,
+    "wilson_high": 0.28238799918293667
+  },
+  "title": {
+    "changed": {
+      "count": 14,
+      "of": 200,
+      "share": 0.07,
+      "wilson_low": 0.042152171828342806,
+      "wilson_high": 0.11405480885610646
+    },
+    "by_kind": {
+      "formatting": {
+        "count": 0,
+        "of": 14,
+        "share": 0.0,
+        "wilson_low": 0.0,
+        "wilson_high": 0.2153108027376358
+      },
+      "word_order": {
+        "count": 0,
+        "of": 14,
+        "share": 0.0,
+        "wilson_low": 0.0,
+        "wilson_high": 0.2153108027376358
+      },
+      "different_words": {
+        "count": 14,
+        "of": 14,
+        "share": 1.0,
+        "wilson_low": 0.7846891972623642,
+        "wilson_high": 1.0
+      },
+      "added_or_removed": {
+        "count": 0,
+        "of": 14,
+        "share": 0.0,
+        "wilson_low": 0.0,
+        "wilson_high": 0.2153108027376358
+      }
+    }
+  },
+  "abstract": {
+    "changed": {
+      "count": 32,
+      "of": 200,
+      "share": 0.16,
+      "wilson_low": 0.11567412031587018,
+      "wilson_high": 0.21714070162067106
+    },
+    "by_kind": {
+      "formatting": {
+        "count": 4,
+        "of": 32,
+        "share": 0.125,
+        "wilson_low": 0.04970134387480073,
+        "wilson_high": 0.2806830548165022
+      },
+      "word_order": {
+        "count": 0,
+        "of": 32,
+        "share": 0.0,
+        "wilson_low": 0.0,
+        "wilson_high": 0.1071791982550706
+      },
+      "different_words": {
+        "count": 23,
+        "of": 32,
+        "share": 0.71875,
+        "wilson_low": 0.5462549057408342,
+        "wilson_high": 0.8443541950225723
+      },
+      "added_or_removed": {
+        "count": 5,
+        "of": 32,
+        "share": 0.15625,
+        "wilson_low": 0.06864420282505708,
+        "wilson_high": 0.31754149597530396
+      }
+    }
+  },
+  "works_with_both_changed": 2,
+  "pooled_changes": {
+    "changes": 46,
+    "by_kind": {
+      "(a) formatting": {
+        "count": 4,
+        "of": 46,
+        "share": 0.08695652173913043,
+        "wilson_low": 0.034335867894725876,
+        "wilson_high": 0.20324664074118834
+      },
+      "(b) word_order": {
+        "count": 0,
+        "of": 46,
+        "share": 0.0,
+        "wilson_low": 0.0,
+        "wilson_high": 0.07707356308558039
+      },
+      "(c) different_words": {
+        "count": 37,
+        "of": 46,
+        "share": 0.8043478260869565,
+        "wilson_low": 0.668287410770154,
+        "wilson_high": 0.8934938986560146
+      },
+      "(d) added_or_removed": {
+        "count": 5,
+        "of": 46,
+        "share": 0.10869565217391304,
+        "wilson_low": 0.04733145858098942,
+        "wilson_high": 0.23037828644250827
+      }
+    }
+  },
+  "by_group_of_years": {
+    "2000_to_2009": {
+      "works": 37,
+      "read": 37,
+      "changed": {
+        "count": 4,
+        "of": 37,
+        "share": 0.10810810810810811,
+        "wilson_low": 0.04285189940411472,
+        "wilson_high": 0.24708531544126025
+      },
+      "title": {
+        "changed": {
+          "count": 2,
+          "of": 37,
+          "share": 0.05405405405405406,
+          "wilson_low": 0.014950976833157678,
+          "wilson_high": 0.17704654350813107
+        },
+        "by_kind": {
+          "formatting": {
+            "count": 0,
+            "of": 2,
+            "share": 0.0,
+            "wilson_low": 0.0,
+            "wilson_high": 0.6576197724933469
+          },
+          "word_order": {
+            "count": 0,
+            "of": 2,
+            "share": 0.0,
+            "wilson_low": 0.0,
+            "wilson_high": 0.6576197724933469
+          },
+          "different_words": {
+            "count": 2,
+            "of": 2,
+            "share": 1.0,
+            "wilson_low": 0.3423802275066531,
+            "wilson_high": 1.0
+          },
+          "added_or_removed": {
+            "count": 0,
+            "of": 2,
+            "share": 0.0,
+            "wilson_low": 0.0,
+            "wilson_high": 0.6576197724933469
+          }
+        }
+      },
+      "abstract": {
+        "changed": {
+          "count": 2,
+          "of": 37,
+          "share": 0.05405405405405406,
+          "wilson_low": 0.014950976833157678,
+          "wilson_high": 0.17704654350813107
+        },
+        "by_kind": {
+          "formatting": {
+            "count": 0,
+            "of": 2,
+            "share": 0.0,
+            "wilson_low": 0.0,
+            "wilson_high": 0.6576197724933469
+          },
+          "word_order": {
+            "count": 0,
+            "of": 2,
+            "share": 0.0,
+            "wilson_low": 0.0,
+            "wilson_high": 0.6576197724933469
+          },
+          "different_words": {
+            "count": 0,
+            "of": 2,
+            "share": 0.0,
+            "wilson_low": 0.0,
+            "wilson_high": 0.6576197724933469
+          },
+          "added_or_removed": {
+            "count": 2,
+            "of": 2,
+            "share": 1.0,
+            "wilson_low": 0.3423802275066531,
+            "wilson_high": 1.0
+          }
+        }
+      }
+    },
+    "2010_to_2019": {
+      "works": 81,
+      "read": 81,
+      "changed": {
+        "count": 19,
+        "of": 81,
+        "share": 0.2345679012345679,
+        "wilson_low": 0.15562502050560217,
+        "wilson_high": 0.33754729645234655
+      },
+      "title": {
+        "changed": {
+          "count": 9,
+          "of": 81,
+          "share": 0.1111111111111111,
+          "wilson_low": 0.05956756407650529,
+          "wilson_high": 0.19787094681537315
+        },
+        "by_kind": {
+          "formatting": {
+            "count": 0,
+            "of": 9,
+            "share": 0.0,
+            "wilson_low": 0.0,
+            "wilson_high": 0.2991450484195441
+          },
+          "word_order": {
+            "count": 0,
+            "of": 9,
+            "share": 0.0,
+            "wilson_low": 0.0,
+            "wilson_high": 0.2991450484195441
+          },
+          "different_words": {
+            "count": 9,
+            "of": 9,
+            "share": 1.0,
+            "wilson_low": 0.700854951580456,
+            "wilson_high": 1.0
+          },
+          "added_or_removed": {
+            "count": 0,
+            "of": 9,
+            "share": 0.0,
+            "wilson_low": 0.0,
+            "wilson_high": 0.2991450484195441
+          }
+        }
+      },
+      "abstract": {
+        "changed": {
+          "count": 11,
+          "of": 81,
+          "share": 0.13580246913580246,
+          "wilson_low": 0.07755463441730516,
+          "wilson_high": 0.22703063768778733
+        },
+        "by_kind": {
+          "formatting": {
+            "count": 0,
+            "of": 11,
+            "share": 0.0,
+            "wilson_low": 0.0,
+            "wilson_high": 0.2588329669680317
+          },
+          "word_order": {
+            "count": 0,
+            "of": 11,
+            "share": 0.0,
+            "wilson_low": 0.0,
+            "wilson_high": 0.2588329669680317
+          },
+          "different_words": {
+            "count": 10,
+            "of": 11,
+            "share": 0.9090909090909091,
+            "wilson_low": 0.6226415635484044,
+            "wilson_high": 0.9837678271141151
+          },
+          "added_or_removed": {
+            "count": 1,
+            "of": 11,
+            "share": 0.09090909090909091,
+            "wilson_low": 0.01623217288588484,
+            "wilson_high": 0.37735843645159567
+          }
+        }
+      }
+    },
+    "2020_on": {
+      "works": 82,
+      "read": 82,
+      "changed": {
+        "count": 21,
+        "of": 82,
+        "share": 0.25609756097560976,
+        "wilson_low": 0.1740357615326263,
+        "wilson_high": 0.35998893295034956
+      },
+      "title": {
+        "changed": {
+          "count": 3,
+          "of": 82,
+          "share": 0.036585365853658534,
+          "wilson_low": 0.012519573081569195,
+          "wilson_high": 0.10212734643608477
+        },
+        "by_kind": {
+          "formatting": {
+            "count": 0,
+            "of": 3,
+            "share": 0.0,
+            "wilson_low": 0.0,
+            "wilson_high": 0.5614970317550455
+          },
+          "word_order": {
+            "count": 0,
+            "of": 3,
+            "share": 0.0,
+            "wilson_low": 0.0,
+            "wilson_high": 0.5614970317550455
+          },
+          "different_words": {
+            "count": 3,
+            "of": 3,
+            "share": 1.0,
+            "wilson_low": 0.4385029682449545,
+            "wilson_high": 1.0
+          },
+          "added_or_removed": {
+            "count": 0,
+            "of": 3,
+            "share": 0.0,
+            "wilson_low": 0.0,
+            "wilson_high": 0.5614970317550455
+          }
+        }
+      },
+      "abstract": {
+        "changed": {
+          "count": 19,
+          "of": 82,
+          "share": 0.23170731707317074,
+          "wilson_low": 0.15365463849380123,
+          "wilson_high": 0.33377252543747216
+        },
+        "by_kind": {
+          "formatting": {
+            "count": 4,
+            "of": 19,
+            "share": 0.21052631578947367,
+            "wilson_low": 0.0850767663291625,
+            "wilson_high": 0.43334278443814167
+          },
+          "word_order": {
+            "count": 0,
+            "of": 19,
+            "share": 0.0,
+            "wilson_low": 0.0,
+            "wilson_high": 0.16817922405261626
+          },
+          "different_words": {
+            "count": 13,
+            "of": 19,
+            "share": 0.6842105263157895,
+            "wilson_low": 0.4601040767532747,
+            "wilson_high": 0.8463562091220771
+          },
+          "added_or_removed": {
+            "count": 2,
+            "of": 19,
+            "share": 0.10526315789473684,
+            "wilson_low": 0.029358560298870143,
+            "wilson_high": 0.31394082711109006
+          }
+        }
+      }
+    },
+    "dated_from_2024-11-26": {
+      "works": 26,
+      "read": 26,
+      "changed": {
+        "count": 7,
+        "of": 26,
+        "share": 0.2692307692307692,
+        "wilson_low": 0.13704448322018373,
+        "wilson_high": 0.4608304037917617
+      },
+      "title": {
+        "changed": {
+          "count": 1,
+          "of": 26,
+          "share": 0.038461538461538464,
+          "wilson_low": 0.006821984993543487,
+          "wilson_high": 0.18892778903034757
+        },
+        "by_kind": {
+          "formatting": {
+            "count": 0,
+            "of": 1,
+            "share": 0.0,
+            "wilson_low": 0.0,
+            "wilson_high": 0.7934506856227626
+          },
+          "word_order": {
+            "count": 0,
+            "of": 1,
+            "share": 0.0,
+            "wilson_low": 0.0,
+            "wilson_high": 0.7934506856227626
+          },
+          "different_words": {
+            "count": 1,
+            "of": 1,
+            "share": 1.0,
+            "wilson_low": 0.20654931437723742,
+            "wilson_high": 1.0
+          },
+          "added_or_removed": {
+            "count": 0,
+            "of": 1,
+            "share": 0.0,
+            "wilson_low": 0.0,
+            "wilson_high": 0.7934506856227626
+          }
+        }
+      },
+      "abstract": {
+        "changed": {
+          "count": 6,
+          "of": 26,
+          "share": 0.23076923076923078,
+          "wilson_low": 0.11033849405783289,
+          "wilson_high": 0.42051554078943687
+        },
+        "by_kind": {
+          "formatting": {
+            "count": 3,
+            "of": 6,
+            "share": 0.5,
+            "wilson_low": 0.1876163064826506,
+            "wilson_high": 0.8123836935173494
+          },
+          "word_order": {
+            "count": 0,
+            "of": 6,
+            "share": 0.0,
+            "wilson_low": 0.0,
+            "wilson_high": 0.39033428790216534
+          },
+          "different_words": {
+            "count": 3,
+            "of": 6,
+            "share": 0.5,
+            "wilson_low": 0.1876163064826506,
+            "wilson_high": 0.8123836935173494
+          },
+          "added_or_removed": {
+            "count": 0,
+            "of": 6,
+            "share": 0.0,
+            "wilson_low": 0.0,
+            "wilson_high": 0.39033428790216534
+          }
+        }
+      }
+    }
+  },
+  "rule": {
+    "changes": 46,
+    "formatting": 4,
+    "word_order": 0,
+    "decision": "plain",
+    "why": "neither (a) nor (b) is more than half of the changes"
+  }
+}
