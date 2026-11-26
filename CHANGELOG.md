@@ -6,6 +6,15 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### The dataset's version 1.0.0, public (2026-11-26)
+- **Hugging Face:** `obadakr/commatlas`, public, with the tag `v1.0.0`. It is the working
+  copy, and the monthly updates will follow it.
+- **Zenodo:** the version's DOI is `10.5281/zenodo.24564818`, and the DOI of all versions is
+  `10.5281/zenodo.24564817`. The record holds 19 files, the same bytes as at the tag, and no
+  abstracts.
+- **Kaggle:** `obadakraishan/commatlas`, public.
+- **README:** the status, the addresses and the DOIs.
+
 ### Changed (the Kaggle copy's CSVs, 2026-11-26)
 - **Kaggle unpacks gzipped files** when it processes a dataset: `works.csv.gz` becomes
   `works.csv`, and so on for the six tables. The Kaggle folder (`release kaggle`) now holds

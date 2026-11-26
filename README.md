@@ -15,11 +15,17 @@ journal corpus from scratch. v1 will hold:
   reach Krippendorff's alpha of 0.70 against the human gold set is dropped
 - a data card, a codebook and a monthly update log
 
-The dataset will be published on Hugging Face and Zenodo with a DOI.
+Version 1.0.0 is public (2026-11-26). The working copy, which the monthly updates will
+follow, is on Hugging Face:
+[huggingface.co/datasets/obadakr/commatlas](https://huggingface.co/datasets/obadakr/commatlas).
+The archived version is on Zenodo, with the DOI
+[10.5281/zenodo.24564818](https://doi.org/10.5281/zenodo.24564818); the DOI of all versions is
+[10.5281/zenodo.24564817](https://doi.org/10.5281/zenodo.24564817). A copy is on
+[Kaggle](https://www.kaggle.com/datasets/obadakraishan/commatlas).
 
 ## Status
-Pre-release; the repository is private until v1. Sessions 1 to 3 (November 2026) built the
-following:
+Version 1.0.0 of the dataset is released; the code repository stays private for now.
+Sessions 1 to 3 (November 2026) built the following:
 
 - **The journal list** ([docs/journal-list.md](docs/journal-list.md)). It includes 491
   journals:
@@ -89,5 +95,5 @@ normalized table goes to `data/interim/`. Neither is ever committed.
 
 ## License
 The software is licensed under Apache-2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). The OpenAlex
-metadata is CC0, and the CommAtlas tags will be released under CC BY 4.0. See
+metadata is CC0, and the CommAtlas tags are released under CC BY 4.0. See
 [docs/data-card-draft.md](docs/data-card-draft.md).
