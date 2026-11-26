@@ -1,0 +1,377 @@
+"""The dataset card (``README.md``) and ``LICENSES.md`` of a release, and the card's checks.
+
+The card is the template ``dataset_card.md`` filled from the manifest's facts and the
+reliability table, so every count it states is measured from the pack. The checks are local:
+the YAML header (the license fields, the configurations, which point at the Parquet files
+only, the size category), no placeholder left, no raw HTML tag, no internal number, no local
+path, no SJR value, the headings in order with "Start here" first, the citation as
+``citation.py`` writes it, and the ``DRAFT`` mark (which comes off only when publishing).
+The Hub's own validator needs a network call and runs in the publishing session.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+import pyarrow.parquet as pq
+import yaml
+
+from commatlas import citation, fields, hfpage
+from commatlas.pack import INTERNAL_NUMBER, SCIMAGO_CITATION, SJR_EDITION
+
+TEMPLATE = Path(__file__).with_name("dataset_card.md")
+LICENSES_TEMPLATE = Path(__file__).with_name("licenses_pack.md")
+#: The configurations of the card, in order: (name, Parquet file). ``gold`` joins only when
+#: the maintainer switches it on.
+CONFIGS = ("works", "abstracts", "journals", "exclusions", "reliability")
+SJR_SHA256_2025 = "e7259e6e553e554bea12cb64858e585fd1da4f8ce96946cf634345b36647fc26"
+LICENSE_NAME = "commatlas-per-table"
+LICENSE_LINK = "LICENSES.md"
+HEADINGS = (
+    "Start here",
+    "Summary",
+    "Contents and counts",
+    "Files and fields",
+    "The codebook",
+    "Reliability",
+    "Tags not released",
+    "Repeatability",
+    "The texts and the model",
+    "Licenses",
+    "Abstracts and the rebuild scripts",
+    "Known limitations",
+    "Authors: what CommAtlas never does",
+    "Ethics",
+    "Updates",
+    "How to cite",
+    "Contact and corrections",
+)
+_PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
+SIZE_CATEGORIES = (
+    (1_000, "n<1K"),
+    (10_000, "1K<n<10K"),
+    (100_000, "10K<n<100K"),
+    (1_000_000, "100K<n<1M"),
+    (10_000_000, "1M<n<10M"),
+)
+#: What a file of the pack is, for the card's file table.
+WHAT = {
+    "00_start_here_works.csv": "the works table, flat, for spreadsheets",
+    "00_start_here_works.xlsx": "the works table as a workbook, with Read me and Fields sheets",
+    "00_start_here_works_sample_1000.xlsx": (
+        "a sample of 1,000 works as a workbook, with Read me and Fields sheets"
+    ),
+    "fields.csv": "every column of every table",
+    "codebook.csv": "every released variable, flag and topic, with its codes",
+    "LICENSES.md": "which license applies to which table and column",
+    "rebuild_abstracts.py": "rebuilds the abstracts that do not ship, with your own key",
+    "rebuild_sjr.py": "adds the SJR columns from your own SCImago export",
+    "manifest.json": "every file's size, rows and SHA-256",
+}
+
+
+def size_category(rows: int) -> str:
+    for bound, label in SIZE_CATEGORIES:
+        if rows < bound:
+            return label
+    return "n>10M"
+
+
+def fill(template: str, values: Mapping[str, Any]) -> str:
+    def one(m: re.Match[str]) -> str:
+        if m.group(1) not in values:
+            raise KeyError(f"the template needs {m.group(1)!r}")
+        return str(values[m.group(1)])
+
+    return _PLACEHOLDER.sub(one, template)
+
+
+def _n(x: int) -> str:
+    return f"{x:,}"
+
+
+def _alpha(r: Mapping[str, Any]) -> str:
+    if r["alpha"] is None:
+        return "not validated"
+    if r["alpha_low"] is None:
+        return f"{r['alpha']:.2f}"
+    return f"{r['alpha']:.2f} [{r['alpha_low']:.2f}, {r['alpha_high']:.2f}]"
+
+
+def _present(r: Mapping[str, Any]) -> str:
+    return "" if r["present_gold"] is None else f"{r['present_gold']} / {r['present_model']}"
+
+
+def reliability_table(rows: Sequence[Mapping[str, Any]]) -> str:
+    out = [
+        "| Tag | Kind | Works | Alpha [95%] | Present: gold / model | Verdict |",
+        "|---|---|---|---|---|---|",
+    ]
+    order = {t: i for i, t in enumerate(fields.RELEASED_TAGS)}
+    released = sorted((r for r in rows if r["released"]), key=lambda r: order[r["tag"]])
+    for r in released:
+        out.append(
+            f"| `{r['tag']}` | {r['kind']} | {r['works']} | {_alpha(r)} | {_present(r)} | "
+            f"{r['verdict']} |"
+        )
+    return "\n".join(out)
+
+
+def not_released_table(rows: Sequence[Mapping[str, Any]]) -> str:
+    out = [
+        "| Tag | Works | Alpha [95%] | Present: gold / model | Why |",
+        "|---|---|---|---|---|",
+    ]
+    for r in rows:
+        if r["released"] or r["kind"] == "diagnostic":
+            continue
+        out.append(f"| `{r['tag']}` | {r['works']} | {_alpha(r)} | {_present(r)} | {r['reason']} |")
+    return "\n".join(out)
+
+
+def repeat_table(rows: Sequence[Mapping[str, Any]]) -> str:
+    out = ["| Tag | Same code, 294 works | Alpha [95%] |", "|---|---|---|"]
+    order = {t: i for i, t in enumerate(fields.RELEASED_TAGS)}
+    for r in sorted((r for r in rows if r["released"]), key=lambda r: order[r["tag"]]):
+        a = (
+            "no alpha"
+            if r["repeat_alpha"] is None
+            else f"{r['repeat_alpha']:.2f} [{r['repeat_alpha_low']:.2f}, "
+            f"{r['repeat_alpha_high']:.2f}]"
+        )
+        out.append(f"| `{r['tag']}` | {r['repeat_percent_same']:.1f}% | {a} |")
+    return "\n".join(out)
+
+
+def configs_yaml(configs: Sequence[str]) -> str:
+    out = []
+    for i, name in enumerate(configs):
+        out.append(f"- config_name: {name}")
+        if i == 0:
+            out.append("  default: true")
+        out += ["  data_files:", "  - split: train", f"    path: {name}.parquet"]
+    return "\n".join(out)
+
+
+def _mb(n: int) -> str:
+    return f"{n / 1e6:,.1f} MB" if n >= 100_000 else f"{n / 1e3:,.1f} kB"
+
+
+def file_table(manifest: Mapping[str, Any]) -> str:
+    out = ["| File | What it holds | Rows | Size |", "|---|---|---|---|"]
+    for f in manifest["files"]:
+        path = f["path"]
+        if path == "README.md":
+            continue
+        stem = path.split(".")[0]
+        what = WHAT.get(path) or (
+            f"the {stem} table, {'Parquet' if path.endswith('.parquet') else 'gzipped CSV'}"
+        )
+        rows = "" if f.get("rows") is None else _n(f["rows"])
+        out.append(f"| `{path}` | {what} | {rows} | {_mb(f['bytes'])} |")
+    return "\n".join(out)
+
+
+def _join(pairs: Mapping[str, int]) -> str:
+    return ", ".join(f"{k} {_n(v)}" for k, v in pairs.items())
+
+
+def values(manifest: Mapping[str, Any], reliability: Sequence[Mapping[str, Any]]) -> dict:
+    facts = manifest["facts"]
+    w = facts["works"]
+    j = facts["journals"]
+    by_reason = w["untagged_by_reason"]
+    cc0 = [f.name for f in fields.CATALOGUE["works"] if f.license == fields.CC0]
+    ccby = [f.name for f in fields.CATALOGUE["works"] if f.license == fields.CC_BY]
+    below = sum(1 for r in reliability if r["released"] and "interval below" in r["verdict"])
+    secondary = {r["tag"]: r for r in reliability if r["kind"] == "diagnostic"}
+    xlsx = manifest["xlsx"]
+    return {
+        "version": manifest["version"],
+        "tag_version": manifest["tag_version"],
+        "harvest": manifest["harvest"],
+        "dataset": citation.DATASET,
+        "size_category": size_category(w["works"]),
+        "configs": configs_yaml(manifest["configs"]),
+        "works": _n(w["works"]),
+        "tagged": _n(w["tagged"]),
+        "untagged_by_reason": " / ".join(_n(by_reason[c]) for c, _ in fields.UNTAGGED_REASONS),
+        "by_type": _join(w["by_type"]),
+        "abstracts": _n(facts["abstracts"]["rows"]),
+        "abstracts_by_license": _join(facts["abstracts"]["by_license"]),
+        "journals": _n(j["rows"]),
+        "journals_included": _n(j["included"]),
+        "journals_in_scope": _n(j["in_scope"]),
+        "journals_out_of_scope": _n(j["included"] - j["in_scope"]),
+        "exclusions": _n(facts["exclusions"]["rows"]),
+        "reliability": _n(len(reliability)),
+        "file_table": file_table(manifest),
+        "works_cc0": ", ".join(f"`{n}`" for n in cc0),
+        "works_ccby": ", ".join(f"`{n}`" for n in ccby),
+        "codebook_hash": manifest["codebook_hash"],
+        "reliability_table": reliability_table(reliability),
+        "not_released_table": not_released_table(reliability),
+        "repeat_table": repeat_table(reliability),
+        "below_bar": below,
+        "secondary_alphas": "their own alphas are "
+        + " and ".join(
+            f"{secondary[t]['alpha']:.2f}" for t in ("secondary_topic_1", "secondary_topic_2")
+        ),
+        "xlsx_file": xlsx["file"],
+        "xlsx_need": (
+            "The same in Excel, with a Read me sheet and a list of the fields"
+            if xlsx["whole"]
+            else f"A first look in Excel: a seeded sample of {_n(xlsx['rows'])} works, with a "
+            "Read me sheet and a list of the fields (the whole table is too large for a "
+            "workbook; use the CSV)"
+        ),
+        "left_out_sentence": left_out_sentence(facts.get("abstracts_left_out_for_sjr", 0)),
+        "scimago": SCIMAGO_CITATION,
+        "sjr_edition": SJR_EDITION,
+        "sjr_sha256": SJR_SHA256_2025,
+        "apa": citation.apa(manifest["version"]),
+        "bibtex": citation.bibtex(manifest["version"]),
+        "doi_note": (
+            "The DOI above is a placeholder: the DOI is minted when the dataset is published."
+            if citation.doi_is_placeholder()
+            else ""
+        ),
+    }
+
+
+def left_out_sentence(n: int) -> str:
+    if not n:
+        return ""
+    return (
+        f"**Left out:** {n} open-license abstracts whose text writes out an SJR quartile or "
+        "rank beside the words SJR or SCImago (studies of journals, for example). The release "
+        "carries no SJR value, third-party text included; `rebuild_abstracts.py` with "
+        "`--abstracts` rebuilds them."
+    )
+
+
+def read_reliability(pack_dir: Path) -> list[dict[str, Any]]:
+    return pq.read_table(Path(pack_dir) / "reliability.parquet").to_pylist()
+
+
+def render(manifest: Mapping[str, Any], reliability: Sequence[Mapping[str, Any]]) -> str:
+    return fill(TEMPLATE.read_text(encoding="utf-8"), values(manifest, reliability))
+
+
+def render_licenses(manifest: Mapping[str, Any]) -> str:
+    by = manifest["facts"]["abstracts"]["by_license"]
+    return fill(
+        LICENSES_TEMPLATE.read_text(encoding="utf-8"),
+        {
+            "version": manifest["version"],
+            "xlsx_file": manifest["xlsx"]["file"],
+            "cc_by": _n(by.get("cc-by", 0)),
+            "cc_by_sa": _n(by.get("cc-by-sa", 0)),
+            "public_domain": _n(by.get("public-domain", 0)),
+            "scimago": SCIMAGO_CITATION,
+        },
+    )
+
+
+# -- the checks -----------------------------------------------------------------------------------
+
+_FRONT = re.compile(r"\A---\n(.*?)\n---\n", re.S)
+LOCAL_PATH = re.compile(r"/Users/|/Volumes/|~/research|/private/tmp|C:\\\\")
+QUARTILE = re.compile(r"\bQ[1-4]\b")
+SJR_VALUE = re.compile(r"(?i)\brank(?:ed)?\s+\d+\s+of\s+\d+|\bSJR\b[^.\n]{0,12}\b\d+[.,]\d{2,}")
+
+
+def front_matter(text: str) -> dict[str, Any] | None:
+    m = _FRONT.match(text)
+    if not m:
+        return None
+    data = yaml.safe_load(m.group(1))
+    return data if isinstance(data, dict) else None
+
+
+def text_problems(name: str, text: str) -> list[str]:
+    """What no text file of the pack may hold: an internal number, a local path, an SJR
+    quartile or rank written out, or a raw HTML tag (Markdown files)."""
+    out = []
+    body = text
+    if INTERNAL_NUMBER.search(body):
+        out.append(f"{name}: holds an internal number ({INTERNAL_NUMBER.search(body).group(0)!r})")
+    if LOCAL_PATH.search(body):
+        out.append(f"{name}: holds a local path")
+    if QUARTILE.search(body):
+        out.append(f"{name}: holds a quartile (Q1 to Q4)")
+    if SJR_VALUE.search(body):
+        out.append(f"{name}: holds what looks like an SJR rank or value")
+    if name.endswith(".md"):
+        out += hfpage.tag_problems(name, text)
+    return out
+
+
+def card_problems(text: str, manifest: Mapping[str, Any], pack_files: Sequence[str]) -> list[str]:
+    """Every rule the card must pass; empty when it passes."""
+    out = []
+    head = front_matter(text)
+    if head is None:
+        return ["README.md: no YAML header"]
+    if head.get("license") != "other":
+        out.append("README.md: license must be 'other' (the tables carry several licenses)")
+    if head.get("license_name") != LICENSE_NAME:
+        out.append(f"README.md: license_name must be {LICENSE_NAME}")
+    if head.get("license_link") != LICENSE_LINK or LICENSE_LINK not in pack_files:
+        out.append(f"README.md: license_link must be {LICENSE_LINK}, a file of the pack")
+    rows = manifest["facts"]["works"]["works"]
+    if head.get("size_categories") != [size_category(rows)]:
+        out.append(f"README.md: size_categories must be {size_category(rows)}")
+    configs = head.get("configs") or []
+    names = [c.get("config_name") for c in configs]
+    if names != list(manifest["configs"]):
+        out.append(f"README.md: the configurations are {names}, not {manifest['configs']}")
+    for c in configs:
+        for d in c.get("data_files") or []:
+            path = d.get("path", "")
+            if not path.endswith(".parquet"):
+                out.append(
+                    f"README.md: config {c.get('config_name')} points at {path}, not Parquet"
+                )
+            elif path not in pack_files:
+                out.append(
+                    f"README.md: config {c.get('config_name')} points at {path}, not in the pack"
+                )
+    defaults = [c.get("config_name") for c in configs if c.get("default")]
+    if defaults != ["works"]:
+        out.append("README.md: works must be the one default configuration")
+    if _PLACEHOLDER.search(text):
+        out.append("README.md: a template placeholder is left")
+    if "**DRAFT.**" not in text:
+        out.append("README.md: the DRAFT mark is missing (it comes off only when publishing)")
+    found = [h for h in hfpage.card_headings(text) if h in HEADINGS]
+    if found != list(HEADINGS):
+        out.append("README.md: the headings are not the card's, in order")
+    level2 = [h for h in hfpage.card_headings(text)][1:2]
+    if level2 != ["Start here"]:
+        out.append("README.md: 'Start here' is not the first section")
+    if citation.apa(manifest["version"]) not in text:
+        out.append("README.md: the APA citation differs from citation.py's")
+    if citation.bibtex(manifest["version"]) not in text:
+        out.append("README.md: the BibTeX entry differs from citation.py's")
+    if SCIMAGO_CITATION not in text:
+        out.append("README.md: the SCImago citation is missing")
+    for tag in fields.NOT_RELEASED:
+        if f"`{tag}`" not in text:
+            out.append(f"README.md: the tag not released {tag} is not listed with its figures")
+    out += text_problems("README.md", text)
+    return out
+
+
+def write_card(pack_dir: Path, manifest: Mapping[str, Any]) -> None:
+    pack_dir = Path(pack_dir)
+    (pack_dir / "README.md").write_text(
+        render(manifest, read_reliability(pack_dir)), encoding="utf-8"
+    )
+
+
+def write_licenses(pack_dir: Path, manifest: Mapping[str, Any]) -> None:
+    (Path(pack_dir) / "LICENSES.md").write_text(render_licenses(manifest), encoding="utf-8")
