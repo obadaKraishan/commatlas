@@ -2,8 +2,8 @@
 
 APA 7 for a data set, with the version of the release, then a BibTeX entry. The DOI is the
 version's Zenodo record (reserved before the public release), so the publisher is Zenodo; the
-working copy and the monthly updates are on Hugging Face (``URL``). ``CONCEPT_DOI``, the DOI of
-all versions, is set once Zenodo has published the record.
+working copy and the monthly updates are on Hugging Face (``URL``). ``CONCEPT_DOI`` is the DOI
+of all versions, which Zenodo gave when it published the record.
 """
 
 from __future__ import annotations
@@ -21,8 +21,8 @@ YEAR = 2026
 DOI_PLACEHOLDER = "10.0000/commatlas.doi-to-come"
 #: Version 1.0.0's DOI, reserved on Zenodo (draft 24564818) before the public release.
 DOI = "10.5281/zenodo.24564818"
-#: The DOI of all versions (Zenodo's concept DOI), known once the record is published.
-CONCEPT_DOI: str | None = None
+#: The DOI of all versions (Zenodo's concept DOI), given when the record was published.
+CONCEPT_DOI: str | None = "10.5281/zenodo.24564817"
 
 
 def doi_url(doi: str | None = None) -> str:
