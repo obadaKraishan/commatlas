@@ -1,8 +1,10 @@
 # CommAtlas data card (draft)
 
-**DRAFT, 2026-11-11 (S1; updated in S2, S3, S4, S5a and S5b).** Nothing has been released:
-version 1.0.0 is on Hugging Face as a **private** dataset for the maintainer's look. Open
-decisions are marked **Decision**.
+**DRAFT, 2026-11-11 (S1; updated in S2, S3, S4, S5a, S5b and S5c).** Version 1.0.0 was
+released on 2026-11-26. It is public on Hugging Face (`obadakr/commatlas`, tag `v1.0.0`) and
+archived on Zenodo (DOI `10.5281/zenodo.24564818`; all versions `10.5281/zenodo.24564817`), with
+a copy on Kaggle (`obadakraishan/commatlas`). The code repository stays private. This draft
+keeps the record of the decisions behind the release; open decisions are marked **Decision**.
 
 **The release card (2026-11-25).** The card that ships is `src/commatlas/dataset_card.md`,
 filled from the built pack by `commatlas release build` (every count measured from the pack),
@@ -245,6 +247,66 @@ abstract.
   2026-11-26): earlier versions keep what they held, and on a request for removal from every
   version, the dataset and its Kaggle copy are created again without it, as for CommonsWire and
   WarnText. Then a rebuild and check, the card uploaded, then public; then Kaggle.
+
+## The public release of 1.0.0 (S5c, 2026-11-26)
+- **The DOI.** Zenodo's API created the record's draft and reserved its DOI,
+  `10.5281/zenodo.24564818`. The deposit script used a token that can create a draft and
+  upload files but cannot publish. The citation names Zenodo as the publisher, and the card
+  says that the working copy and the monthly updates are on Hugging Face.
+- **The final card.** The `DRAFT` mark is off, and the card's check refuses it. "What a
+  removal reaches" now ends with three points:
+  - earlier versions keep what they held;
+  - on a request for removal from every version, the dataset on Hugging Face and its Kaggle
+    copy are created again without it;
+  - the Zenodo record's files can be corrected for 30 days after publication, and after that
+    Zenodo changes them only in justified cases (copyright, personal data), through its support.
+- **Hugging Face.**
+  - **Deleted and created again.** The private dataset of S5b (commit `65f72f03`) was deleted
+    and created again (the maintainer's decision), so the public history holds only the
+    released files. The Hub serves an old commit by its id even when no branch reaches it.
+  - **Rebuilt and compared.** The pack was rebuilt from `main` and compared with S5b's
+    manifest. Every data file is byte-equal. The differences are the card, `manifest.json` and
+    the workbook's Read me sheet, which carries the citation.
+  - **Uploaded and public.** It was uploaded privately and checked, then made public. Its
+    commit `97e469d4` is tagged `v1.0.0`.
+  - **Checked signed out:** every file by hash; the six configurations load; the viewer is
+    ready for each, with the manifest's rows; the card's 18 headings render; the history holds
+    released files only.
+- **Zenodo**, record 24564818, published by the maintainer.
+  - **The files:** 19, the same bytes as the files at the tag; no abstracts. They are the
+    tables under CC0 and CC BY 4.0 (works, journals, exclusions, reliability, gold, as Parquet
+    and gzipped CSV), the start-here CSV, the 1,000-work workbook, `fields.csv`,
+    `codebook.csv`, the card, `LICENSES.md`, the two rebuild scripts and `manifest.json`.
+  - **Checked signed out:** every MD5 equals the files at the tag.
+  - **The licenses:** CC BY 4.0, CC0 1.0 and Apache 2.0. The API took one, and the maintainer
+    added the other two on the draft.
+  - **The two DOIs:** the version's is `10.5281/zenodo.24564818`, and the concept DOI (all
+    versions) is `10.5281/zenodo.24564817`.
+  - **The README.md on Zenodo** is the card at the tag. It has no line on the concept DOI,
+    which Zenodo's record page shows itself, and it has the first 30-day sentence. It stays as
+    published (the maintainer, 2026-11-26).
+- **The concept DOI on the card.** One card-only commit (`4d001d9d`) added "Cite the version
+  you used. Version 1.0.0: … All versions: …" and the corrected 30-day sentences. The data
+  files and the tag are unchanged, checked against the published files.
+- **Kaggle** (`obadakraishan/commatlas`, public).
+  - **The tags:** social science, tabular, text. "text data" is not one of Kaggle's tags, and
+    the check against its listing refused it before anything was created.
+  - **The CSVs:** Kaggle unpacks gzipped files, so its copy holds each table's CSV unpacked
+    (`works.csv`). The Kaggle folder now does the same, checked by SHA-256 against the pack's
+    files unpacked.
+  - **The page:** 20 files, the start-here CSV first, no `README.md`.
+  - **The fields only the website sets** were filled by the maintainer: the authors, the
+    coverage, the methodology, the citation and the file descriptions.
+  - **The usability score:** 7.1 of 10.
+  - **Two copies of the works CSV.** In 1.0.0, `works.csv` is the same file as
+    `00_start_here_works.csv`, and its description says so. From the next Kaggle version on,
+    `works.csv` is left out while the start-here CSV is the whole works table.
+- **The counters on 2026-11-26:**
+  - Hugging Face: 0 downloads and 0 likes, at creation and after.
+  - Kaggle: 1 view, 0 downloads.
+  - Zenodo: 0 views, 0 downloads.
+- **Next, S6, the monthly update:** it starts with the measurement of how often abstracts
+  change.
 
 ## What each record holds
 
