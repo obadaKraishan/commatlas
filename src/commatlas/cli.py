@@ -931,6 +931,131 @@ def cmd_release_rebuild_check(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+class CountingLog(UsageLog):
+    """The usage log, counting the rows (calls, retries included) and credits this process
+    appends, so a command can stop before passing its own limit on calls."""
+
+    def __init__(self, path: Path):
+        super().__init__(path)
+        self.appended = 0
+        self.credits = 0
+
+    def append(self, record: Any) -> None:
+        super().append(record)
+        self.appended += 1
+        self.credits += int(record.credits_used or 0)
+
+
+#: The fields the drift lookups ask for (free single-record lookups).
+DRIFT_SELECT = "id,title,display_name,abstract_inverted_index,updated_date"
+#: The most lookups the drift measurement may make, retries included (the maintainer).
+DRIFT_MAX_CALLS = 220
+
+
+def cmd_drift(args: argparse.Namespace, paths: Paths) -> int:
+    """The drift measurement (``commatlas.drift``): a seeded sample of the works tagged in
+    1.0.0, each read again by one free single-record lookup (logged, the work id masked), and
+    every change of its title or abstract sorted into a kind; the rule over the pooled changes.
+    Counts only; the per-work records (ids and kinds, no text) go to data/interim/drift/. Exit 5
+    when (b) word order is more than half of the changes."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    from commatlas import drift
+    from commatlas.normalize import rebuild_abstract
+
+    if args.max_calls > DRIFT_MAX_CALLS:
+        print(f"error: the measurement makes at most {DRIFT_MAX_CALLS} calls", file=sys.stderr)
+        return EXIT_INPUT
+    table = Path(args.table) if args.table else paths.interim / "works.parquet"
+    tags = (
+        Path(args.tags)
+        if args.tags
+        else paths.interim / "tags" / "population-v1" / "population_v1_tags.parquet"
+    )
+    try:
+        tagged = set(pq.read_table(tags, columns=["id"])["id"].to_pylist())
+        rows = {}
+        columns = ["id", "publication_date", "publication_year", "title", "abstract"]
+        for batch in pq.ParquetFile(table).iter_batches(columns=[*columns, "updated_date"]):
+            for r in batch.to_pylist():
+                if r["id"] in tagged:
+                    rows[r["id"]] = r
+        chosen = drift.draw(
+            ((w, r["publication_year"]) for w, r in rows.items()), args.sample, args.seed
+        )
+        log = CountingLog(paths.usage_log)
+        client = OpenAlexClient(
+            load_api_key(), log, run_id=_run_id("drift"), cap_usd=args.cap, max_retries=2
+        )
+    except (OSError, ValueError, MissingKeyError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    records = []
+    stopped = None
+    for wid in chosen:
+        if log.appended + 3 > args.max_calls:  # one lookup can take three calls (two retries)
+            stopped = f"the limit of {args.max_calls} calls"
+            break
+        url = f"{client_base()}/works/{wid}?select={DRIFT_SELECT}"
+        masked = f"{client_base()}/works/W-masked?select={DRIFT_SELECT}"
+        try:
+            payload, _ = client.get_json(
+                url, purpose="drift: one work", expected_credits=0, log_url=masked
+            )
+        except HTTPStatusError as exc:
+            if exc.status != 404:
+                print(f"error: a lookup answered HTTP {exc.status}", file=sys.stderr)
+                return EXIT_ERROR
+            payload = None
+        except StopHarvest as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return EXIT_BUDGET
+        rebuilt = rebuild_abstract(payload.get("abstract_inverted_index")) if payload else None
+        records.append(drift.compare(wid, rows[wid], payload, rebuilt))
+    summary = drift.summarize(records, args.window_from)
+    out_dir = paths.interim / "drift"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    detail = out_dir / f"drift_{args.seed}.parquet"
+    pq.write_table(pa.Table.from_pylist(records), detail)
+    result = {
+        "what": (
+            "the drift measurement: works tagged in 1.0.0 read again by free single-record "
+            "lookups (logged, ids masked), each change of title or abstract sorted into a kind; "
+            "counts only"
+        ),
+        "sample": args.sample,
+        "seed": args.seed,
+        "draw": "the tagging population of 1.0.0, proportionally by publication year",
+        "population": len(rows),
+        "calls": log.appended,
+        "credits": log.credits,
+        "max_calls": args.max_calls,
+        "stopped": stopped,
+        "normalized_form": "Unicode NFKC, lower case, punctuation (category P) removed, "
+        "white space collapsed",
+        **summary,
+    }
+    r = summary["rule"]
+    print(
+        f"{len(records)} of {len(chosen)} drawn works read ({log.appended} calls, "
+        f"{log.credits} credits); by status {summary['by_status']}"
+    )
+    for field in drift.FIELDS:
+        c = summary[field]["changed"]
+        kinds = {k: v["count"] for k, v in summary[field]["by_kind"].items()}
+        print(f"  {field}: {c['count']} of {c['of']} changed; by kind {kinds}")
+    print(
+        f"  pooled: {r['changes']} changes, (a) formatting {r['formatting']}, (b) word order "
+        f"{r['word_order']}: {r['decision']} ({r['why']})"
+    )
+    if stopped:
+        print(f"  stopped at {stopped}")
+    print(f"  per-work records (ids and kinds, no text): {detail}")
+    _write_json(args.json, result)
+    return 5 if r["decision"] == drift.STOP else 0
+
+
 def client_base() -> str:
     from commatlas.config import API_BASE
 
@@ -3675,6 +3800,25 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--json", help="write the counts here")
     p.set_defaults(func=cmd_release_rebuild_check)
+
+    p = sub.add_parser(
+        "drift", help="the drift measurement: tagged works read again by free lookups (<= 220)"
+    )
+    p.add_argument("--sample", type=int, default=200, help="works drawn (200)")
+    p.add_argument("--seed", type=int, default=20261126, help="the draw's seed (20261126)")
+    p.add_argument(
+        "--max-calls",
+        type=int,
+        default=DRIFT_MAX_CALLS,
+        help=f"calls at most, retries included ({DRIFT_MAX_CALLS})",
+    )
+    p.add_argument(
+        "--window-from", default="2024-11-26", help="the window's first day, for its group"
+    )
+    p.add_argument("--table", help="the 1.0.0 works table (data/interim/works.parquet)")
+    p.add_argument("--tags", help="the 1.0.0 codes table (population_v1_tags.parquet)")
+    p.add_argument("--json", help="write the counts here")
+    p.set_defaults(func=cmd_drift)
 
     p = sub.add_parser("page", help="checks of the dataset page on Hugging Face (signed out)")
     psub = p.add_subparsers(dest="page_command", required=True)
