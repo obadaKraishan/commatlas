@@ -667,7 +667,8 @@ def readme_sheet(version: str, sample: int | None) -> list[str]:
         "How to cite: " + citation.apa(version, markdown=False),
         "The DOI is a placeholder until the dataset is published."
         if citation.doi_is_placeholder()
-        else "",
+        else f"The DOI is that of this version's Zenodo record. The working copy and the monthly "
+        f"updates are on Hugging Face: {citation.URL}",
     ]
 
 

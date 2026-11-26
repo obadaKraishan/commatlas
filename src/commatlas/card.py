@@ -5,7 +5,7 @@ reliability table, so every count it states is measured from the pack. The check
 the YAML header (the license fields, the configurations, which point at the Parquet files
 only, the size category), no placeholder left, no raw HTML tag, no internal number, no local
 path, no SJR value, the headings in order with "Start here" first, the citation as
-``citation.py`` writes it, and the ``DRAFT`` mark (which comes off only when publishing).
+``citation.py`` writes it, with the real DOI, and no ``DRAFT`` mark.
 The Hub's own validator needs a network call and runs in the publishing session.
 """
 
@@ -238,14 +238,25 @@ def values(manifest: Mapping[str, Any], reliability: Sequence[Mapping[str, Any]]
         "sjr_sha256": SJR_SHA256_2025,
         "apa": citation.apa(manifest["version"]),
         "bibtex": citation.bibtex(manifest["version"]),
-        "doi_note": (
-            "The DOI above is a placeholder: the dataset's DOI comes from its Zenodo record, "
-            "reserved before the public release."
-            if citation.doi_is_placeholder()
-            else ""
-        ),
+        "doi_note": doi_note(manifest["version"]),
         **config_values(manifest),
     }
+
+
+def doi_note(version: str) -> str:
+    """What the card says below the citation: where the DOI and the working copy are, and the
+    DOI of all versions once Zenodo has published it."""
+    if citation.doi_is_placeholder():
+        return (
+            "The DOI above is a placeholder: the dataset's DOI comes from its Zenodo record, "
+            "reserved before the public release."
+        )
+    note = (
+        f"The DOI is that of version {version}'s Zenodo record. The working copy and the "
+        f"monthly updates are on Hugging Face: {citation.URL}."
+    )
+    versions = citation.versions_line(version)
+    return f"{note}\n\n{versions}" if versions else note
 
 
 def _and(items: Sequence[str]) -> str:
@@ -398,8 +409,12 @@ def card_problems(text: str, manifest: Mapping[str, Any], pack_files: Sequence[s
         out.append("README.md: works must be the one default configuration")
     if _PLACEHOLDER.search(text):
         out.append("README.md: a template placeholder is left")
-    if "**DRAFT.**" not in text:
-        out.append("README.md: the DRAFT mark is missing (it comes off only when publishing)")
+    if "**DRAFT.**" in text:
+        out.append("README.md: the DRAFT mark is still there")
+    if citation.doi_is_placeholder() or citation.DOI_PLACEHOLDER in text:
+        out.append("README.md: the DOI is still the placeholder")
+    elif citation.doi_url() not in text:
+        out.append(f"README.md: the DOI {citation.doi_url()} is missing")
     found = [h for h in hfpage.card_headings(text) if h in HEADINGS]
     if found != list(HEADINGS):
         out.append("README.md: the headings are not the card's, in order")

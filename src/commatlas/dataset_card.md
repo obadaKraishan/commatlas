@@ -19,8 +19,6 @@ configs:
 
 # CommAtlas {{version}}
 
-**DRAFT.** This card is for the maintainer's look before release; nothing is published yet.
-
 CommAtlas is the record of {{works}} works published since 2000 in {{journals_included}}
 communication journals, taken from [OpenAlex](https://openalex.org), with topic and method
 tags on {{tagged}} research articles and reviews. Each released tag was checked against two
@@ -341,4 +339,7 @@ While the code repository is private, questions, corrections and removal request
 are also deposited on Zenodo, whose record carries the DOI above; the abstracts, which keep
 their own licenses, are not. Thirty days after a Zenodo record is published it is permanent:
 its files can no longer be changed or deleted. A removal is applied to this dataset on Hugging
-Face, to its copy on Kaggle and to every later version.
+Face, to its copy on Kaggle and to every later version. Earlier versions on Hugging Face keep
+what they held. On a request for removal from every version, the dataset on Hugging Face and
+its copy on Kaggle are created again without it. The Zenodo record, which holds no abstracts,
+stays as published once its first 30 days have passed.
