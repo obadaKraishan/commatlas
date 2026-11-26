@@ -23,6 +23,10 @@ All notable changes to this project are recorded here. The format follows
 - **The workbook has one fixed time** (its zip entries and core properties, the harvest's
   first day; `access.fix_times`), so the same table always gives the same bytes.
 - **README:** the AI-use section is removed.
+- **Version 1.0.0 is on Hugging Face as a private dataset** (`obadakr/commatlas`) for the
+  maintainer's look, with the gold table switched on; nothing is public.
+- **The validation plan** (section 4b): before the monthly update switches the re-tagging
+  rule on, about 200 seeded free lookups measure how often abstracts change.
 
 ### Added (the release pack of version 1.0.0, 2026-11-25; nothing published)
 - **`commatlas release build`** (`src/commatlas/pack.py`, `fields.py`, `access.py`): the pack in
