@@ -12,7 +12,7 @@ This file says which license applies to which table and column of CommAtlas {{ve
 | `journals.parquet`, `journals.csv.gz` | **CC0 1.0** (OpenAlex's identifiers and the journal list's own columns). Its `inclusion_reason` for the SJR journals cites SCImago, as SCImago asks |
 | `exclusions.parquet`, `exclusions.csv.gz` | **CC0 1.0** |
 | `reliability.parquet`, `reliability.csv.gz` | **CC BY 4.0** |
-| `fields.csv`, `codebook.csv`, `README.md` (the card), this file | **CC BY 4.0** |
+{{gold_license_row}}| `fields.csv`, `codebook.csv`, `README.md` (the card), this file | **CC BY 4.0** |
 | `rebuild_abstracts.py`, `rebuild_sjr.py` | **Apache-2.0** (the SPDX line at the top of each) |
 
 CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/ .

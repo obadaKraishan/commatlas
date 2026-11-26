@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import re
 from datetime import date
 from pathlib import Path
 
@@ -175,3 +176,46 @@ def test_the_card_rules(mini):
     assert any("quartile" in p for p in card.card_problems(text + "\nIt is Q1.\n", manifest, files))
     with pytest.raises(KeyError):
         card.fill("{{nothing}}", {})
+
+
+def test_the_card_and_licenses_follow_the_gold_switch(mini):
+    paths, inputs = mini
+    out = pack.release_dir(paths.data)
+
+    pack.build(paths, inputs=inputs, log=lambda *_: None)
+    text = (out / "README.md").read_text(encoding="utf-8")
+    licenses = (out / "LICENSES.md").read_text(encoding="utf-8")
+    assert "**The gold codes** are not part of this release." in text
+    assert "gold.parquet" not in text and "gold.parquet" not in licenses
+    assert "on request" not in text
+    assert "`exclusions` and `reliability` are its other configurations" in text
+
+    manifest = pack.build(paths, inputs=inputs, with_gold=True, log=lambda *_: None)
+    text = (out / "README.md").read_text(encoding="utf-8")
+    licenses = (out / "LICENSES.md").read_text(encoding="utf-8")
+    files = [f["path"] for f in manifest["files"]]
+    assert manifest["configs"][-1] == "gold" and "gold.parquet" in files
+    assert card.card_problems(text, manifest, files) == []
+    assert pack_check.check(out, inputs)[0] == []
+    assert "**The gold table.**" in text and "on request" not in text
+    assert "`reliability` and `gold` are its other configurations" in text
+    assert "`reliability.parquet`, `gold.parquet` |" in text
+    # each optional row sits inside its table: no blank line before it
+    assert re.search(r"released or not \| \d+ \|\n\| \*\*gold\*\*: ", text)
+    assert re.search(r"\| R, Python, Excel \|\n\| The gold set's agreed codes", text)
+    assert re.search(
+        r"\n\| `reliability.parquet`[^\n]*\|\n\| `gold.parquet`, `gold.csv.gz` \|", licenses
+    )
+    assert "| The reliability and gold tables, `fields.csv`" in text
+
+
+def test_the_card_says_what_a_removal_reaches_and_that_abstracts_change(mini):
+    paths, inputs = mini
+    pack.build(paths, inputs=inputs, log=lambda *_: None)
+    text = (pack.release_dir(paths.data) / "README.md").read_text(encoding="utf-8")
+    corrections = text.split("## Contact and corrections", 1)[1]
+    assert "Thirty days after a Zenodo record is published it is permanent" in corrections
+    assert "Hugging\nFace, to its copy on Kaggle and to every later version" in corrections
+    abstracts = text.split("## Abstracts and the rebuild scripts", 1)[1].split("\n## ", 1)[0]
+    assert 'can report some works as "changed"' in abstracts
+    assert "comes from its Zenodo record" in text

@@ -239,9 +239,50 @@ def values(manifest: Mapping[str, Any], reliability: Sequence[Mapping[str, Any]]
         "apa": citation.apa(manifest["version"]),
         "bibtex": citation.bibtex(manifest["version"]),
         "doi_note": (
-            "The DOI above is a placeholder: the DOI is minted when the dataset is published."
+            "The DOI above is a placeholder: the dataset's DOI comes from its Zenodo record, "
+            "reserved before the public release."
             if citation.doi_is_placeholder()
             else ""
+        ),
+        **config_values(manifest),
+    }
+
+
+def _and(items: Sequence[str]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def config_values(manifest: Mapping[str, Any]) -> dict[str, str]:
+    """The card's parts that follow the configurations: the file lists, and the gold table's
+    rows and sentence, which change with whether it is switched on."""
+    configs = list(manifest["configs"])
+    gold = "gold" in configs
+    rows = manifest["facts"]["gold"]["rows"]
+    tags = len(fields.RELEASED_TAGS)
+    return {
+        "parquet_files": ", ".join(f"`{c}.parquet`" for c in configs),
+        "csv_files": ", ".join(f"`{c}.csv.gz`" for c in configs),
+        "other_configs": _and([f"`{c}`" for c in configs[1:]]),
+        "ccby_tables": "The reliability and gold tables" if gold else "The reliability table",
+        "gold_need_row": (
+            f"| The gold set's agreed codes, to score the tags yourself | `gold.parquet` or "
+            f"`gold.csv.gz` ({_n(rows)} works) | R, Python, Excel |\n"
+            if gold
+            else ""
+        ),
+        "gold_contents_row": (
+            f"| **gold**: the compared gold works, with the codes on which the two coders agree "
+            f"| {_n(rows)} |\n"
+            if gold
+            else ""
+        ),
+        "gold_sentence": (
+            f"**The gold table.** `gold` holds the {_n(rows)} compared works, one row each, with "
+            f"the agreed code of each of the {tags} released tags; a cell on which the two coders "
+            "differ is empty. It names no coder, and both coders agreed to its release, so the "
+            "tags can be scored again against the same gold standard."
+            if gold
+            else "**The gold codes** are not part of this release."
         ),
     }
 
@@ -276,6 +317,12 @@ def render_licenses(manifest: Mapping[str, Any]) -> str:
             "cc_by_sa": _n(by.get("cc-by-sa", 0)),
             "public_domain": _n(by.get("public-domain", 0)),
             "scimago": SCIMAGO_CITATION,
+            "gold_license_row": (
+                "| `gold.parquet`, `gold.csv.gz` | **CC BY 4.0** (the agreed codes). Its `id` "
+                "column is OpenAlex's, CC0 1.0 |\n"
+                if "gold" in manifest["configs"]
+                else ""
+            ),
         },
     )
 
