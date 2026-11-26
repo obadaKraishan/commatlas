@@ -30,8 +30,9 @@ KAGGLE_TITLE = (6, 50)
 KAGGLE_SUBTITLE = (20, 80)
 DESCRIPTION_MAX = 20_000
 UPDATE_FREQUENCY = "not specified"
-#: Proposed; checked against Kaggle's own tag listing in the publishing session.
-KAGGLE_TAGS = ("social science", "tabular", "text data")
+#: Each one of Kaggle's own tags, as its dataset listing showed on 2026-11-26 ("text data" is
+#: not one; Kaggle refuses a whole update over one unknown tag).
+KAGGLE_TAGS = ("social science", "tabular", "text")
 METADATA_NAME = "dataset-metadata.json"
 COVER_NAME = "dataset-cover-image.png"
 #: The card's sections the description carries, in order.
