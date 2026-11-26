@@ -239,13 +239,7 @@ def work_row(
         raise PackError("a tagged work has a missing code")
     if tag.get("model_returned") != tag.get("model"):
         raise PackError("a work's answer came from another model than the one asked")
-    for name in fields.MAIN:
-        row[name] = tag[name]
-    for name in fields.RELEASED_FLAGS:
-        row[name] = flag(tag[name])
-    found = topic_set({v: tag[v] or "" for v in TOPIC_VARIABLES})
-    for t in fields.RELEASED_TOPICS:
-        row[f"topic_{t}"] = int(t in found)
+    row.update(release_codes(tag))
     row["tag_model"] = tag["model"]
     row["tag_model_license"] = tag["model_license"]
     row["tag_provenance"] = tag["provenance"]
@@ -253,6 +247,18 @@ def work_row(
     row["unit_prompt_hash"] = tag["prompt_hash"]
     row["tag_run_id"] = tag["run_id"]
     row["tagged_utc"] = tag["answered_utc"]
+    return row
+
+
+def release_codes(tag: Mapping[str, Any]) -> dict[str, Any]:
+    """The 30 released tags of one row of codes, as the works table holds them: the three
+    variables as codes, the flags and topics as 1 or 0."""
+    row: dict[str, Any] = {name: tag[name] for name in fields.MAIN}
+    for name in fields.RELEASED_FLAGS:
+        row[name] = flag(tag[name])
+    found = topic_set({v: tag[v] or "" for v in TOPIC_VARIABLES})
+    for t in fields.RELEASED_TOPICS:
+        row[f"topic_{t}"] = int(t in found)
     return row
 
 
