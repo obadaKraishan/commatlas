@@ -899,8 +899,11 @@ def cmd_release_rebuild_check(args: argparse.Namespace, paths: Paths) -> int:
 
     def fetch(work_id: str) -> dict | None:
         url = f"{client_base()}/works/{work_id}?select={script.SELECT}"
+        masked = f"{client_base()}/works/W-masked?select={script.SELECT}"
         try:
-            payload, _ = client.get_json(url, purpose="rebuild check: one work", expected_credits=0)
+            payload, _ = client.get_json(
+                url, purpose="rebuild check: one work", expected_credits=0, log_url=masked
+            )
         except HTTPStatusError as exc:
             if exc.status == 404:
                 return None

@@ -55,6 +55,19 @@ def test_key_goes_in_the_header_never_in_the_url_or_log(mocked, make_client):
     assert FAKE_KEY not in client.usage.path.read_text()
 
 
+def test_a_lookup_that_names_a_work_is_logged_under_a_masked_url(mocked, make_client):
+    work = "https://api.openalex.org/works/W123456789?select=id,abstract_inverted_index"
+    masked = "https://api.openalex.org/works/W-masked?select=id,abstract_inverted_index"
+    mocked.get(
+        work, json={"id": "W123456789"}, headers={**HEADERS_OK, "X-RateLimit-Credits-Used": "0"}
+    )
+    client = make_client()
+    payload, rec = client.get_json(work, purpose="test", expected_credits=0, log_url=masked)
+    assert payload == {"id": "W123456789"} and rec.url == masked
+    assert "W123456789" not in client.usage.path.read_text()
+    assert mocked.calls[0].request.url == work
+
+
 def test_rate_limit_429_is_retried_after_retry_after(mocked, make_client, sleeper):
     mocked.get(URL, status=429, json={"error": "Rate limit exceeded"}, headers={"Retry-After": "2"})
     mocked.get(URL, json=OK, headers=HEADERS_OK)
