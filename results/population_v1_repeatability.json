@@ -1,0 +1,654 @@
+{
+  "gold_run": "gold-v2-claude-haiku-5-5",
+  "plan": "population_v1_plan.json",
+  "works_asked": 294,
+  "works_in_the_gold_run": 294,
+  "works_in_the_population_run": 294,
+  "works_compared": 294,
+  "seed": 20261124,
+  "resamples": 2000,
+  "note": "The same model's codes twice under the frozen set-up: the gold run's and the population run's, on the gold works. Reported only; it gates nothing. A flag or topic marked present on fewer than 5 works by either run gets no alpha.",
+  "tags": [
+    {
+      "tag": "primary_topic",
+      "works": 294,
+      "percent": 92.85714285714286,
+      "alpha": 0.924706816516003,
+      "alpha_low": 0.8920938525507873,
+      "alpha_high": 0.9533525299241997,
+      "kappa": 0.9245840764175604,
+      "kappa_low": 0.8919673028764715,
+      "kappa_high": 0.9532768109593741,
+      "missing": 0,
+      "present_by_side": null
+    },
+    {
+      "tag": "secondary_topic_1",
+      "works": 294,
+      "percent": 78.57142857142857,
+      "alpha": 0.7679929232854024,
+      "alpha_low": 0.7159793708369666,
+      "alpha_high": 0.8179797634543301,
+      "kappa": 0.7677230032229343,
+      "kappa_low": 0.7157958169081277,
+      "kappa_high": 0.8177507521658701,
+      "missing": 0,
+      "present_by_side": null
+    },
+    {
+      "tag": "secondary_topic_2",
+      "works": 294,
+      "percent": 73.12925170068027,
+      "alpha": 0.6439829565083874,
+      "alpha_low": 0.5753172382139935,
+      "alpha_high": 0.7034766033313822,
+      "kappa": 0.6435871466715772,
+      "kappa_low": 0.5754273283032033,
+      "kappa_high": 0.7033002439562378,
+      "missing": 0,
+      "present_by_side": null
+    },
+    {
+      "tag": "empirical",
+      "works": 294,
+      "percent": 95.91836734693878,
+      "alpha": 0.8789940218511647,
+      "alpha_low": 0.8051330082718068,
+      "alpha_high": 0.9401834239130434,
+      "kappa": 0.8787962072282534,
+      "kappa_low": 0.8048488174336508,
+      "kappa_high": 0.940085897198902,
+      "missing": 0,
+      "present_by_side": null
+    },
+    {
+      "tag": "primary_method",
+      "works": 294,
+      "percent": 89.45578231292517,
+      "alpha": 0.8789779264569935,
+      "alpha_low": 0.836882682082794,
+      "alpha_high": 0.917533258886484,
+      "kappa": 0.8787983563174063,
+      "kappa_low": 0.8367413313923074,
+      "kappa_high": 0.9174032416118298,
+      "missing": 0,
+      "present_by_side": null
+    },
+    {
+      "tag": "method_survey",
+      "works": 294,
+      "percent": 98.9795918367347,
+      "alpha": 0.9630251747958091,
+      "alpha_low": 0.9168083900226758,
+      "alpha_high": 1.0,
+      "kappa": 0.9629629629629629,
+      "kappa_low": 0.9166975586126235,
+      "kappa_high": 1.0,
+      "missing": 0,
+      "present_by_side": [
+        49,
+        48
+      ]
+    },
+    {
+      "tag": "method_experiment",
+      "works": 294,
+      "percent": 99.31972789115646,
+      "alpha": 0.9438277511961722,
+      "alpha_low": 0.8483595970033583,
+      "alpha_high": 1.0,
+      "kappa": 0.943732057416268,
+      "kappa_low": 0.8482925111180636,
+      "kappa_high": 1.0,
+      "missing": 0,
+      "present_by_side": [
+        19,
+        19
+      ]
+    },
+    {
+      "tag": "method_manual_content_analysis",
+      "works": 294,
+      "percent": 97.61904761904762,
+      "alpha": 0.8791292837181939,
+      "alpha_low": 0.7813905520382731,
+      "alpha_high": 0.9596229303541514,
+      "kappa": 0.8789554170097635,
+      "kappa_low": 0.7810244070127191,
+      "kappa_high": 0.9595622908427136,
+      "missing": 0,
+      "present_by_side": [
+        31,
+        34
+      ]
+    },
+    {
+      "tag": "method_computational",
+      "works": 294,
+      "percent": 99.31972789115646,
+      "alpha": 0.871722027972028,
+      "alpha_low": 0.6073578595317726,
+      "alpha_high": 1.0,
+      "kappa": 0.8715034965034965,
+      "kappa_low": 0.6071619454836985,
+      "kappa_high": 1.0,
+      "missing": 0,
+      "present_by_side": [
+        8,
+        8
+      ]
+    },
+    {
+      "tag": "method_interviews_focus_groups",
+      "works": 294,
+      "percent": 99.31972789115646,
+      "alpha": 0.9659236038546384,
+      "alpha_low": 0.9112622826908541,
+      "alpha_high": 1.0,
+      "kappa": 0.9658655520724486,
+      "kappa_low": 0.9111352919840406,
+      "kappa_high": 1.0,
+      "missing": 0,
+      "present_by_side": [
+        33,
+        33
+      ]
+    },
+    {
+      "tag": "method_ethnography_observation",
+      "works": 294,
+      "percent": 98.9795918367347,
+      "alpha": 0.8913700573684535,
+      "alpha_low": 0.7285172509481084,
+      "alpha_high": 1.0,
+      "kappa": 0.891245376078915,
+      "kappa_low": 0.7286821705426356,
+      "kappa_high": 1.0,
+      "missing": 0,
+      "present_by_side": [
+        13,
+        16
+      ]
+    },
+    {
+      "tag": "method_case_study",
+      "works": 294,
+      "percent": 97.61904761904762,
+      "alpha": 0.8880594981883565,
+      "alpha_low": 0.7920566607463488,
+      "alpha_high": 0.960365547119667,
+      "kappa": 0.8878718535469108,
+      "kappa_low": 0.7917622017648982,
+      "kappa_high": 0.9602989203078713,
+      "missing": 0,
+      "present_by_side": [
+        35,
+        36
+      ]
+    },
+    {
+      "tag": "method_rhetorical_critical_textual",
+      "works": 294,
+      "percent": 97.27891156462584,
+      "alpha": 0.9193293479007765,
+      "alpha_low": 0.8589167822502091,
+      "alpha_high": 0.9708997769148145,
+      "kappa": 0.9191919191919192,
+      "kappa_low": 0.8587316078330878,
+      "kappa_high": 0.9708507804397613,
+      "missing": 0,
+      "present_by_side": [
+        63,
+        63
+      ]
+    },
+    {
+      "tag": "method_meta_analysis_review",
+      "works": 294,
+      "percent": 99.65986394557824,
+      "alpha": 0.9075153615881519,
+      "alpha_low": 0.5937716262975778,
+      "alpha_high": 1.0,
+      "kappa": 0.9073724007561437,
+      "kappa_low": 0.5942028985507246,
+      "kappa_high": 1.0,
+      "missing": 0,
+      "present_by_side": [
+        5,
+        6
+      ]
+    },
+    {
+      "tag": "method_secondary_archival",
+      "works": 294,
+      "percent": 97.61904761904762,
+      "alpha": 0.8721809189037857,
+      "alpha_low": 0.7645513921794692,
+      "alpha_high": 0.9552684054721617,
+      "kappa": 0.8719990048513496,
+      "kappa_low": 0.7641925576667279,
+      "kappa_high": 0.9552022249351533,
+      "missing": 0,
+      "present_by_side": [
+        32,
+        29
+      ]
+    },
+    {
+      "tag": "method_other",
+      "works": 294,
+      "percent": 97.61904761904762,
+      "alpha": 0.5766972288039559,
+      "alpha_low": 0.2114757244290923,
+      "alpha_high": 0.8301504629629629,
+      "kappa": 0.5770653514180024,
+      "kappa_low": 0.21149425287356322,
+      "kappa_high": 0.8299595141700404,
+      "missing": 0,
+      "present_by_side": [
+        11,
+        6
+      ]
+    },
+    {
+      "tag": "topic_political",
+      "works": 294,
+      "percent": 97.95918367346938,
+      "alpha": 0.9339360744297719,
+      "alpha_low": 0.8777592669720949,
+      "alpha_high": 0.9782808463670495,
+      "kappa": 0.9338284942606347,
+      "kappa_low": 0.8775510204081632,
+      "kappa_high": 0.9782454167335406,
+      "missing": 0,
+      "present_by_side": [
+        55,
+        57
+      ]
+    },
+    {
+      "tag": "topic_journalism",
+      "works": 294,
+      "percent": 98.63945578231292,
+      "alpha": 0.9382690083079188,
+      "alpha_low": 0.8704908990623277,
+      "alpha_high": 0.9865389285656329,
+      "kappa": 0.9381638447786308,
+      "kappa_low": 0.8703274892490903,
+      "kappa_high": 0.9865163057974231,
+      "missing": 0,
+      "present_by_side": [
+        37,
+        37
+      ]
+    },
+    {
+      "tag": "topic_media_effects",
+      "works": 294,
+      "percent": 97.61904761904762,
+      "alpha": 0.8642415832424754,
+      "alpha_low": 0.7478621265996694,
+      "alpha_high": 0.9496135116892006,
+      "kappa": 0.8641225406047801,
+      "kappa_low": 0.7481433644989397,
+      "kappa_high": 0.9495404072749424,
+      "missing": 0,
+      "present_by_side": [
+        31,
+        26
+      ]
+    },
+    {
+      "tag": "topic_health",
+      "works": 294,
+      "percent": 99.65986394557824,
+      "alpha": 0.9827327548168848,
+      "alpha_low": 0.9399283643186083,
+      "alpha_high": 1.0,
+      "kappa": 0.9827038475114719,
+      "kappa_low": 0.9398444959759924,
+      "kappa_high": 1.0,
+      "missing": 0,
+      "present_by_side": [
+        32,
+        33
+      ]
+    },
+    {
+      "tag": "topic_interpersonal",
+      "works": 294,
+      "percent": 99.31972789115646,
+      "alpha": 0.9529119204235521,
+      "alpha_low": 0.8747318906515739,
+      "alpha_high": 1.0,
+      "kappa": 0.9528317022300657,
+      "kappa_low": 0.8745241599896316,
+      "kappa_high": 1.0,
+      "missing": 0,
+      "present_by_side": [
+        23,
+        23
+      ]
+    },
+    {
+      "tag": "topic_organizational",
+      "works": 294,
+      "percent": 98.9795918367347,
+      "alpha": 0.9038493038493038,
+      "alpha_low": 0.7644351995690813,
+      "alpha_high": 1.0,
+      "kappa": 0.9036907621751474,
+      "kappa_low": 0.7644935233828323,
+      "kappa_high": 1.0,
+      "missing": 0,
+      "present_by_side": [
+        17,
+        16
+      ]
+    },
+    {
+      "tag": "topic_strategic",
+      "works": 294,
+      "percent": 98.9795918367347,
+      "alpha": 0.9452203938159082,
+      "alpha_low": 0.8704908990623277,
+      "alpha_high": 1.0,
+      "kappa": 0.9451287793952967,
+      "kappa_low": 0.8704963461969888,
+      "kappa_high": 1.0,
+      "missing": 0,
+      "present_by_side": [
+        30,
+        31
+      ]
+    },
+    {
+      "tag": "topic_technology",
+      "works": 294,
+      "percent": 95.91836734693878,
+      "alpha": 0.9046716829968061,
+      "alpha_low": 0.8456248435869351,
+      "alpha_high": 0.952896806291125,
+      "kappa": 0.9045299561617146,
+      "kappa_low": 0.8453658254974279,
+      "kappa_high": 0.9528171300039898,
+      "missing": 0,
+      "present_by_side": [
+        89,
+        93
+      ]
+    },
+    {
+      "tag": "topic_intercultural_intergroup",
+      "works": 294,
+      "percent": 97.61904761904762,
+      "alpha": 0.8246639641561767,
+      "alpha_low": 0.6703757678619658,
+      "alpha_high": 0.9418178213896323,
+      "kappa": 0.8243727598566308,
+      "kappa_low": 0.6698677244900012,
+      "kappa_high": 0.9417206290471786,
+      "missing": 0,
+      "present_by_side": [
+        22,
+        21
+      ]
+    },
+    {
+      "tag": "topic_identity",
+      "works": 294,
+      "percent": 96.25850340136054,
+      "alpha": 0.8666212224494433,
+      "alpha_low": 0.7810300663997414,
+      "alpha_high": 0.9362441620506137,
+      "kappa": 0.8664188351920694,
+      "kappa_low": 0.7809207271731656,
+      "kappa_high": 0.9361480323169142,
+      "missing": 0,
+      "present_by_side": [
+        48,
+        51
+      ]
+    },
+    {
+      "tag": "topic_language_discourse",
+      "works": 294,
+      "percent": 98.9795918367347,
+      "alpha": 0.9214785749320016,
+      "alpha_low": 0.8062322572126494,
+      "alpha_high": 1.0,
+      "kappa": 0.921376359422357,
+      "kappa_low": 0.8062219878723965,
+      "kappa_high": 1.0,
+      "missing": 0,
+      "present_by_side": [
+        19,
+        22
+      ]
+    },
+    {
+      "tag": "topic_rhetoric",
+      "works": 294,
+      "percent": 99.31972789115646,
+      "alpha": 0.929868578255675,
+      "alpha_low": 0.8185845266302668,
+      "alpha_high": 1.0,
+      "kappa": 0.9297658862876255,
+      "kappa_low": 0.8184438040345822,
+      "kappa_high": 1.0,
+      "missing": 0,
+      "present_by_side": [
+        16,
+        14
+      ]
+    },
+    {
+      "tag": "topic_education",
+      "works": 294,
+      "percent": 99.31972789115646,
+      "alpha": 0.9640009812339017,
+      "alpha_low": 0.8998806071976804,
+      "alpha_high": 1.0,
+      "kappa": 0.963944076526858,
+      "kappa_low": 0.8997955010224948,
+      "kappa_high": 1.0,
+      "missing": 0,
+      "present_by_side": [
+        32,
+        30
+      ]
+    },
+    {
+      "tag": "topic_children_youth",
+      "works": 294,
+      "percent": 99.31972789115646,
+      "alpha": 0.871722027972028,
+      "alpha_low": 0.6567251461988304,
+      "alpha_high": 1.0,
+      "kappa": 0.8715596330275229,
+      "kappa_low": 0.6573426573426573,
+      "kappa_high": 1.0,
+      "missing": 0,
+      "present_by_side": [
+        7,
+        9
+      ]
+    },
+    {
+      "tag": "topic_popular_culture",
+      "works": 294,
+      "percent": 98.63945578231292,
+      "alpha": 0.9280019624678033,
+      "alpha_low": 0.842373791621912,
+      "alpha_high": 0.9843862215720176,
+      "kappa": 0.9279146745126885,
+      "kappa_low": 0.842443729903537,
+      "kappa_high": 0.984360038301947,
+      "missing": 0,
+      "present_by_side": [
+        29,
+        33
+      ]
+    },
+    {
+      "tag": "topic_visual_film",
+      "works": 294,
+      "percent": 97.95918367346938,
+      "alpha": 0.90039592760181,
+      "alpha_low": 0.8136836536766002,
+      "alpha_high": 0.9698293585526315,
+      "kappa": 0.9002713704206241,
+      "kappa_low": 0.8134254689042448,
+      "kappa_high": 0.9697780381859917,
+      "missing": 0,
+      "present_by_side": [
+        36,
+        32
+      ]
+    },
+    {
+      "tag": "topic_industries_policy",
+      "works": 294,
+      "percent": 97.95918367346938,
+      "alpha": 0.9151161669719464,
+      "alpha_low": 0.8358901317167914,
+      "alpha_high": 0.9738063364569388,
+      "kappa": 0.9149715607828015,
+      "kappa_low": 0.8356314770111748,
+      "kappa_high": 0.9737640549705515,
+      "missing": 0,
+      "present_by_side": [
+        41,
+        41
+      ]
+    },
+    {
+      "tag": "topic_global",
+      "works": 294,
+      "percent": 97.95918367346938,
+      "alpha": 0.8888257575757575,
+      "alpha_low": 0.7922287332363236,
+      "alpha_high": 0.9649928435114504,
+      "kappa": 0.8886363636363637,
+      "kappa_low": 0.7918829636621048,
+      "kappa_high": 0.9649333106590285,
+      "missing": 0,
+      "present_by_side": [
+        30,
+        30
+      ]
+    },
+    {
+      "tag": "topic_history",
+      "works": 294,
+      "percent": 97.61904761904762,
+      "alpha": 0.8721809189037857,
+      "alpha_low": 0.7636844278138409,
+      "alpha_high": 0.9593196634968462,
+      "kappa": 0.8720626631853786,
+      "kappa_low": 0.763895981844203,
+      "kappa_high": 0.9592560088211487,
+      "missing": 0,
+      "present_by_side": [
+        33,
+        28
+      ]
+    },
+    {
+      "tag": "topic_theory_critique",
+      "works": 294,
+      "percent": 96.93877551020408,
+      "alpha": 0.871356563664256,
+      "alpha_low": 0.7788006029285099,
+      "alpha_high": 0.9434107779812976,
+      "kappa": 0.8712158084298647,
+      "kappa_low": 0.7787950740711812,
+      "kappa_high": 0.943314510460238,
+      "missing": 0,
+      "present_by_side": [
+        38,
+        43
+      ]
+    },
+    {
+      "tag": "topic_environment_science",
+      "works": 294,
+      "percent": 100.0,
+      "alpha": 1.0,
+      "alpha_low": 1.0,
+      "alpha_high": 1.0,
+      "kappa": 1.0,
+      "kappa_low": 1.0,
+      "kappa_high": 1.0,
+      "missing": 0,
+      "present_by_side": [
+        15,
+        15
+      ]
+    },
+    {
+      "tag": "topic_methods",
+      "works": 294,
+      "percent": 99.31972789115646,
+      "alpha": 0.905717956954706,
+      "alpha_low": 0.7285172509481084,
+      "alpha_high": 1.0,
+      "kappa": 0.9055573401863154,
+      "kappa_low": 0.7280799112097669,
+      "kappa_high": 1.0,
+      "missing": 0,
+      "present_by_side": [
+        11,
+        11
+      ]
+    },
+    {
+      "tag": "topic_other",
+      "works": 294,
+      "percent": 97.95918367346938,
+      "alpha": 0.615166083916084,
+      "alpha_low": 0.2138065181236047,
+      "alpha_high": 0.8644863409003463,
+      "kappa": 0.6146788990825688,
+      "kappa_low": 0.21749049429657794,
+      "kappa_high": 0.8643494309443248,
+      "missing": 0,
+      "present_by_side": [
+        9,
+        7
+      ]
+    },
+    {
+      "tag": "topic_not_communication",
+      "works": 294,
+      "percent": 98.29931972789116,
+      "alpha": 0.7285172509481084,
+      "alpha_low": 0.4503010033444816,
+      "alpha_high": 0.9317044793484585,
+      "kappa": 0.7280799112097669,
+      "kappa_low": 0.449438202247191,
+      "kappa_high": 0.9315960912052117,
+      "missing": 0,
+      "present_by_side": [
+        10,
+        9
+      ]
+    },
+    {
+      "tag": "method_existing_data",
+      "works": 294,
+      "percent": 97.27891156462584,
+      "alpha": 0.8765380166158376,
+      "alpha_low": 0.7813492216331888,
+      "alpha_high": 0.9520254992235814,
+      "kappa": 0.8763406940063091,
+      "kappa_low": 0.7809845423018672,
+      "kappa_high": 0.9519450800915332,
+      "missing": 0,
+      "present_by_side": [
+        38,
+        36
+      ]
+    }
+  ]
+}
