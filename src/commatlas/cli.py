@@ -858,8 +858,8 @@ def cmd_release_check(args: argparse.Namespace, paths: Paths) -> int:
 
 def cmd_release_kaggle(args: argparse.Namespace, paths: Paths) -> int:
     """The Kaggle copy, prepared only: data/release/VERSION-kaggle/ with the pack's files but
-    the card (hard links), dataset-metadata.json and the cover; then its checks. No call to
-    Kaggle."""
+    the card (hard links; each gzipped CSV unpacked, as Kaggle shows it), dataset-metadata.json
+    and the cover; then its checks. No call to Kaggle."""
     from commatlas import card, kaggle_meta, pack
 
     pack_dir = pack.release_dir(paths.data, args.version)
@@ -871,7 +871,7 @@ def cmd_release_kaggle(args: argparse.Namespace, paths: Paths) -> int:
     for line in kaggle_meta.summary(meta):
         print(line)
     manifest = json.loads((pack_dir / "manifest.json").read_text(encoding="utf-8"))
-    failures = kaggle_meta.check(out, manifest, card.text_problems)
+    failures = kaggle_meta.check(out, manifest, card.text_problems, pack_dir=pack_dir)
     for f in failures:
         print(f"FAIL: {f}")
     print(f"{out.name}: passes" if not failures else f"{len(failures)} failures")
