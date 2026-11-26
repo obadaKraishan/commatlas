@@ -6,6 +6,19 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed (the final card of 1.0.0, 2026-11-26)
+- **The DOI:** `citation.DOI` is version 1.0.0's DOI, reserved on Zenodo, and the publisher in
+  the APA citation and the BibTeX entry is Zenodo. The card says that the working copy and the
+  monthly updates are on Hugging Face. `citation.CONCEPT_DOI` (the DOI of all versions) adds
+  the line "Cite the version you used. Version 1.0.0: … All versions: …" once it is set. The
+  citation functions read the DOI when they are called.
+- **The card is final:** no `DRAFT` mark. Its check now refuses a `DRAFT` mark, a placeholder
+  DOI, and a card without the DOI.
+- **"What a removal reaches"** ends with what earlier versions keep, the re-creation of the
+  Hugging Face dataset and its Kaggle copy on a request for removal from every version, and the
+  Zenodo record that stays as published after its first 30 days.
+- **The workbook's Read me sheet** says where the DOI and the working copy are.
+
 ### Changed (the card before the private upload, 2026-11-26)
 - **The card's `license_link`** is the https address of `LICENSES.md` on the dataset
   (`https://huggingface.co/datasets/obadakr/commatlas/blob/main/LICENSES.md`). The Hub takes a

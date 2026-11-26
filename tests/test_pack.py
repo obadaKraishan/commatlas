@@ -147,12 +147,12 @@ def test_the_check_finds_what_breaks_the_rules(mini):
     out = pack.release_dir(paths.data)
     (out / "stray.txt").write_text("x")
     readme = out / "README.md"
-    readme.write_text(readme.read_text().replace("**DRAFT.**", "<b>final</b>"))
+    readme.write_text(readme.read_text() + "\n**DRAFT.** <b>final</b>\n")
     failures, _ = pack_check.check(out, inputs)
     text = "\n".join(failures)
     assert "stray.txt: in the folder but not in the manifest" in text
     assert "README.md: its size or SHA-256 differs" in text
-    assert "DRAFT mark is missing" in text and "HTML tag" in text
+    assert "DRAFT mark is still there" in text and "HTML tag" in text
 
 
 def test_the_card_rules(mini):
@@ -218,7 +218,7 @@ def test_the_card_says_what_a_removal_reaches_and_that_abstracts_change(mini):
     assert "Hugging\nFace, to its copy on Kaggle and to every later version" in corrections
     abstracts = text.split("## Abstracts and the rebuild scripts", 1)[1].split("\n## ", 1)[0]
     assert 'can report some works as "changed"' in abstracts
-    assert "comes from its Zenodo record" in text
+    assert "The DOI is that of version 1.0.0's Zenodo record." in text
 
 
 def test_the_workbook_has_one_fixed_time_so_the_same_table_gives_the_same_bytes(mini, tmp_path):
@@ -241,3 +241,51 @@ def test_the_workbook_has_one_fixed_time_so_the_same_table_gives_the_same_bytes(
     access.write_xlsx(works, other, ["Read me"], rows, stamp=access.datetime(2027, 1, 2))
     assert other.read_bytes() != first.read_bytes()
     assert access.xlsx_data_problems(first, works, None) == []
+
+
+def test_the_final_card_carries_the_doi_and_no_draft_mark(mini, monkeypatch):
+    from commatlas import citation
+
+    paths, inputs = mini
+    manifest = pack.build(paths, inputs=inputs, log=lambda *_: None)
+    out = pack.release_dir(paths.data)
+    text = (out / "README.md").read_text(encoding="utf-8")
+    files = [f["path"] for f in manifest["files"]]
+    assert not citation.doi_is_placeholder()
+    assert citation.DOI.startswith("10.5281/zenodo.")
+    assert citation.PUBLISHER == "Zenodo"
+    assert "**DRAFT.**" not in text and citation.DOI_PLACEHOLDER not in text
+    assert citation.doi_url() in text and "[Data set]. Zenodo. https://doi.org/" in text
+    assert f"monthly updates are on Hugging Face: {citation.URL}." in text
+    assert ("All versions:" in text) == (citation.CONCEPT_DOI is not None)
+    assert text.rstrip().endswith(
+        "The Zenodo record, which holds no abstracts,\nstays as published once its first 30 days "
+        "have passed."
+    )
+    assert "Earlier versions on Hugging Face keep\nwhat they held." in text
+    assert card.card_problems(text, manifest, files) == []
+    drafted = text + "\n**DRAFT.**\n"
+    assert any("DRAFT mark" in p for p in card.card_problems(drafted, manifest, files))
+
+    monkeypatch.setattr(citation, "DOI", citation.DOI_PLACEHOLDER)
+    placeholder = card.render(manifest, card.read_reliability(out))
+    assert any("placeholder" in p for p in card.card_problems(placeholder, manifest, files))
+
+
+def test_the_versions_line_appears_once_the_concept_doi_is_known(mini, monkeypatch):
+    from commatlas import citation
+
+    paths, inputs = mini
+    manifest = pack.build(paths, inputs=inputs, log=lambda *_: None)
+    out = pack.release_dir(paths.data)
+    if citation.CONCEPT_DOI is None:
+        assert citation.versions_line("1.0.0") == ""
+    monkeypatch.setattr(citation, "CONCEPT_DOI", "10.5281/zenodo.1")
+    text = card.render(manifest, card.read_reliability(out))
+    line = (
+        f"Cite the version you used. Version 1.0.0: {citation.doi_url()}. "
+        "All versions: https://doi.org/10.5281/zenodo.1."
+    )
+    assert line in text
+    files = [f["path"] for f in manifest["files"]]
+    assert card.card_problems(text, manifest, files) == []
