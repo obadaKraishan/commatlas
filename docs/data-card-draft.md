@@ -1,6 +1,7 @@
 # CommAtlas data card (draft)
 
-**DRAFT, 2026-11-11 (S1; updated in S2, S3, S4 and S5a).** Nothing has been released. Open
+**DRAFT, 2026-11-11 (S1; updated in S2, S3, S4, S5a and S5b).** Nothing has been released:
+version 1.0.0 is on Hugging Face as a **private** dataset for the maintainer's look. Open
 decisions are marked **Decision**.
 
 **The release card (2026-11-25).** The card that ships is `src/commatlas/dataset_card.md`,
@@ -209,6 +210,35 @@ abstract.
   with PPI later**, after reliacode's module (about 2026-12-15); the release does not wait.
 - **Licenses on the platforms:** Hugging Face `license: other` with `LICENSES.md`; Kaggle
   `other` ("Other (specified in description)"). See [licenses.md](licenses.md).
+
+## The private upload of 1.0.0 (S5b, 2026-11-26; private, nothing public)
+- **The gold table ships.** Both coders agreed to its release (the second coder's yes,
+  2026-11-26), so the pack is built with `--with-gold`: six configurations, 20 files, 500.0 MB.
+  The card lists the gold files in "Start here", gives them a row in "Contents and counts" and
+  a paragraph in "Reliability", and `LICENSES.md` a row (CC BY 4.0, its `id` CC0).
+- **The license link** is the https address of `LICENSES.md` on the dataset. The Hub's
+  validator refused the relative link ("`license_link` must be a valid https URL") and passes
+  the address.
+- **New in the card:** what a removal reaches (the Zenodo record, deposited at the public
+  release, is permanent 30 days after publication; a removal applies to Hugging Face, Kaggle
+  and every later version), and that OpenAlex updates abstracts, so `rebuild_abstracts.py` can
+  report some works as "changed".
+- **Rebuilt from `main`** and compared with the S5a pack file by file: every table, the
+  start-here CSV, `codebook.csv` and the scripts are byte-equal; the gold files equal the ones
+  built beside the S5a pack; the differences are the card, `LICENSES.md` (the gold row),
+  `fields.csv` (31 gold rows added) and the workbook's two core-property dates. The workbook now
+  has one fixed time, so later rebuilds give the same bytes.
+- **Uploaded** to `obadakr/commatlas`, private, in one commit (`65f72f03`, 2026-11-26 13:56
+  UTC). The read-only checks: every file equal to the pack by hash; private signed in, 401
+  signed out; the six configurations load, `works` the default; the viewer ready for each, with
+  the manifest's rows; the history holds the pack's files only (the Hub's own conversion branch
+  included).
+- **At creation:** 0 downloads (30 days and all time), 0 likes; the Hub API gives no page-view
+  count.
+- **The maintainer's look** (2026-11-26): the card to its last heading, the file list, the
+  "Start here" table and the six viewers: "looks good". No change was needed.
+- **Next, the public session:** the DOI reserved on Zenodo's form and put in the citation, the
+  `DRAFT` mark off, a rebuild and check, the card uploaded, then public; then Kaggle.
 
 ## What each record holds
 
