@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from commatlas import __version__
-from commatlas.client import OpenAlexClient, OpenAlexError, StopHarvest
+from commatlas.client import HTTPStatusError, OpenAlexClient, OpenAlexError, StopHarvest
 from commatlas.config import MissingKeyError, Paths, load_api_key
 from commatlas.discover import (
     apply_verification,
@@ -806,6 +806,220 @@ def cmd_release_tags(args: argparse.Namespace, paths: Paths) -> int:
     print(f"released {len(record['released'])}, dropped {len(record['dropped'])}")
     _write_json(args.json, record)
     return 0
+
+
+def _pack_inputs(paths: Paths) -> Any:
+    from commatlas import pack
+
+    return pack.Inputs.default(paths)
+
+
+def cmd_release_build(args: argparse.Namespace, paths: Paths) -> int:
+    """The release pack in data/release/VERSION/ (gitignored): the tables as Parquet and
+    gzipped CSV, the start-here files, fields.csv, codebook.csv, the rebuild scripts,
+    LICENSES.md, the card and the manifest. No network call."""
+    from commatlas import pack, pack_check
+
+    manifest = pack.build(
+        paths, version=args.version, with_gold=args.with_gold, xlsx_limit=args.xlsx_limit
+    )
+    for line in pack_check.summary_lines(manifest):
+        print(line)
+    x = manifest["xlsx"]
+    held = "the whole table" if x["whole"] else f"a sample of {x['rows']:,} works"
+    print(
+        f"workbook: {x['file']} ({held}); the whole table's workbook was "
+        f"{x['whole_bytes'] / 1e6:,.1f} MB"
+    )
+    for problem in manifest["excel"]["problems"]:
+        print(f"Excel: {problem}")
+    print(f"gold: {manifest['gold']}")
+    print(f"next: commatlas release check --version {args.version}")
+    return 0
+
+
+def cmd_release_check(args: argparse.Namespace, paths: Paths) -> int:
+    """Every rule the pack must pass (commatlas.pack_check); exit 1 on any failure."""
+    from commatlas import pack, pack_check
+
+    pack_dir = Path(args.pack) if args.pack else pack.release_dir(paths.data, args.version)
+    failures, measured = pack_check.check(pack_dir, _pack_inputs(paths))
+    print(
+        f"{pack_dir.name}: {measured.get('works', 0):,} works, {measured.get('tagged', 0):,} "
+        f"tagged, {measured.get('abstracts', 0):,} abstracts; start-here CSV "
+        f"{measured.get('start_here', {}).get('rows', 0):,} rows, longest cell "
+        f"{measured.get('start_here', {}).get('longest_cell', 0):,} characters"
+    )
+    for f in pack_check.short(failures):
+        print(f"FAIL: {f}")
+    print("the pack passes every check" if not failures else f"{len(failures)} failures")
+    return 1 if failures else 0
+
+
+def cmd_release_kaggle(args: argparse.Namespace, paths: Paths) -> int:
+    """The Kaggle copy, prepared only: data/release/VERSION-kaggle/ with the pack's files but
+    the card (hard links), dataset-metadata.json and the cover; then its checks. No call to
+    Kaggle."""
+    from commatlas import card, kaggle_meta, pack
+
+    pack_dir = pack.release_dir(paths.data, args.version)
+    out = pack.kaggle_dir(paths.data, args.version)
+    meta = kaggle_meta.build(pack_dir, out)
+    for line in kaggle_meta.summary(meta):
+        print(line)
+    manifest = json.loads((pack_dir / "manifest.json").read_text(encoding="utf-8"))
+    failures = kaggle_meta.check(out, manifest, card.text_problems)
+    for f in failures:
+        print(f"FAIL: {f}")
+    print(f"{out.name}: passes" if not failures else f"{len(failures)} failures")
+    return 1 if failures else 0
+
+
+def cmd_release_rebuild_check(args: argparse.Namespace, paths: Paths) -> int:
+    """The live check of rebuild_abstracts.py: at most --limit free single-record lookups
+    through the cost-capped client (each logged in data/usage_log.csv), on a seeded draw of
+    the works whose abstract does not ship. Counts only."""
+    import importlib.util
+    import random
+
+    from commatlas import pack
+
+    if args.limit > 10:
+        print("error: the live check makes at most 10 lookups", file=sys.stderr)
+        return EXIT_INPUT
+    spec = importlib.util.spec_from_file_location(
+        "rebuild_abstracts", "scripts/rebuild_abstracts.py"
+    )
+    script = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+    spec.loader.exec_module(script)  # type: ignore[union-attr]
+    works = pack.release_dir(paths.data, args.version) / "works.parquet"
+    items = script.wanted(script.read_works(works))
+    draw = random.Random(args.seed).sample(items, min(args.limit, len(items)))
+    client = _client(args, paths, "release rebuild-check")
+
+    def fetch(work_id: str) -> dict | None:
+        url = f"{client_base()}/works/{work_id}?select={script.SELECT}"
+        try:
+            payload, _ = client.get_json(url, purpose="rebuild check: one work", expected_credits=0)
+        except HTTPStatusError as exc:
+            if exc.status == 404:
+                return None
+            raise RuntimeError(str(exc.status)) from None
+        return payload
+
+    counts = script.rebuild(draw, fetch)
+    print(
+        f"{len(items):,} works whose abstract does not ship; {len(draw)} drawn (seed {args.seed}): "
+        + ", ".join(f"{s} {counts[s]}" for s in script.STATUSES)
+    )
+    _write_json(
+        args.json,
+        {
+            "what": "the live check of rebuild_abstracts.py: free single-record lookups, logged",
+            "works_whose_abstract_does_not_ship": len(items),
+            "drawn": len(draw),
+            "seed": args.seed,
+            "counts": dict(counts),
+        },
+    )
+    return 0
+
+
+def client_base() -> str:
+    from commatlas.config import API_BASE
+
+    return API_BASE
+
+
+# -- the dataset's page on Hugging Face (signed out; the publish script's checks) --------------
+
+
+def cmd_page_visibility(args: argparse.Namespace, paths: Paths) -> int:
+    """Whether the dataset is public, asked with no credentials at all. Exits 0 as expected."""
+    from commatlas import hfpage
+
+    try:
+        state, status = hfpage.visibility(args.dataset)
+    except hfpage.PageCheckError as exc:
+        print(f"SIGNED-OUT CHECK FAILED, nothing could be told: {exc}")
+        return 2
+    print(
+        f"Signed out (no token, no cookie, no netrc): {args.dataset} answered HTTP {status}: "
+        f"{state}."
+    )
+    if state != args.expect.replace("-", " "):
+        print(f"STOP: {args.dataset} is {state}, and this step expects it {args.expect}.")
+        return 1
+    return 0
+
+
+def cmd_page_history(args: argparse.Namespace, paths: Paths) -> int:
+    """Every commit any ref of the dataset reaches holds released files only (counts, commit
+    ids, refs and paths only; nothing is downloaded)."""
+    from commatlas import hfpage
+
+    manifests = []
+    for pack in args.pack:
+        data = (Path(pack) / hfpage.MANIFEST_FILE).read_bytes()
+        manifests.append((json.loads(data), hfpage.git_blob_id(data)))
+    if args.listing:
+        listing = json.loads(Path(args.listing).read_text(encoding="utf-8"))
+        how = f"the listing {args.listing}"
+    else:
+        try:
+            listing = hfpage.fetch_history(args.dataset)
+        except hfpage.PageCheckError as exc:
+            print(f"SIGNED-OUT CHECK FAILED, nothing could be told: {exc}")
+            return 2
+        how = "signed out (no token, no cookie, no netrc)"
+    if args.save:
+        Path(args.save).write_text(json.dumps(listing, indent=1) + "\n", encoding="utf-8")
+    refs = listing.get("refs") or {}
+    commits = listing.get("commits") or {}
+    files = sum(len(c.get("files") or []) for c in commits.values())
+    print(
+        f"{args.dataset}, {how}: {len(refs)} ref(s) ("
+        + ", ".join(f"{r} -> {(e.get('target') or '')[:8]}" for r, e in sorted(refs.items()))
+        + f"), {len(commits)} commit(s) reached, {files} file entries; released versions: "
+        + ", ".join(m["version"] for m, _ in manifests)
+    )
+    problems = hfpage.history_problems(listing, manifests)
+    for p in problems:
+        print(f"  PROBLEM: {p}")
+    if problems:
+        print(f"STOP: {len(problems)} problem(s) in the dataset's history.")
+        return 1
+    print("History passed: every commit any ref reaches holds released files only.")
+    return 0
+
+
+def cmd_page_headings(args: argparse.Namespace, paths: Paths) -> int:
+    """The card's headings against the rendered page's, in order, down to the last one."""
+    from commatlas import hfpage
+
+    card = Path(args.card).read_text(encoding="utf-8")
+    if args.page:
+        html = Path(args.page).read_text(encoding="utf-8")
+    else:
+        try:
+            r = hfpage.signed_out_get(args.url)
+        except hfpage.PageCheckError as exc:
+            print(f"SIGNED-OUT CHECK FAILED: {exc}")
+            return 2
+        if r.status_code != 200:
+            print(f"STOP: {args.url} answered HTTP {r.status_code} signed out; nothing to compare.")
+            return 1
+        html = r.text
+    want = hfpage.card_headings(card)
+    problems = hfpage.heading_problems(card, html)
+    missing = sum(p.startswith("not on the page") for p in problems)
+    last = want[-1] if want else None
+    shown = "shown" if last and not any(repr(last) in p for p in problems) else "NOT SHOWN"
+    print(f"The card has {len(want)} headings; the page shows {len(want) - missing}.")
+    print(f"The last heading, {last!r}: {shown}.")
+    for p in problems:
+        print(f"  PROBLEM: {p}")
+    return 1 if problems else 0
 
 
 def cmd_release_by_category(args: argparse.Namespace, paths: Paths) -> int:
@@ -3424,6 +3638,57 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--resamples", type=int, default=2000, help="bootstrap resamples (2000)")
     p.add_argument("--json", help="write the diagnostic here")
     p.set_defaults(func=cmd_release_by_category)
+    p = rsub.add_parser("build", help="the release pack in data/release/VERSION (no network)")
+    p.add_argument("--version", default="1.0.0", help="the release version (1.0.0)")
+    p.add_argument("--with-gold", action="store_true", help="put the gold table in the pack")
+    p.add_argument(
+        "--xlsx-limit",
+        type=int,
+        default=100_000_000,
+        help="past this size (bytes) the workbook is a 1,000-work sample (100 MB)",
+    )
+    p.set_defaults(func=cmd_release_build)
+    p = rsub.add_parser("check", help="every rule the pack must pass (exit 1 on a failure)")
+    p.add_argument("--version", default="1.0.0", help="the release version (1.0.0)")
+    p.add_argument("--pack", help="the pack's folder (default data/release/VERSION)")
+    p.set_defaults(func=cmd_release_check)
+    p = rsub.add_parser("kaggle", help="the Kaggle copy's folder and metadata, prepared only")
+    p.add_argument("--version", default="1.0.0", help="the release version (1.0.0)")
+    p.set_defaults(func=cmd_release_kaggle)
+    p = rsub.add_parser(
+        "rebuild-check", help="rebuild_abstracts.py live: at most 10 free lookups, logged"
+    )
+    p.add_argument("--version", default="1.0.0", help="the release version (1.0.0)")
+    p.add_argument("--limit", type=int, default=10, help="lookups, at most 10 (10)")
+    p.add_argument("--seed", type=int, default=20261125, help="the draw's seed (20261125)")
+    p.add_argument(
+        "--cap", type=float, default=DEFAULT_DAILY_CAP_USD, help="the daily cap in USD ($0.80)"
+    )
+    p.add_argument("--json", help="write the counts here")
+    p.set_defaults(func=cmd_release_rebuild_check)
+
+    p = sub.add_parser("page", help="checks of the dataset page on Hugging Face (signed out)")
+    psub = p.add_subparsers(dest="page_command", required=True)
+    q = psub.add_parser("visibility", help="public or not, asked with no credentials at all")
+    q.add_argument("--dataset", default="obadakr/commatlas")
+    q.add_argument("--expect", required=True, choices=("public", "not-public"))
+    q.set_defaults(func=cmd_page_visibility)
+    q = psub.add_parser(
+        "history", help="every commit any ref reaches holds released files only (signed out)"
+    )
+    q.add_argument("--dataset", default="obadakr/commatlas")
+    q.add_argument(
+        "--pack", action="append", required=True, help="a released version's pack (repeatable)"
+    )
+    q.add_argument("--listing", help="a listing made signed in (JSON), instead of asking")
+    q.add_argument("--save", help="write the listing asked signed out to this file (JSON)")
+    q.set_defaults(func=cmd_page_history)
+    q = psub.add_parser("headings", help="the card's headings on the rendered page, in order")
+    q.add_argument("--card", required=True, help="the pack's README.md")
+    where = q.add_mutually_exclusive_group(required=True)
+    where.add_argument("--url", help="the page, read signed out")
+    where.add_argument("--page", help="a saved copy of the page (HTML)")
+    q.set_defaults(func=cmd_page_headings)
 
     pop = sub.add_parser("population", help="the population run in slices: plan, check, table")
     psub = pop.add_subparsers(dest="population_command", required=True)

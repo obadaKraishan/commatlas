@@ -84,3 +84,11 @@ def page(results: list[dict[str, Any]], next_cursor: str | None, count: int) -> 
         "meta": {"count": count, "per_page": 100, "next_cursor": next_cursor},
         "results": results,
     }
+
+
+@pytest.fixture
+def mini(tmp_path: Path):
+    """The invented internal tables of the release tests (tests/release_data.py)."""
+    from release_data import make_mini
+
+    return make_mini(tmp_path)
