@@ -6,6 +6,12 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed (the Kaggle tags, 2026-11-26)
+- **The Kaggle page's tags** are social science, tabular and text. "text data" was not one of
+  Kaggle's own tags: the check against Kaggle's dataset listing, made before anything is
+  created, refused it, and Kaggle refuses a whole update over one unknown tag. "text" is the
+  closest of its tags (11,871 datasets carry it).
+
 ### Changed (the DOI of all versions, 2026-11-26)
 - **The concept DOI:** `citation.CONCEPT_DOI` is `10.5281/zenodo.24564817`, which Zenodo gave
   when it published version 1.0.0's record (`10.5281/zenodo.24564818`). The card's "How to
