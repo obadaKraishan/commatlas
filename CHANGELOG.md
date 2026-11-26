@@ -6,6 +6,34 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added (the monthly update, 2026-11-26)
+- **`commatlas drift`:** the drift measurement. A seeded sample of the works tagged in 1.0.0,
+  read again by free single-record lookups (at most 220 calls, each logged with the work id
+  masked); each change of a title or an abstract is counted as formatting, word order,
+  different words, or added or removed, with Wilson intervals. The first measurement (200
+  works) found 46 changes, 4 of them formatting, so the re-tagging rule keeps the plain hash
+  (`results/abstract_drift_2026-11-26.json`, validation plan section 4b).
+- **`commatlas monthly`:** `init` makes the update's store on the data drive (a copy of
+  1.0.0's internal tables and the codes store); `run` makes one update in stages that resume:
+  the estimate, the 24-month re-pull, the harvest check, normalize with the JMLE rule and the
+  language check, the works no longer returned (at most 500 free lookups: merged, deleted,
+  moved or found), the merge, the diff, the works to tag, the tagging by the frozen set-up in
+  slices under a cap with the population run's stop rule, the build and the release check;
+  `report` writes the diff report (counts only).
+- **The codes store** keeps every set of codes with the SHA-256 of the text it was made from,
+  so a work is tagged again only when its title or abstract changes.
+- **The release from the second version on:** the `changes` table (one row per work and kind of
+  change, the old codes of a retagged or untagged work beside it), in Parquet, as a gzipped
+  CSV, in `fields.csv` and on the card; `record_status` and `merged_into` on works (a record
+  OpenAlex no longer returns stays, flagged); the untagged reason `tags_pending`; a version
+  without a Zenodo record of its own is cited by the DOI of all versions.
+- **`release check --pack-root` and `release kaggle --pack-root`** read a pack outside
+  `data/release` (a monthly pack on the data drive), with its inputs file beside it.
+
+### Changed (the usage log, 2026-11-26)
+- **The harvest logs each page after the first with its cursor masked.** OpenAlex's cursors
+  encode the last work id of the page before; rows logged before this change still hold them.
+
 ### The dataset's version 1.0.0, public (2026-11-26)
 - **Hugging Face:** `obadakr/commatlas`, public, with the tag `v1.0.0`. It is the working
   copy, and the monthly updates will follow it.
