@@ -1,0 +1,1496 @@
+{
+  "what": "The population run (19 slices by Message Batches, under the frozen set-up): its totals and every slice's counts, from the ledgers and run records. Counts only: no work id, title, abstract or answer; batch and custom ids are not kept.",
+  "plan": "population_v1_plan.json",
+  "decision_after_the_last_slice": "go on",
+  "totals": {
+    "slices": 19,
+    "works": 189516,
+    "codes": 3032256,
+    "missing_codes": 0,
+    "batch_requests": 189591,
+    "first_asks": 189516,
+    "second_asks": 75,
+    "second_asks_by_kind": {
+      "rule 1 is broken": 7,
+      "rule 5 is broken": 5,
+      "rule 6 is broken": 20,
+      "rule 7 is broken": 44
+    },
+    "failed_requests": {},
+    "resubmissions": 0,
+    "cut_off_by_the_limit": 0,
+    "refused": 0,
+    "warm_ups": 38,
+    "warm_up_cost": 0.04953717,
+    "batches": 76,
+    "hit_rate": 0.9999947254880243,
+    "requests_reading_the_cache": 189590,
+    "requests_writing_the_cache": 1,
+    "tokens": {
+      "plain_input": 72661720,
+      "cache_write": 16951,
+      "cache_read": 3213740090,
+      "output": 106139384,
+      "thinking": 65117665
+    },
+    "cost": 46.28786472,
+    "cost_per_work": 0.00024424251630469196,
+    "cap": 100.0,
+    "started_utc": "2026-11-25T20:10:23Z",
+    "ended_utc": "2026-11-26T01:32:56Z",
+    "hours_first_start_to_last_end": 5.38,
+    "slice_minutes": [
+      12.3,
+      16.9,
+      17.4,
+      16.5,
+      16.9,
+      17.0,
+      17.1,
+      13.5,
+      16.4,
+      16.9,
+      18.1,
+      15.3,
+      17.5,
+      18.0,
+      16.0,
+      16.6,
+      19.0,
+      17.0,
+      17.5
+    ],
+    "largest_prompt_past_the_warm_up": [
+      -1047,
+      -1523,
+      -1706,
+      -1894,
+      -1428,
+      -1914,
+      -778,
+      -1006,
+      -1335,
+      -1375,
+      -929,
+      -1039,
+      -332,
+      -1142,
+      -1223,
+      -1901,
+      -780,
+      -979,
+      -1294
+    ],
+    "largest_completion_past_the_warm_up": [
+      1017,
+      1072,
+      1044,
+      567,
+      770,
+      645,
+      705,
+      726,
+      1115,
+      725,
+      508,
+      445,
+      665,
+      1211,
+      920,
+      809,
+      634,
+      687,
+      1103
+    ]
+  },
+  "slices": {
+    "1": {
+      "run_id": "population-v1-claude-haiku-5-5-s01",
+      "complete": true,
+      "cost": 2.40628776,
+      "works": 10000,
+      "codes": 160000,
+      "missing_codes": 0,
+      "cost_per_work": 0.00024062877600000002,
+      "batch_requests": 10001,
+      "batch_requests_failed": 0,
+      "hit_rate": 0.9999000099990001,
+      "read_the_cache": 10000,
+      "wrote_the_cache": 1,
+      "read_and_wrote": 0,
+      "neither": 0,
+      "tokens": {
+        "plain_input": 3534181,
+        "cache_write": 16951,
+        "cache_read": 169510000,
+        "output": 5500182,
+        "thinking": 3335129
+      },
+      "warm_ups": 2,
+      "warm_up_cost": 0.00528811,
+      "warm_up_prompt_tokens": 24548,
+      "warm_up_completion_tokens": 209,
+      "largest_prompt": 23501,
+      "largest_completion": 1226,
+      "largest_prompt_past_the_warm_up": -1047,
+      "largest_completion_past_the_warm_up": 1017,
+      "second_asks": 1,
+      "ask_problems": {
+        "rule 6 is broken": 1
+      },
+      "failed_requests": {},
+      "resubmissions": 0,
+      "cut_off_by_the_limit": 0,
+      "refused": 0,
+      "batches": [
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4545,
+          "seconds_from_creation_to_end": 564.662302,
+          "cost": 1.093948325
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4550,
+          "seconds_from_creation_to_end": 550.536663,
+          "cost": 1.0873272999999999
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 905,
+          "seconds_from_creation_to_end": 433.687471,
+          "cost": 0.21944457
+        },
+        {
+          "phase": "first",
+          "ask": 2,
+          "requests": 1,
+          "seconds_from_creation_to_end": 94.393809,
+          "cost": 0.00027945499999999996
+        }
+      ],
+      "started_utc": "2026-11-25T20:10:23Z",
+      "ended_utc": "2026-11-25T20:22:43Z",
+      "seconds": 740.0
+    },
+    "2": {
+      "run_id": "population-v1-claude-haiku-5-5-s02",
+      "complete": true,
+      "cost": 2.4019673299999997,
+      "works": 10000,
+      "codes": 160000,
+      "missing_codes": 0,
+      "cost_per_work": 0.00024019673299999997,
+      "batch_requests": 10002,
+      "batch_requests_failed": 0,
+      "hit_rate": 1.0,
+      "read_the_cache": 10002,
+      "wrote_the_cache": 0,
+      "read_and_wrote": 0,
+      "neither": 0,
+      "tokens": {
+        "plain_input": 3451277,
+        "cache_write": 0,
+        "cache_read": 169543902,
+        "output": 5517211,
+        "thinking": 3351054
+      },
+      "warm_ups": 2,
+      "warm_up_cost": 0.0023812200000000003,
+      "warm_up_prompt_tokens": 26102,
+      "warm_up_completion_tokens": 212,
+      "largest_prompt": 24579,
+      "largest_completion": 1284,
+      "largest_prompt_past_the_warm_up": -1523,
+      "largest_completion_past_the_warm_up": 1072,
+      "second_asks": 2,
+      "ask_problems": {
+        "rule 7 is broken": 2
+      },
+      "failed_requests": {},
+      "resubmissions": 0,
+      "cut_off_by_the_limit": 0,
+      "refused": 0,
+      "batches": [
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4552,
+          "seconds_from_creation_to_end": 529.771381,
+          "cost": 1.09225401
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4549,
+          "seconds_from_creation_to_end": 558.22169,
+          "cost": 1.092871745
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 899,
+          "seconds_from_creation_to_end": 443.637341,
+          "cost": 0.21395799499999998
+        },
+        {
+          "phase": "first",
+          "ask": 2,
+          "requests": 2,
+          "seconds_from_creation_to_end": 343.044507,
+          "cost": 0.0005023600000000001
+        }
+      ],
+      "started_utc": "2026-11-25T20:23:13Z",
+      "ended_utc": "2026-11-25T20:40:06Z",
+      "seconds": 1013.0
+    },
+    "3": {
+      "run_id": "population-v1-claude-haiku-5-5-s03",
+      "complete": true,
+      "cost": 2.40536835,
+      "works": 10000,
+      "codes": 160000,
+      "missing_codes": 0,
+      "cost_per_work": 0.00024053683499999999,
+      "batch_requests": 10006,
+      "batch_requests_failed": 0,
+      "hit_rate": 1.0,
+      "read_the_cache": 10006,
+      "wrote_the_cache": 0,
+      "read_and_wrote": 0,
+      "neither": 0,
+      "tokens": {
+        "plain_input": 3459821,
+        "cache_write": 0,
+        "cache_read": 169611706,
+        "output": 5527751,
+        "thinking": 3362215
+      },
+      "warm_ups": 2,
+      "warm_up_cost": 0.00238102,
+      "warm_up_prompt_tokens": 26116,
+      "warm_up_completion_tokens": 209,
+      "largest_prompt": 24410,
+      "largest_completion": 1253,
+      "largest_prompt_past_the_warm_up": -1706,
+      "largest_completion_past_the_warm_up": 1044,
+      "second_asks": 6,
+      "ask_problems": {
+        "rule 6 is broken": 1,
+        "rule 7 is broken": 5
+      },
+      "failed_requests": {},
+      "resubmissions": 0,
+      "cut_off_by_the_limit": 0,
+      "refused": 0,
+      "batches": [
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4549,
+          "seconds_from_creation_to_end": 525.577965,
+          "cost": 1.0919010949999999
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4551,
+          "seconds_from_creation_to_end": 581.892826,
+          "cost": 1.093120205
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 900,
+          "seconds_from_creation_to_end": 460.562259,
+          "cost": 0.2164803
+        },
+        {
+          "phase": "first",
+          "ask": 2,
+          "requests": 6,
+          "seconds_from_creation_to_end": 342.043742,
+          "cost": 0.00148573
+        }
+      ],
+      "started_utc": "2026-11-25T20:40:25Z",
+      "ended_utc": "2026-11-25T20:57:49Z",
+      "seconds": 1044.0
+    },
+    "4": {
+      "run_id": "population-v1-claude-haiku-5-5-s04",
+      "complete": true,
+      "cost": 2.398916045,
+      "works": 10000,
+      "codes": 160000,
+      "missing_codes": 0,
+      "cost_per_work": 0.0002398916045,
+      "batch_requests": 10005,
+      "batch_requests_failed": 0,
+      "hit_rate": 1.0,
+      "read_the_cache": 10005,
+      "wrote_the_cache": 0,
+      "read_and_wrote": 0,
+      "neither": 0,
+      "tokens": {
+        "plain_input": 3469910,
+        "cache_write": 0,
+        "cache_read": 169594755,
+        "output": 5499437,
+        "thinking": 3333646
+      },
+      "warm_ups": 2,
+      "warm_up_cost": 0.00258752,
+      "warm_up_prompt_tokens": 25626,
+      "warm_up_completion_tokens": 605,
+      "largest_prompt": 23732,
+      "largest_completion": 1172,
+      "largest_prompt_past_the_warm_up": -1894,
+      "largest_completion_past_the_warm_up": 567,
+      "second_asks": 5,
+      "ask_problems": {
+        "rule 5 is broken": 1,
+        "rule 7 is broken": 4
+      },
+      "failed_requests": {},
+      "resubmissions": 0,
+      "cut_off_by_the_limit": 0,
+      "refused": 0,
+      "batches": [
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4548,
+          "seconds_from_creation_to_end": 586.968937,
+          "cost": 1.0912415899999999
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4551,
+          "seconds_from_creation_to_end": 567.015421,
+          "cost": 1.088300005
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 901,
+          "seconds_from_creation_to_end": 417.074895,
+          "cost": 0.215466605
+        },
+        {
+          "phase": "first",
+          "ask": 2,
+          "requests": 5,
+          "seconds_from_creation_to_end": 314.426751,
+          "cost": 0.001320325
+        }
+      ],
+      "started_utc": "2026-11-25T20:58:07Z",
+      "ended_utc": "2026-11-25T21:14:39Z",
+      "seconds": 992.0
+    },
+    "5": {
+      "run_id": "population-v1-claude-haiku-5-5-s05",
+      "complete": true,
+      "cost": 2.4050547,
+      "works": 10000,
+      "codes": 160000,
+      "missing_codes": 0,
+      "cost_per_work": 0.00024050547,
+      "batch_requests": 10006,
+      "batch_requests_failed": 0,
+      "hit_rate": 1.0,
+      "read_the_cache": 10006,
+      "wrote_the_cache": 0,
+      "read_and_wrote": 0,
+      "neither": 0,
+      "tokens": {
+        "plain_input": 3482398,
+        "cache_write": 0,
+        "cache_read": 169611706,
+        "output": 5521081,
+        "thinking": 3356342
+      },
+      "warm_ups": 2,
+      "warm_up_cost": 0.0026060199999999997,
+      "warm_up_prompt_tokens": 26041,
+      "warm_up_completion_tokens": 453,
+      "largest_prompt": 24613,
+      "largest_completion": 1223,
+      "largest_prompt_past_the_warm_up": -1428,
+      "largest_completion_past_the_warm_up": 770,
+      "second_asks": 6,
+      "ask_problems": {
+        "rule 6 is broken": 1,
+        "rule 7 is broken": 5
+      },
+      "failed_requests": {},
+      "resubmissions": 0,
+      "cut_off_by_the_limit": 0,
+      "refused": 0,
+      "batches": [
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4551,
+          "seconds_from_creation_to_end": 593.402325,
+          "cost": 1.089744305
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4546,
+          "seconds_from_creation_to_end": 554.975254,
+          "cost": 1.09614013
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 903,
+          "seconds_from_creation_to_end": 424.774166,
+          "cost": 0.214805215
+        },
+        {
+          "phase": "first",
+          "ask": 2,
+          "requests": 6,
+          "seconds_from_creation_to_end": 361.260908,
+          "cost": 0.0017590299999999998
+        }
+      ],
+      "started_utc": "2026-11-25T21:14:57Z",
+      "ended_utc": "2026-11-25T21:31:54Z",
+      "seconds": 1017.0
+    },
+    "6": {
+      "run_id": "population-v1-claude-haiku-5-5-s06",
+      "complete": true,
+      "cost": 2.41111158,
+      "works": 10000,
+      "codes": 160000,
+      "missing_codes": 0,
+      "cost_per_work": 0.000241111158,
+      "batch_requests": 10002,
+      "batch_requests_failed": 0,
+      "hit_rate": 1.0,
+      "read_the_cache": 10002,
+      "wrote_the_cache": 0,
+      "read_and_wrote": 0,
+      "neither": 0,
+      "tokens": {
+        "plain_input": 3468982,
+        "cache_write": 0,
+        "cache_read": 169543902,
+        "output": 5548849,
+        "thinking": 3387790
+      },
+      "warm_ups": 2,
+      "warm_up_cost": 0.00273072,
+      "warm_up_prompt_tokens": 26102,
+      "warm_up_completion_tokens": 568,
+      "largest_prompt": 24188,
+      "largest_completion": 1213,
+      "largest_prompt_past_the_warm_up": -1914,
+      "largest_completion_past_the_warm_up": 645,
+      "second_asks": 2,
+      "ask_problems": {
+        "rule 1 is broken": 1,
+        "rule 7 is broken": 1
+      },
+      "failed_requests": {},
+      "resubmissions": 0,
+      "cut_off_by_the_limit": 0,
+      "refused": 0,
+      "batches": [
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4548,
+          "seconds_from_creation_to_end": 617.470942,
+          "cost": 1.09284719
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4549,
+          "seconds_from_creation_to_end": 592.163733,
+          "cost": 1.098680995
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 903,
+          "seconds_from_creation_to_end": 411.574052,
+          "cost": 0.216353915
+        },
+        {
+          "phase": "first",
+          "ask": 2,
+          "requests": 2,
+          "seconds_from_creation_to_end": 332.433005,
+          "cost": 0.00049876
+        }
+      ],
+      "started_utc": "2026-11-25T21:32:14Z",
+      "ended_utc": "2026-11-25T21:49:16Z",
+      "seconds": 1022.0
+    },
+    "7": {
+      "run_id": "population-v1-claude-haiku-5-5-s07",
+      "complete": true,
+      "cost": 2.3887242349999998,
+      "works": 10000,
+      "codes": 160000,
+      "missing_codes": 0,
+      "cost_per_work": 0.0002388724235,
+      "batch_requests": 10003,
+      "batch_requests_failed": 0,
+      "hit_rate": 1.0,
+      "read_the_cache": 10003,
+      "wrote_the_cache": 0,
+      "read_and_wrote": 0,
+      "neither": 0,
+      "tokens": {
+        "plain_input": 3155568,
+        "cache_write": 0,
+        "cache_read": 169560853,
+        "output": 5523701,
+        "thinking": 3355708
+      },
+      "warm_ups": 2,
+      "warm_up_cost": 0.00221632,
+      "warm_up_prompt_tokens": 24005,
+      "warm_up_completion_tokens": 503,
+      "largest_prompt": 23227,
+      "largest_completion": 1208,
+      "largest_prompt_past_the_warm_up": -778,
+      "largest_completion_past_the_warm_up": 705,
+      "second_asks": 3,
+      "ask_problems": {
+        "rule 5 is broken": 1,
+        "rule 6 is broken": 2
+      },
+      "failed_requests": {},
+      "resubmissions": 0,
+      "cut_off_by_the_limit": 0,
+      "refused": 0,
+      "batches": [
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4551,
+          "seconds_from_creation_to_end": 530.349326,
+          "cost": 1.094583155
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4560,
+          "seconds_from_creation_to_end": 582.568418,
+          "cost": 1.0887331
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 889,
+          "seconds_from_creation_to_end": 439.283097,
+          "cost": 0.202349195
+        },
+        {
+          "phase": "first",
+          "ask": 2,
+          "requests": 3,
+          "seconds_from_creation_to_end": 327.858826,
+          "cost": 0.0008424649999999999
+        }
+      ],
+      "started_utc": "2026-11-25T21:49:35Z",
+      "ended_utc": "2026-11-25T22:06:38Z",
+      "seconds": 1023.0
+    },
+    "8": {
+      "run_id": "population-v1-claude-haiku-5-5-s08",
+      "complete": true,
+      "cost": 2.404856575,
+      "works": 10000,
+      "codes": 160000,
+      "missing_codes": 0,
+      "cost_per_work": 0.00024048565750000003,
+      "batch_requests": 10001,
+      "batch_requests_failed": 0,
+      "hit_rate": 1.0,
+      "read_the_cache": 10001,
+      "wrote_the_cache": 0,
+      "read_and_wrote": 0,
+      "neither": 0,
+      "tokens": {
+        "plain_input": 3482896,
+        "cache_write": 0,
+        "cache_read": 169526951,
+        "output": 5523146,
+        "thinking": 3357999
+      },
+      "warm_ups": 2,
+      "warm_up_cost": 0.00229052,
+      "warm_up_prompt_tokens": 23946,
+      "warm_up_completion_tokens": 612,
+      "largest_prompt": 22940,
+      "largest_completion": 1338,
+      "largest_prompt_past_the_warm_up": -1006,
+      "largest_completion_past_the_warm_up": 726,
+      "second_asks": 1,
+      "ask_problems": {
+        "rule 1 is broken": 1
+      },
+      "failed_requests": {},
+      "resubmissions": 0,
+      "cut_off_by_the_limit": 0,
+      "refused": 0,
+      "batches": [
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4550,
+          "seconds_from_creation_to_end": 650.865339,
+          "cost": 1.09047955
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4548,
+          "seconds_from_creation_to_end": 616.062297,
+          "cost": 1.09285304
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 902,
+          "seconds_from_creation_to_end": 446.77255,
+          "cost": 0.21897581
+        },
+        {
+          "phase": "first",
+          "ask": 2,
+          "requests": 1,
+          "seconds_from_creation_to_end": 69.280602,
+          "cost": 0.00025765499999999997
+        }
+      ],
+      "started_utc": "2026-11-25T22:06:55Z",
+      "ended_utc": "2026-11-25T22:20:24Z",
+      "seconds": 809.0
+    },
+    "9": {
+      "run_id": "population-v1-claude-haiku-5-5-s09",
+      "complete": true,
+      "cost": 2.422345345,
+      "works": 10000,
+      "codes": 160000,
+      "missing_codes": 0,
+      "cost_per_work": 0.0002422345345,
+      "batch_requests": 10005,
+      "batch_requests_failed": 0,
+      "hit_rate": 1.0,
+      "read_the_cache": 10005,
+      "wrote_the_cache": 0,
+      "read_and_wrote": 0,
+      "neither": 0,
+      "tokens": {
+        "plain_input": 3618013,
+        "cache_write": 0,
+        "cache_read": 169594755,
+        "output": 5564998,
+        "thinking": 3400703
+      },
+      "warm_ups": 2,
+      "warm_up_cost": 0.00222142,
+      "warm_up_prompt_tokens": 25318,
+      "warm_up_completion_tokens": 209,
+      "largest_prompt": 23983,
+      "largest_completion": 1324,
+      "largest_prompt_past_the_warm_up": -1335,
+      "largest_completion_past_the_warm_up": 1115,
+      "second_asks": 5,
+      "ask_problems": {
+        "rule 5 is broken": 1,
+        "rule 6 is broken": 2,
+        "rule 7 is broken": 2
+      },
+      "failed_requests": {},
+      "resubmissions": 0,
+      "cut_off_by_the_limit": 0,
+      "refused": 0,
+      "batches": [
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4547,
+          "seconds_from_creation_to_end": 562.011857,
+          "cost": 1.099016135
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4544,
+          "seconds_from_creation_to_end": 543.905815,
+          "cost": 1.09908867
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 909,
+          "seconds_from_creation_to_end": 430.744166,
+          "cost": 0.220719095
+        },
+        {
+          "phase": "first",
+          "ask": 2,
+          "requests": 5,
+          "seconds_from_creation_to_end": 359.044403,
+          "cost": 0.001300025
+        }
+      ],
+      "started_utc": "2026-11-25T22:20:43Z",
+      "ended_utc": "2026-11-25T22:37:09Z",
+      "seconds": 986.0
+    },
+    "10": {
+      "run_id": "population-v1-claude-haiku-5-5-s10",
+      "complete": true,
+      "cost": 2.44953258,
+      "works": 10000,
+      "codes": 160000,
+      "missing_codes": 0,
+      "cost_per_work": 0.000244953258,
+      "batch_requests": 10002,
+      "batch_requests_failed": 0,
+      "hit_rate": 1.0,
+      "read_the_cache": 10002,
+      "wrote_the_cache": 0,
+      "read_and_wrote": 0,
+      "neither": 0,
+      "tokens": {
+        "plain_input": 3830547,
+        "cache_write": 0,
+        "cache_read": 169543902,
+        "output": 5631224,
+        "thinking": 3465954
+      },
+      "warm_ups": 2,
+      "warm_up_cost": 0.0024797199999999995,
+      "warm_up_prompt_tokens": 25257,
+      "warm_up_completion_tokens": 497,
+      "largest_prompt": 23882,
+      "largest_completion": 1222,
+      "largest_prompt_past_the_warm_up": -1375,
+      "largest_completion_past_the_warm_up": 725,
+      "second_asks": 2,
+      "ask_problems": {
+        "rule 7 is broken": 2
+      },
+      "failed_requests": {},
+      "resubmissions": 0,
+      "cut_off_by_the_limit": 0,
+      "refused": 0,
+      "batches": [
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4538,
+          "seconds_from_creation_to_end": 616.639612,
+          "cost": 1.1123324399999999
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4542,
+          "seconds_from_creation_to_end": 645.191336,
+          "cost": 1.10615311
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 920,
+          "seconds_from_creation_to_end": 463.69062,
+          "cost": 0.22809235
+        },
+        {
+          "phase": "first",
+          "ask": 2,
+          "requests": 2,
+          "seconds_from_creation_to_end": 267.868893,
+          "cost": 0.00047495999999999997
+        }
+      ],
+      "started_utc": "2026-11-25T22:37:31Z",
+      "ended_utc": "2026-11-25T22:54:27Z",
+      "seconds": 1016.0
+    },
+    "11": {
+      "run_id": "population-v1-claude-haiku-5-5-s11",
+      "complete": true,
+      "cost": 2.438553885,
+      "works": 10000,
+      "codes": 160000,
+      "missing_codes": 0,
+      "cost_per_work": 0.0002438553885,
+      "batch_requests": 10003,
+      "batch_requests_failed": 0,
+      "hit_rate": 1.0,
+      "read_the_cache": 10003,
+      "wrote_the_cache": 0,
+      "read_and_wrote": 0,
+      "neither": 0,
+      "tokens": {
+        "plain_input": 3823556,
+        "cache_write": 0,
+        "cache_read": 169560853,
+        "output": 5587754,
+        "thinking": 3422963
+      },
+      "warm_ups": 2,
+      "warm_up_cost": 0.0026333199999999998,
+      "warm_up_prompt_tokens": 24985,
+      "warm_up_completion_tokens": 702,
+      "largest_prompt": 24056,
+      "largest_completion": 1210,
+      "largest_prompt_past_the_warm_up": -929,
+      "largest_completion_past_the_warm_up": 508,
+      "second_asks": 3,
+      "ask_problems": {
+        "rule 6 is broken": 2,
+        "rule 7 is broken": 1
+      },
+      "failed_requests": {},
+      "resubmissions": 0,
+      "cut_off_by_the_limit": 0,
+      "refused": 0,
+      "batches": [
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4541,
+          "seconds_from_creation_to_end": 642.354464,
+          "cost": 1.102085505
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4538,
+          "seconds_from_creation_to_end": 618.967137,
+          "cost": 1.10751174
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 921,
+          "seconds_from_creation_to_end": 466.406558,
+          "cost": 0.225507405
+        },
+        {
+          "phase": "first",
+          "ask": 2,
+          "requests": 3,
+          "seconds_from_creation_to_end": 362.049763,
+          "cost": 0.000815915
+        }
+      ],
+      "started_utc": "2026-11-25T22:54:46Z",
+      "ended_utc": "2026-11-25T23:12:52Z",
+      "seconds": 1086.0
+    },
+    "12": {
+      "run_id": "population-v1-claude-haiku-5-5-s12",
+      "complete": true,
+      "cost": 2.46029669,
+      "works": 10000,
+      "codes": 160000,
+      "missing_codes": 0,
+      "cost_per_work": 0.00024602966899999997,
+      "batch_requests": 10004,
+      "batch_requests_failed": 0,
+      "hit_rate": 1.0,
+      "read_the_cache": 10004,
+      "wrote_the_cache": 0,
+      "read_and_wrote": 0,
+      "neither": 0,
+      "tokens": {
+        "plain_input": 4029698,
+        "cache_write": 0,
+        "cache_read": 169577804,
+        "output": 5632765,
+        "thinking": 3468806
+      },
+      "warm_ups": 2,
+      "warm_up_cost": 0.00273152,
+      "warm_up_prompt_tokens": 25671,
+      "warm_up_completion_tokens": 835,
+      "largest_prompt": 24632,
+      "largest_completion": 1280,
+      "largest_prompt_past_the_warm_up": -1039,
+      "largest_completion_past_the_warm_up": 445,
+      "second_asks": 4,
+      "ask_problems": {
+        "rule 1 is broken": 1,
+        "rule 6 is broken": 2,
+        "rule 7 is broken": 1
+      },
+      "failed_requests": {},
+      "resubmissions": 0,
+      "cut_off_by_the_limit": 0,
+      "refused": 0,
+      "batches": [
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4536,
+          "seconds_from_creation_to_end": 550.871067,
+          "cost": 1.10980388
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4534,
+          "seconds_from_creation_to_end": 527.851703,
+          "cost": 1.11560972
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 930,
+          "seconds_from_creation_to_end": 406.185775,
+          "cost": 0.2311244
+        },
+        {
+          "phase": "first",
+          "ask": 2,
+          "requests": 4,
+          "seconds_from_creation_to_end": 271.152402,
+          "cost": 0.00102717
+        }
+      ],
+      "started_utc": "2026-11-25T23:13:19Z",
+      "ended_utc": "2026-11-25T23:28:36Z",
+      "seconds": 917.0
+    },
+    "13": {
+      "run_id": "population-v1-claude-haiku-5-5-s13",
+      "complete": true,
+      "cost": 2.468191905,
+      "works": 10000,
+      "codes": 160000,
+      "missing_codes": 0,
+      "cost_per_work": 0.0002468191905,
+      "batch_requests": 10007,
+      "batch_requests_failed": 0,
+      "hit_rate": 1.0,
+      "read_the_cache": 10007,
+      "wrote_the_cache": 0,
+      "read_and_wrote": 0,
+      "neither": 0,
+      "tokens": {
+        "plain_input": 4167713,
+        "cache_write": 0,
+        "cache_read": 169628657,
+        "output": 5637033,
+        "thinking": 3473441
+      },
+      "warm_ups": 2,
+      "warm_up_cost": 0.00240472,
+      "warm_up_prompt_tokens": 25377,
+      "warm_up_completion_tokens": 552,
+      "largest_prompt": 25045,
+      "largest_completion": 1217,
+      "largest_prompt_past_the_warm_up": -332,
+      "largest_completion_past_the_warm_up": 665,
+      "second_asks": 7,
+      "ask_problems": {
+        "rule 1 is broken": 1,
+        "rule 7 is broken": 6
+      },
+      "failed_requests": {},
+      "resubmissions": 0,
+      "cut_off_by_the_limit": 0,
+      "refused": 0,
+      "batches": [
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4533,
+          "seconds_from_creation_to_end": 570.161592,
+          "cost": 1.114298865
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4528,
+          "seconds_from_creation_to_end": 596.997272,
+          "cost": 1.11954704
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 939,
+          "seconds_from_creation_to_end": 484.034881,
+          "cost": 0.22991504499999998
+        },
+        {
+          "phase": "first",
+          "ask": 2,
+          "requests": 7,
+          "seconds_from_creation_to_end": 317.051283,
+          "cost": 0.002026235
+        }
+      ],
+      "started_utc": "2026-11-25T23:28:58Z",
+      "ended_utc": "2026-11-25T23:46:27Z",
+      "seconds": 1049.0
+    },
+    "14": {
+      "run_id": "population-v1-claude-haiku-5-5-s14",
+      "complete": true,
+      "cost": 2.43795088,
+      "works": 10000,
+      "codes": 160000,
+      "missing_codes": 0,
+      "cost_per_work": 0.000243795088,
+      "batch_requests": 10002,
+      "batch_requests_failed": 0,
+      "hit_rate": 1.0,
+      "read_the_cache": 10002,
+      "wrote_the_cache": 0,
+      "read_and_wrote": 0,
+      "neither": 0,
+      "tokens": {
+        "plain_input": 4083494,
+        "cache_write": 0,
+        "cache_read": 169543902,
+        "output": 5535341,
+        "thinking": 3372106
+      },
+      "warm_ups": 2,
+      "warm_up_cost": 0.00222142,
+      "warm_up_prompt_tokens": 25318,
+      "warm_up_completion_tokens": 209,
+      "largest_prompt": 24176,
+      "largest_completion": 1420,
+      "largest_prompt_past_the_warm_up": -1142,
+      "largest_completion_past_the_warm_up": 1211,
+      "second_asks": 2,
+      "ask_problems": {
+        "rule 6 is broken": 1,
+        "rule 7 is broken": 1
+      },
+      "failed_requests": {},
+      "resubmissions": 0,
+      "cut_off_by_the_limit": 0,
+      "refused": 0,
+      "batches": [
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4539,
+          "seconds_from_creation_to_end": 547.410395,
+          "cost": 1.088284945
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4530,
+          "seconds_from_creation_to_end": 592.877668,
+          "cost": 1.11703695
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 931,
+          "seconds_from_creation_to_end": 421.347891,
+          "cost": 0.229910655
+        },
+        {
+          "phase": "first",
+          "ask": 2,
+          "requests": 2,
+          "seconds_from_creation_to_end": 385.200657,
+          "cost": 0.0004969099999999999
+        }
+      ],
+      "started_utc": "2026-11-25T23:46:49Z",
+      "ended_utc": "2026-11-26T00:04:49Z",
+      "seconds": 1080.0
+    },
+    "15": {
+      "run_id": "population-v1-claude-haiku-5-5-s15",
+      "complete": true,
+      "cost": 2.4828185,
+      "works": 10000,
+      "codes": 160000,
+      "missing_codes": 0,
+      "cost_per_work": 0.00024828185,
+      "batch_requests": 10006,
+      "batch_requests_failed": 0,
+      "hit_rate": 1.0,
+      "read_the_cache": 10006,
+      "wrote_the_cache": 0,
+      "read_and_wrote": 0,
+      "neither": 0,
+      "tokens": {
+        "plain_input": 4230445,
+        "cache_write": 0,
+        "cache_read": 169611706,
+        "output": 5683824,
+        "thinking": 3518541
+      },
+      "warm_ups": 2,
+      "warm_up_cost": 0.00228172,
+      "warm_up_prompt_tokens": 25612,
+      "warm_up_completion_tokens": 212,
+      "largest_prompt": 24389,
+      "largest_completion": 1132,
+      "largest_prompt_past_the_warm_up": -1223,
+      "largest_completion_past_the_warm_up": 920,
+      "second_asks": 6,
+      "ask_problems": {
+        "rule 1 is broken": 1,
+        "rule 6 is broken": 2,
+        "rule 7 is broken": 3
+      },
+      "failed_requests": {},
+      "resubmissions": 0,
+      "cut_off_by_the_limit": 0,
+      "refused": 0,
+      "batches": [
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4527,
+          "seconds_from_creation_to_end": 570.01072,
+          "cost": 1.124445285
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4530,
+          "seconds_from_creation_to_end": 560.709958,
+          "cost": 1.1218674499999999
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 943,
+          "seconds_from_creation_to_end": 428.897185,
+          "cost": 0.232697665
+        },
+        {
+          "phase": "first",
+          "ask": 2,
+          "requests": 6,
+          "seconds_from_creation_to_end": 299.115284,
+          "cost": 0.00152638
+        }
+      ],
+      "started_utc": "2026-11-26T00:05:11Z",
+      "ended_utc": "2026-11-26T00:21:09Z",
+      "seconds": 958.0
+    },
+    "16": {
+      "run_id": "population-v1-claude-haiku-5-5-s16",
+      "complete": true,
+      "cost": 2.48537176,
+      "works": 10000,
+      "codes": 160000,
+      "missing_codes": 0,
+      "cost_per_work": 0.000248537176,
+      "batch_requests": 10008,
+      "batch_requests_failed": 0,
+      "hit_rate": 1.0,
+      "read_the_cache": 10008,
+      "wrote_the_cache": 0,
+      "read_and_wrote": 0,
+      "neither": 0,
+      "tokens": {
+        "plain_input": 4315150,
+        "cache_write": 0,
+        "cache_read": 169645608,
+        "output": 5675698,
+        "thinking": 3511779
+      },
+      "warm_ups": 2,
+      "warm_up_cost": 0.00246172,
+      "warm_up_prompt_tokens": 26102,
+      "warm_up_completion_tokens": 373,
+      "largest_prompt": 24201,
+      "largest_completion": 1182,
+      "largest_prompt_past_the_warm_up": -1901,
+      "largest_completion_past_the_warm_up": 809,
+      "second_asks": 8,
+      "ask_problems": {
+        "rule 5 is broken": 2,
+        "rule 6 is broken": 2,
+        "rule 7 is broken": 4
+      },
+      "failed_requests": {},
+      "resubmissions": 0,
+      "cut_off_by_the_limit": 0,
+      "refused": 0,
+      "batches": [
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4526,
+          "seconds_from_creation_to_end": 579.27664,
+          "cost": 1.12682883
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4526,
+          "seconds_from_creation_to_end": 561.965171,
+          "cost": 1.12615178
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 948,
+          "seconds_from_creation_to_end": 515.094332,
+          "cost": 0.22794064
+        },
+        {
+          "phase": "first",
+          "ask": 2,
+          "requests": 8,
+          "seconds_from_creation_to_end": 304.421023,
+          "cost": 0.00198879
+        }
+      ],
+      "started_utc": "2026-11-26T00:21:32Z",
+      "ended_utc": "2026-11-26T00:38:07Z",
+      "seconds": 995.0
+    },
+    "17": {
+      "run_id": "population-v1-claude-haiku-5-5-s17",
+      "complete": true,
+      "cost": 2.49175699,
+      "works": 10000,
+      "codes": 160000,
+      "missing_codes": 0,
+      "cost_per_work": 0.000249175699,
+      "batch_requests": 10004,
+      "batch_requests_failed": 0,
+      "hit_rate": 1.0,
+      "read_the_cache": 10004,
+      "wrote_the_cache": 0,
+      "read_and_wrote": 0,
+      "neither": 0,
+      "tokens": {
+        "plain_input": 4370025,
+        "cache_write": 0,
+        "cache_read": 169577804,
+        "output": 5691240,
+        "thinking": 3529228
+      },
+      "warm_ups": 2,
+      "warm_up_cost": 0.0025567199999999997,
+      "warm_up_prompt_tokens": 25257,
+      "warm_up_completion_tokens": 593,
+      "largest_prompt": 24477,
+      "largest_completion": 1227,
+      "largest_prompt_past_the_warm_up": -780,
+      "largest_completion_past_the_warm_up": 634,
+      "second_asks": 4,
+      "ask_problems": {
+        "rule 1 is broken": 2,
+        "rule 6 is broken": 2,
+        "rule 7 is broken": 1
+      },
+      "failed_requests": {},
+      "resubmissions": 0,
+      "cut_off_by_the_limit": 0,
+      "refused": 0,
+      "batches": [
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4525,
+          "seconds_from_creation_to_end": 698.416202,
+          "cost": 1.123953525
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4525,
+          "seconds_from_creation_to_end": 692.125503,
+          "cost": 1.127130975
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 950,
+          "seconds_from_creation_to_end": 463.791668,
+          "cost": 0.2370932
+        },
+        {
+          "phase": "first",
+          "ask": 2,
+          "requests": 4,
+          "seconds_from_creation_to_end": 347.618066,
+          "cost": 0.00102257
+        }
+      ],
+      "started_utc": "2026-11-26T00:38:35Z",
+      "ended_utc": "2026-11-26T00:57:33Z",
+      "seconds": 1138.0
+    },
+    "18": {
+      "run_id": "population-v1-claude-haiku-5-5-s18",
+      "complete": true,
+      "cost": 2.520637985,
+      "works": 10000,
+      "codes": 160000,
+      "missing_codes": 0,
+      "cost_per_work": 0.0002520637985,
+      "batch_requests": 10003,
+      "batch_requests_failed": 0,
+      "hit_rate": 1.0,
+      "read_the_cache": 10003,
+      "wrote_the_cache": 0,
+      "read_and_wrote": 0,
+      "neither": 0,
+      "tokens": {
+        "plain_input": 4436373,
+        "cache_write": 0,
+        "cache_read": 169560853,
+        "output": 5792849,
+        "thinking": 3629244
+      },
+      "warm_ups": 2,
+      "warm_up_cost": 0.00280282,
+      "warm_up_prompt_tokens": 25885,
+      "warm_up_completion_tokens": 742,
+      "largest_prompt": 24906,
+      "largest_completion": 1429,
+      "largest_prompt_past_the_warm_up": -979,
+      "largest_completion_past_the_warm_up": 687,
+      "second_asks": 3,
+      "ask_problems": {
+        "rule 6 is broken": 1,
+        "rule 7 is broken": 2
+      },
+      "failed_requests": {},
+      "resubmissions": 0,
+      "cut_off_by_the_limit": 0,
+      "refused": 0,
+      "batches": [
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4524,
+          "seconds_from_creation_to_end": 590.482641,
+          "cost": 1.1402736199999999
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4523,
+          "seconds_from_creation_to_end": 568.622207,
+          "cost": 1.135267415
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 953,
+          "seconds_from_creation_to_end": 453.575976,
+          "cost": 0.241460315
+        },
+        {
+          "phase": "first",
+          "ask": 2,
+          "requests": 3,
+          "seconds_from_creation_to_end": 349.784097,
+          "cost": 0.000833815
+        }
+      ],
+      "started_utc": "2026-11-26T00:58:01Z",
+      "ended_utc": "2026-11-26T01:15:02Z",
+      "seconds": 1021.0
+    },
+    "19": {
+      "run_id": "population-v1-claude-haiku-5-5-s19",
+      "complete": true,
+      "cost": 2.408121625,
+      "works": 9516,
+      "codes": 152256,
+      "missing_codes": 0,
+      "cost_per_work": 0.00025306028005464483,
+      "batch_requests": 9521,
+      "batch_requests_failed": 0,
+      "hit_rate": 1.0,
+      "read_the_cache": 9521,
+      "wrote_the_cache": 0,
+      "read_and_wrote": 0,
+      "neither": 0,
+      "tokens": {
+        "plain_input": 4251673,
+        "cache_write": 0,
+        "cache_read": 161390471,
+        "output": 5545300,
+        "thinking": 3485017
+      },
+      "warm_ups": 2,
+      "warm_up_cost": 0.00226062,
+      "warm_up_prompt_tokens": 25514,
+      "warm_up_completion_tokens": 209,
+      "largest_prompt": 24220,
+      "largest_completion": 1312,
+      "largest_prompt_past_the_warm_up": -1294,
+      "largest_completion_past_the_warm_up": 1103,
+      "second_asks": 5,
+      "ask_problems": {
+        "rule 6 is broken": 1,
+        "rule 7 is broken": 4
+      },
+      "failed_requests": {},
+      "resubmissions": 0,
+      "cut_off_by_the_limit": 0,
+      "refused": 0,
+      "batches": [
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4521,
+          "seconds_from_creation_to_end": 637.170735,
+          "cost": 1.145683555
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 4522,
+          "seconds_from_creation_to_end": 614.713744,
+          "cost": 1.14512286
+        },
+        {
+          "phase": "first",
+          "ask": 1,
+          "requests": 473,
+          "seconds_from_creation_to_end": 402.696962,
+          "cost": 0.113836815
+        },
+        {
+          "phase": "first",
+          "ask": 2,
+          "requests": 5,
+          "seconds_from_creation_to_end": 321.987272,
+          "cost": 0.001217775
+        }
+      ],
+      "started_utc": "2026-11-26T01:15:27Z",
+      "ended_utc": "2026-11-26T01:32:56Z",
+      "seconds": 1049.0
+    }
+  }
+}

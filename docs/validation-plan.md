@@ -74,6 +74,32 @@ The topic indicators have 289 to 294 agreed works each (`identity` 289, `rhetori
   categories. No new model call is made, and the merged figure is reported as decided after
   the scoring.
 
+### The decisions on the gold run (the maintainer, 2026-11-25)
+Recorded on 2026-11-25, after the gold run's scoring (`results/gold_v2_scores.json`) and before
+the merged figure was computed. The plan's text is unchanged.
+- **The rule of few positives is read as written:** fewer than 5 works marked present by either
+  side, the gold codes or the model's. The scoring code had counted the works marked by one
+  side or the other; it now counts each side apart. `method_other`, `topic_other` and
+  `topic_not_communication` are "not validated". The gold scoring stays as written, and no
+  figure changes.
+- **One merge, its rule fixed before its figure:** `method_computational` and
+  `method_secondary_archival` become `method_existing_data`, the analysis of existing data or
+  records by computational or archival methods, present when either flag is present.
+  - Its gold cell is rebuilt from each coder's own codes, and it is kept only where the two
+    coders' merged values agree.
+  - It is scored once against the gold run's codes.
+  - It is released only if its alpha is at least 0.70; otherwise both flags are dropped.
+- **The merged figure:** alpha 0.71 [0.58, 0.82] on 290 works (38 gold and 37 model
+  positives), so `method_existing_data` is released, marked "passes, interval below 0.70"
+  (`results/gold_v2_existing_data.json`). The two flags it merges are not released.
+- **Dropped:** `method_case_study`, `topic_media_effects`, `topic_global` and
+  `topic_theory_critique` (each fails the bar), and the three tags not validated.
+  `not_communication` stays a code of `primary_topic`.
+- **The model still codes every variable,** since its prompt is frozen. The internal table keeps
+  every column, and the release leaves the dropped ones out (`results/release_tags_v1.json`).
+- **`primary_topic` and `primary_method` keep every category.** Their agreement per category is
+  a diagnostic only (`results/gold_v2_main_by_category.json`).
+
 ## 4. The order of the work
 1. **Development on the pilot only.**
    - **The works.** The pilot's 29 works are the development set. They are none of the gold

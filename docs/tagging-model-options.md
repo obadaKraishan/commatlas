@@ -5,7 +5,8 @@ Message Batches.** The native set-up and the rule that accepts it are in section
 before any of its calls. The pilot repeated on it (runs c and d) met the rule, the set-up was
 frozen (`data/gold/freeze_2026-11-25.json`), and the gold set was tagged once and scored once:
 29 tags meet the bar (9 with the interval below it), 6 fail, and 3 are not validated. The
-population waits for the maintainer's cap.
+maintainer then decided the failing tags (one merge, which passes; the rest dropped), and the
+whole population was tagged on the frozen set-up: 189,516 works for $46.29 (section 000).
 - **The one-call-per-work pilot** (sections 0a and 0b) ran Haiku and the open-weight challenger
   `openai/gpt-oss-120b` twice each on the 29 pilot works, through Anthropic's
   OpenAI-compatible endpoint and OpenRouter.
@@ -50,6 +51,71 @@ Then come the freeze and the gold set, scored once.
 **The plan of record** (when the project started): released tags from an Apache-2.0 model on
 Kaggle, with Claude Haiku as a second coder. The pilot moved it, and `docs/licenses.md` records
 the exception.
+
+## 000. The failing tags decided, and the population run (2026-11-25 and 2026-11-26)
+**The decisions** (the maintainer, 2026-11-25; recorded in the
+[validation plan](validation-plan.md), section 3):
+- **The rule of few positives is the plan's text:** fewer than 5 works marked present by either
+  side. `method_other`, `topic_other` and `topic_not_communication` are not validated. The
+  scoring code counts each side apart since this session; the gold scoring stays as written.
+- **One merge, fixed before its figure:** `method_computational` and
+  `method_secondary_archival` become `method_existing_data`.
+  - Its rule and code were pushed at 19:56:52Z, and it was scored at 19:56:59Z.
+  - Its figures: **alpha 0.71 [0.58, 0.82]**, 93.4% agreement on 290 works, 38 gold and 37
+    model positives (`results/gold_v2_existing_data.json`).
+  - So it is released, marked "passes, interval below 0.70".
+- **Dropped:** `method_case_study`, `topic_media_effects`, `topic_global` and
+  `topic_theory_critique`, and the three not validated. 30 tags are released
+  (`results/release_tags_v1.json`).
+- **The main variables by category** (a diagnostic, `results/gold_v2_main_by_category.json`):
+  - on `primary_topic`, 219 of 280 works agree. The weakest one-vs-rest figures are
+    `technology` (0.60), `popular_culture` and `theory_critique` (0.69);
+  - on `primary_method`, 219 of 268 agree. The weakest are `secondary_archival` (0.48),
+    `case_study` (0.58) and `mixed_methods` (0.61).
+
+  Both variables pass as a whole and keep every category.
+
+**The population run** (`results/population_v1_plan.json`, `results/population_v1_run.json`):
+- **The set-up.** 19 slices of 10,000 works in id order, the last 9,516, one after another.
+  - Each slice ran `commatlas tag --works population --slice K --same-as` the gold run
+    `--freeze` the freeze file, so it was refused if any fixed setting differed. None did.
+  - Each warm-up was 1.35 times the slice's longest text. The largest real prompt stayed 332 to
+    1,914 tokens under its warm-up's; the largest answer went 445 to 1,211 tokens past it.
+- **The cost limits** were set at the reserve reliacode keeps back before the first round,
+  $34.31 to $36.67 a slice.
+  - Every request is taken at the warm-up's predicted prompt and an answer of `max_tokens`.
+  - The budget file's $26 to $28 assumed the gold run's largest answer; the warm-up's own answer
+    sets the reserve, and it is not known before the call.
+- **The stop rule after each slice:**
+  - the spend plus the works left at the mean cost per work, against the $100 cap;
+  - a slice under 80% of cache reads reported;
+  - and the spend plus the next slice's limit within the cap.
+
+  It never stopped. The projection stayed between $45.53 and $46.29.
+- **The result:**
+
+| | |
+|---|---|
+| Works, codes | 189,516 works, 3,032,256 codes, 0 missing |
+| Requests | 189,591 by batch (189,516 first asks, 75 second asks for a broken rule: rule 7 44, rule 6 20, rule 1 7, rule 5 5), 0 failed, 0 resubmitted, 0 cut off; 38 warm-ups |
+| Batches | 76 (57 for the first asks, 19 for the second) |
+| The 1-hour cache | read by 189,590 of 189,591 batch requests; only slice 1's first warm-up and one of its requests wrote it |
+| Tokens | 3,213,740,090 read from the cache, 72,661,720 plain input, 106,139,384 output (65,117,665 thinking) |
+| Cost | **$46.29** of the $100 cap ($0.000244 a work; the warm-ups $0.050) |
+| Time | 2026-11-25 20:10 to 2026-11-26 01:33 UTC (5.4 hours); 12 to 19 minutes a slice |
+
+- **The repeatability check** (plan step 5; `results/population_v1_repeatability.json`). The 294
+  gold works were tagged again inside the run and compared with the gold run:
+  - `primary_topic` 92.9% (alpha 0.92 [0.89, 0.95]), `empirical` 95.9% (0.88 [0.81, 0.94]),
+    `primary_method` 89.5% (0.88 [0.84, 0.92]);
+  - `method_existing_data` 97.3% (0.88 [0.78, 0.95]);
+  - the other released flags and topics 95.9% to 100%, alpha 0.82 to 1.00;
+  - the diagnostic secondary topics 78.6% and 73.1%.
+
+  It gates nothing.
+- **The table** of the model's codes, one row per work with the merged flag
+  (`data/interim/tags/population-v1/population_v1_tags.parquet`, gitignored), holds every
+  population id once. Its counts are `results/population_v1_summary.json`.
 
 ## 00. The native set-up (2026-11-25): fixed before its calls
 reliacode (commit `b73f389`) now speaks Anthropic's own Messages API (`AnthropicBackend`) and

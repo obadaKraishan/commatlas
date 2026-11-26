@@ -1,0 +1,734 @@
+{
+  "decided_on": "2026-11-25",
+  "scores": "gold_v2_scores.json",
+  "run": "gold-v2-claude-haiku-5-5",
+  "merged": "gold_v2_existing_data.json",
+  "rule_of_few_positives": "a flag or topic marked present on fewer than 5 works by either side (the gold codes or the model's) is not validated (docs/validation-plan.md, section 2)",
+  "released": [
+    "primary_topic",
+    "empirical",
+    "primary_method",
+    "method_survey",
+    "method_experiment",
+    "method_manual_content_analysis",
+    "method_interviews_focus_groups",
+    "method_ethnography_observation",
+    "method_rhetorical_critical_textual",
+    "method_meta_analysis_review",
+    "topic_political",
+    "topic_journalism",
+    "topic_health",
+    "topic_interpersonal",
+    "topic_organizational",
+    "topic_strategic",
+    "topic_technology",
+    "topic_intercultural_intergroup",
+    "topic_identity",
+    "topic_language_discourse",
+    "topic_rhetoric",
+    "topic_education",
+    "topic_children_youth",
+    "topic_popular_culture",
+    "topic_visual_film",
+    "topic_industries_policy",
+    "topic_history",
+    "topic_environment_science",
+    "topic_methods",
+    "method_existing_data"
+  ],
+  "dropped": [
+    "method_computational",
+    "method_case_study",
+    "method_secondary_archival",
+    "method_other",
+    "topic_media_effects",
+    "topic_global",
+    "topic_theory_critique",
+    "topic_other",
+    "topic_not_communication"
+  ],
+  "tags": [
+    {
+      "tag": "primary_topic",
+      "kind": "variable",
+      "works": 280,
+      "percent": 78.21428571428571,
+      "alpha": 0.7702672658308013,
+      "alpha_low": 0.7167860134833762,
+      "alpha_high": 0.8217937560715648,
+      "kappa": 0.7700716170373162,
+      "present_gold_model": null,
+      "verdict_by_the_plan": "passes",
+      "released": true,
+      "reason": "passes; released with every category"
+    },
+    {
+      "tag": "secondary_topic_1",
+      "kind": "diagnostic",
+      "works": 273,
+      "percent": 57.875457875457876,
+      "alpha": 0.5433282571788726,
+      "alpha_low": 0.4798668118017147,
+      "alpha_high": 0.6064240297278958,
+      "kappa": 0.5434517057848355,
+      "present_gold_model": null,
+      "verdict_by_the_plan": "diagnostic",
+      "released": false,
+      "reason": "diagnostic: released only as part of the topic set"
+    },
+    {
+      "tag": "secondary_topic_2",
+      "kind": "diagnostic",
+      "works": 277,
+      "percent": 60.64981949458484,
+      "alpha": 0.3838345634085008,
+      "alpha_low": 0.3068444417038881,
+      "alpha_high": 0.4611429587301052,
+      "kappa": 0.39168714993754283,
+      "present_gold_model": null,
+      "verdict_by_the_plan": "diagnostic",
+      "released": false,
+      "reason": "diagnostic: released only as part of the topic set"
+    },
+    {
+      "tag": "empirical",
+      "kind": "variable",
+      "works": 291,
+      "percent": 94.84536082474227,
+      "alpha": 0.8355567296262053,
+      "alpha_low": 0.7478071757776756,
+      "alpha_high": 0.9117119088461246,
+      "kappa": 0.835425856803529,
+      "present_gold_model": null,
+      "verdict_by_the_plan": "passes",
+      "released": true,
+      "reason": "passes; released with every category"
+    },
+    {
+      "tag": "primary_method",
+      "kind": "variable",
+      "works": 268,
+      "percent": 81.71641791044776,
+      "alpha": 0.7902699329567819,
+      "alpha_low": 0.733920380486209,
+      "alpha_high": 0.8437672149059161,
+      "kappa": 0.7900861586662191,
+      "present_gold_model": null,
+      "verdict_by_the_plan": "passes",
+      "released": true,
+      "reason": "passes; released with every category"
+    },
+    {
+      "tag": "method_survey",
+      "kind": "flag",
+      "works": 292,
+      "percent": 98.63013698630137,
+      "alpha": 0.9475483580746739,
+      "alpha_low": 0.8910992808443075,
+      "alpha_high": 0.9885814218303195,
+      "kappa": 0.9474772911233025,
+      "present_gold_model": [
+        43,
+        47
+      ],
+      "verdict_by_the_plan": "passes",
+      "released": true,
+      "reason": "passes"
+    },
+    {
+      "tag": "method_experiment",
+      "kind": "flag",
+      "works": 294,
+      "percent": 99.31972789115646,
+      "alpha": 0.9464416058394161,
+      "alpha_low": 0.8528576203208557,
+      "alpha_high": 1.0,
+      "kappa": 0.946360153256705,
+      "present_gold_model": [
+        21,
+        19
+      ],
+      "verdict_by_the_plan": "passes",
+      "released": true,
+      "reason": "passes"
+    },
+    {
+      "tag": "method_manual_content_analysis",
+      "kind": "flag",
+      "works": 290,
+      "percent": 96.55172413793103,
+      "alpha": 0.8246729651162791,
+      "alpha_low": 0.7027113138273454,
+      "alpha_high": 0.9210741548527808,
+      "kappa": 0.8243914254571878,
+      "present_gold_model": [
+        33,
+        31
+      ],
+      "verdict_by_the_plan": "passes",
+      "released": true,
+      "reason": "passes"
+    },
+    {
+      "tag": "method_computational",
+      "kind": "flag",
+      "works": 292,
+      "percent": 97.94520547945206,
+      "alpha": 0.6898936170212766,
+      "alpha_low": 0.3797872340425532,
+      "alpha_high": 0.9075043630017452,
+      "kappa": 0.6898016997167139,
+      "present_gold_model": [
+        12,
+        8
+      ],
+      "verdict_by_the_plan": "fails",
+      "released": false,
+      "reason": "merged into method_existing_data, which is released"
+    },
+    {
+      "tag": "method_interviews_focus_groups",
+      "kind": "flag",
+      "works": 294,
+      "percent": 98.9795918367347,
+      "alpha": 0.9495516658549861,
+      "alpha_low": 0.8819464693772245,
+      "alpha_high": 1.0,
+      "kappa": 0.949467170849089,
+      "present_gold_model": [
+        34,
+        33
+      ],
+      "verdict_by_the_plan": "passes",
+      "released": true,
+      "reason": "passes"
+    },
+    {
+      "tag": "method_ethnography_observation",
+      "kind": "flag",
+      "works": 294,
+      "percent": 97.61904761904762,
+      "alpha": 0.7756483756483756,
+      "alpha_low": 0.5832435955016602,
+      "alpha_high": 0.9177525570968194,
+      "kappa": 0.77586582443912,
+      "present_gold_model": [
+        20,
+        13
+      ],
+      "verdict_by_the_plan": "passes, interval below 0.70",
+      "released": true,
+      "reason": "passes, interval below 0.70"
+    },
+    {
+      "tag": "method_case_study",
+      "kind": "flag",
+      "works": 287,
+      "percent": 93.37979094076655,
+      "alpha": 0.6618208927406579,
+      "alpha_low": 0.500712927756654,
+      "alpha_high": 0.7889084165159832,
+      "kappa": 0.661241225072995,
+      "present_gold_model": [
+        31,
+        32
+      ],
+      "verdict_by_the_plan": "fails",
+      "released": false,
+      "reason": "fails the bar of alpha 0.70 against the gold codes; dropped (the maintainer, 2026-11-25)"
+    },
+    {
+      "tag": "method_rhetorical_critical_textual",
+      "kind": "flag",
+      "works": 289,
+      "percent": 93.0795847750865,
+      "alpha": 0.8018543956043956,
+      "alpha_low": 0.716322517207473,
+      "alpha_high": 0.8797916666666666,
+      "kappa": 0.801851217003771,
+      "present_gold_model": [
+        70,
+        60
+      ],
+      "verdict_by_the_plan": "passes",
+      "released": true,
+      "reason": "passes"
+    },
+    {
+      "tag": "method_meta_analysis_review",
+      "kind": "flag",
+      "works": 294,
+      "percent": 99.31972789115646,
+      "alpha": 0.8301504629629629,
+      "alpha_low": 0.4904513888888889,
+      "alpha_high": 1.0,
+      "kappa": 0.8299595141700404,
+      "present_gold_model": [
+        7,
+        5
+      ],
+      "verdict_by_the_plan": "passes, interval below 0.70",
+      "released": true,
+      "reason": "passes, interval below 0.70"
+    },
+    {
+      "tag": "method_secondary_archival",
+      "kind": "flag",
+      "works": 291,
+      "percent": 93.81443298969072,
+      "alpha": 0.6660919540229885,
+      "alpha_low": 0.5029613056067386,
+      "alpha_high": 0.7989270204891824,
+      "kappa": 0.6655599540288597,
+      "present_gold_model": [
+        29,
+        31
+      ],
+      "verdict_by_the_plan": "fails",
+      "released": false,
+      "reason": "merged into method_existing_data, which is released"
+    },
+    {
+      "tag": "method_other",
+      "kind": "flag",
+      "works": 294,
+      "percent": 96.93877551020408,
+      "alpha": 0.29324414715719066,
+      "alpha_low": -0.019097222222222224,
+      "alpha_high": 0.615166083916084,
+      "kappa": 0.2996294335627316,
+      "present_gold_model": [
+        2,
+        11
+      ],
+      "verdict_by_the_plan": "not validated (fewer than 5 works marked present by one side)",
+      "released": false,
+      "reason": "not validated: fewer than 5 works marked present by one side (the gold codes); dropped (the maintainer, 2026-11-25)"
+    },
+    {
+      "tag": "topic_political",
+      "kind": "topic",
+      "works": 292,
+      "percent": 95.20547945205479,
+      "alpha": 0.8339842160930763,
+      "alpha_low": 0.7388577827547592,
+      "alpha_high": 0.9117830561671153,
+      "kappa": 0.8337535583570557,
+      "present_gold_model": [
+        49,
+        53
+      ],
+      "verdict_by_the_plan": "passes",
+      "released": true,
+      "reason": "passes"
+    },
+    {
+      "tag": "topic_journalism",
+      "kind": "topic",
+      "works": 293,
+      "percent": 97.61092150170649,
+      "alpha": 0.8931506849315068,
+      "alpha_low": 0.8059556641141402,
+      "alpha_high": 0.9650017143416927,
+      "kappa": 0.8929708292021082,
+      "present_gold_model": [
+        38,
+        37
+      ],
+      "verdict_by_the_plan": "passes",
+      "released": true,
+      "reason": "passes"
+    },
+    {
+      "tag": "topic_media_effects",
+      "kind": "topic",
+      "works": 294,
+      "percent": 94.5578231292517,
+      "alpha": 0.6508550185873606,
+      "alpha_low": 0.4682000753728977,
+      "alpha_high": 0.796435011790817,
+      "kappa": 0.652122467090667,
+      "present_gold_model": [
+        19,
+        31
+      ],
+      "verdict_by_the_plan": "fails",
+      "released": false,
+      "reason": "fails the bar of alpha 0.70 against the gold codes; dropped (the maintainer, 2026-11-25)"
+    },
+    {
+      "tag": "topic_health",
+      "kind": "topic",
+      "works": 294,
+      "percent": 98.9795918367347,
+      "alpha": 0.9452203938159082,
+      "alpha_low": 0.8721809189037857,
+      "alpha_high": 1.0,
+      "kappa": 0.9451424306505785,
+      "present_gold_model": [
+        29,
+        32
+      ],
+      "verdict_by_the_plan": "passes",
+      "released": true,
+      "reason": "passes"
+    },
+    {
+      "tag": "topic_interpersonal",
+      "kind": "topic",
+      "works": 294,
+      "percent": 97.27891156462584,
+      "alpha": 0.8116476816942082,
+      "alpha_low": 0.6663911134073883,
+      "alpha_high": 0.9248559846383614,
+      "kappa": 0.8113268089202631,
+      "present_gold_model": [
+        23,
+        23
+      ],
+      "verdict_by_the_plan": "passes, interval below 0.70",
+      "released": true,
+      "reason": "passes, interval below 0.70"
+    },
+    {
+      "tag": "topic_organizational",
+      "kind": "topic",
+      "works": 294,
+      "percent": 97.61904761904762,
+      "alpha": 0.8080892998925786,
+      "alpha_low": 0.6455314009661836,
+      "alpha_high": 0.9376725419409642,
+      "kappa": 0.8079865646575853,
+      "present_gold_model": [
+        22,
+        17
+      ],
+      "verdict_by_the_plan": "passes, interval below 0.70",
+      "released": true,
+      "reason": "passes, interval below 0.70"
+    },
+    {
+      "tag": "topic_strategic",
+      "kind": "topic",
+      "works": 294,
+      "percent": 97.95918367346938,
+      "alpha": 0.8888257575757575,
+      "alpha_low": 0.7866428720518771,
+      "alpha_high": 0.9640009812339017,
+      "kappa": 0.8886363636363637,
+      "present_gold_model": [
+        30,
+        30
+      ],
+      "verdict_by_the_plan": "passes",
+      "released": true,
+      "reason": "passes"
+    },
+    {
+      "tag": "topic_technology",
+      "kind": "topic",
+      "works": 294,
+      "percent": 94.21768707482993,
+      "alpha": 0.8653578897659043,
+      "alpha_low": 0.7955758393002336,
+      "alpha_high": 0.9219414893617022,
+      "kappa": 0.8651739951443216,
+      "present_gold_model": [
+        94,
+        89
+      ],
+      "verdict_by_the_plan": "passes",
+      "released": true,
+      "reason": "passes"
+    },
+    {
+      "tag": "topic_intercultural_intergroup",
+      "kind": "topic",
+      "works": 294,
+      "percent": 96.93877551020408,
+      "alpha": 0.7408642762544759,
+      "alpha_low": 0.5412433392539965,
+      "alpha_high": 0.8928832116788321,
+      "kappa": 0.741045214327657,
+      "present_gold_model": [
+        15,
+        22
+      ],
+      "verdict_by_the_plan": "passes, interval below 0.70",
+      "released": true,
+      "reason": "passes, interval below 0.70"
+    },
+    {
+      "tag": "topic_identity",
+      "kind": "topic",
+      "works": 289,
+      "percent": 95.8477508650519,
+      "alpha": 0.8451422436929683,
+      "alpha_low": 0.7526192370134875,
+      "alpha_high": 0.916195358308114,
+      "kappa": 0.844873859366613,
+      "present_gold_model": [
+        46,
+        46
+      ],
+      "verdict_by_the_plan": "passes",
+      "released": true,
+      "reason": "passes"
+    },
+    {
+      "tag": "topic_language_discourse",
+      "kind": "topic",
+      "works": 294,
+      "percent": 97.95918367346938,
+      "alpha": 0.8528576203208557,
+      "alpha_low": 0.7046095008051529,
+      "alpha_high": 0.9547067901234568,
+      "kappa": 0.8528282996829635,
+      "present_gold_model": [
+        25,
+        19
+      ],
+      "verdict_by_the_plan": "passes",
+      "released": true,
+      "reason": "passes"
+    },
+    {
+      "tag": "topic_rhetoric",
+      "kind": "topic",
+      "works": 291,
+      "percent": 97.9381443298969,
+      "alpha": 0.8226495726495726,
+      "alpha_low": 0.652880218928606,
+      "alpha_high": 0.9456857062727868,
+      "kappa": 0.8224888165921106,
+      "present_gold_model": [
+        20,
+        16
+      ],
+      "verdict_by_the_plan": "passes, interval below 0.70",
+      "released": true,
+      "reason": "passes, interval below 0.70"
+    },
+    {
+      "tag": "topic_education",
+      "kind": "topic",
+      "works": 294,
+      "percent": 98.9795918367347,
+      "alpha": 0.9467573696145125,
+      "alpha_low": 0.8704569005412696,
+      "alpha_high": 1.0,
+      "kappa": 0.946668279114766,
+      "present_gold_model": [
+        31,
+        32
+      ],
+      "verdict_by_the_plan": "passes",
+      "released": true,
+      "reason": "passes"
+    },
+    {
+      "tag": "topic_children_youth",
+      "kind": "topic",
+      "works": 294,
+      "percent": 98.63945578231292,
+      "alpha": 0.7711500974658869,
+      "alpha_low": 0.4868881118881119,
+      "alpha_high": 0.9507012681615856,
+      "kappa": 0.771117166212534,
+      "present_gold_model": [
+        11,
+        7
+      ],
+      "verdict_by_the_plan": "passes, interval below 0.70",
+      "released": true,
+      "reason": "passes, interval below 0.70"
+    },
+    {
+      "tag": "topic_popular_culture",
+      "kind": "topic",
+      "works": 293,
+      "percent": 98.63481228668942,
+      "alpha": 0.92358934169279,
+      "alpha_low": 0.8383531362254767,
+      "alpha_high": 0.9836110440839033,
+      "kappa": 0.92346872143137,
+      "present_gold_model": [
+        30,
+        28
+      ],
+      "verdict_by_the_plan": "passes",
+      "released": true,
+      "reason": "passes"
+    },
+    {
+      "tag": "topic_visual_film",
+      "kind": "topic",
+      "works": 294,
+      "percent": 97.61904761904762,
+      "alpha": 0.8880594981883565,
+      "alpha_low": 0.7921104966355191,
+      "alpha_high": 0.960593447905478,
+      "kappa": 0.8878718535469108,
+      "present_gold_model": [
+        35,
+        36
+      ],
+      "verdict_by_the_plan": "passes",
+      "released": true,
+      "reason": "passes"
+    },
+    {
+      "tag": "topic_industries_policy",
+      "kind": "topic",
+      "works": 294,
+      "percent": 94.89795918367346,
+      "alpha": 0.7711500974658869,
+      "alpha_low": 0.6495559630875386,
+      "alpha_high": 0.8757839034884993,
+      "kappa": 0.7710518118575433,
+      "present_gold_model": [
+        34,
+        41
+      ],
+      "verdict_by_the_plan": "passes, interval below 0.70",
+      "released": true,
+      "reason": "passes, interval below 0.70"
+    },
+    {
+      "tag": "topic_global",
+      "kind": "topic",
+      "works": 294,
+      "percent": 93.5374149659864,
+      "alpha": 0.6195463073511854,
+      "alpha_low": 0.45035002452401124,
+      "alpha_high": 0.7558655944698168,
+      "kappa": 0.6192229038854806,
+      "present_gold_model": [
+        25,
+        30
+      ],
+      "verdict_by_the_plan": "fails",
+      "released": false,
+      "reason": "fails the bar of alpha 0.70 against the gold codes; dropped (the maintainer, 2026-11-25)"
+    },
+    {
+      "tag": "topic_history",
+      "kind": "topic",
+      "works": 294,
+      "percent": 96.59863945578232,
+      "alpha": 0.8200049061695082,
+      "alpha_low": 0.7011552369354948,
+      "alpha_high": 0.9211868958109559,
+      "kappa": 0.8197866862817212,
+      "present_gold_model": [
+        29,
+        33
+      ],
+      "verdict_by_the_plan": "passes",
+      "released": true,
+      "reason": "passes"
+    },
+    {
+      "tag": "topic_theory_critique",
+      "kind": "topic",
+      "works": 294,
+      "percent": 92.17687074829932,
+      "alpha": 0.6028533607883513,
+      "alpha_low": 0.4398854961832061,
+      "alpha_high": 0.7345657667242984,
+      "kappa": 0.6035877594090749,
+      "present_gold_model": [
+        27,
+        38
+      ],
+      "verdict_by_the_plan": "fails",
+      "released": false,
+      "reason": "fails the bar of alpha 0.70 against the gold codes; dropped (the maintainer, 2026-11-25)"
+    },
+    {
+      "tag": "topic_environment_science",
+      "kind": "topic",
+      "works": 294,
+      "percent": 98.63945578231292,
+      "alpha": 0.8680305755395683,
+      "alpha_low": 0.7171538708641182,
+      "alpha_high": 0.9712071418060528,
+      "kappa": 0.8678354686446392,
+      "present_gold_model": [
+        17,
+        15
+      ],
+      "verdict_by_the_plan": "passes",
+      "released": true,
+      "reason": "passes"
+    },
+    {
+      "tag": "topic_methods",
+      "kind": "topic",
+      "works": 294,
+      "percent": 97.95918367346938,
+      "alpha": 0.7398049645390071,
+      "alpha_low": 0.4868881118881119,
+      "alpha_high": 0.9196550780180673,
+      "kappa": 0.7394387001477105,
+      "present_gold_model": [
+        13,
+        11
+      ],
+      "verdict_by_the_plan": "passes, interval below 0.70",
+      "released": true,
+      "reason": "passes, interval below 0.70"
+    },
+    {
+      "tag": "topic_other",
+      "kind": "topic",
+      "works": 294,
+      "percent": 96.93877551020408,
+      "alpha": -0.013816925734024179,
+      "alpha_low": -0.02443280977312391,
+      "alpha_high": -0.005136986301369863,
+      "kappa": 0.0,
+      "present_gold_model": [
+        0,
+        9
+      ],
+      "verdict_by_the_plan": "not validated (fewer than 5 works marked present by one side)",
+      "released": false,
+      "reason": "not validated: fewer than 5 works marked present by one side (the gold codes); dropped (the maintainer, 2026-11-25)"
+    },
+    {
+      "tag": "topic_not_communication",
+      "kind": "topic",
+      "works": 294,
+      "percent": 97.27891156462584,
+      "alpha": 0.32060185185185186,
+      "alpha_low": -0.015570934256055362,
+      "alpha_high": 0.6585223967422921,
+      "kappa": 0.3256880733944954,
+      "present_gold_model": [
+        2,
+        10
+      ],
+      "verdict_by_the_plan": "not validated (fewer than 5 works marked present by one side)",
+      "released": false,
+      "reason": "not validated: fewer than 5 works marked present by one side (the gold codes); dropped (the maintainer, 2026-11-25); not_communication stays a code of primary_topic, which passes"
+    },
+    {
+      "tag": "method_existing_data",
+      "kind": "merged flag",
+      "works": 290,
+      "percent": 93.44827586206897,
+      "alpha": 0.7095445544554455,
+      "alpha_low": 0.5788465665920728,
+      "alpha_high": 0.8197870269117534,
+      "kappa": 0.7090505861231386,
+      "present_gold_model": [
+        38,
+        37
+      ],
+      "verdict_by_the_plan": "passes, interval below 0.70",
+      "released": true,
+      "reason": "merged from method_computational and method_secondary_archival (2026-11-25): released by the rule"
+    }
+  ]
+}

@@ -295,3 +295,53 @@ def test_cli_score_applies_the_rule_with_two_runs_each(tmp_path, capsys, codeboo
         assert not re.search(r"\bW\d\b", text) and "invented" not in text
     assert main([*args, "--champion", str(runs[0]), str(runs[1])]) == 2
     assert main([*args, *rule[:3], "--challenger", "nowhere", str(runs[3])]) == 2
+
+
+def _flag_codes(n_works, reference_present, model_present):
+    """Invented codes of one flag: the reference marks the first works present, the model the
+    last ones, so the two sides' counts are set apart."""
+    works = [f"W{i}" for i in range(1, n_works + 1)]
+    ref = {
+        (w, "method_other"): "present" if i < reference_present else "absent"
+        for i, w in enumerate(works)
+    }
+    run = {
+        (w, "method_other"): "present" if i >= n_works - model_present else "absent"
+        for i, w in enumerate(works)
+    }
+    return set(works), ref, run
+
+
+def test_the_rule_of_few_positives_counts_each_side_apart():
+    """The plan's text: a flag marked present on fewer than 5 works by either side, the
+    reference or the model, is not validated, even when the other side marks it often."""
+    from commatlas.agreement import indicator_codebook
+
+    cb = indicator_codebook("t", ["method_other"])
+    works, ref, run = _flag_codes(40, 2, 11)
+    (row,) = score._figures(
+        cb, ref, run, ["method_other"], works, ("reference", "model"),
+        seed=1, resamples=50, flags={"method_other"},
+    )  # fmt: skip
+    assert row["present_by_side"] == [2, 11]
+    assert row["either_present"] == 13  # 13 works marked by one side or the other
+    assert row["alpha"] is None and row["alpha_low"] is None and row["kappa"] is None
+    assert row["verdict"].startswith("not validated")
+    # 5 a side is enough for an alpha (and here a failing one: the sides never agree).
+    works, ref, run = _flag_codes(40, 5, 5)
+    (row,) = score._figures(
+        cb, ref, run, ["method_other"], works, ("reference", "model"),
+        seed=1, resamples=50, flags={"method_other"},
+    )  # fmt: skip
+    assert row["present_by_side"] == [5, 5] and row["alpha"] is not None
+    assert row["verdict"] == "fails"
+    # A missing cell is left out of both sides' counts.
+    ref[("W1", "method_other")] = None
+    (row,) = score._figures(
+        cb, ref, run, ["method_other"], works, ("reference", "model"),
+        seed=1, resamples=50, flags={"method_other"},
+    )  # fmt: skip
+    assert row["present_by_side"] == [4, 5] and row["verdict"].startswith("not validated")
+    assert score.verdict("method_other", 0.9, 0.8, 4).startswith("not validated")
+    assert score.verdict("method_other", 0.9, 0.8, 5) == "passes"
+    assert score.verdict("primary_topic", 0.75, 0.65, None) == "passes, interval below 0.70"

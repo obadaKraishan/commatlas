@@ -1,0 +1,181 @@
+{
+  "table": "population_v1_tags.parquet",
+  "works": 189516,
+  "works_with_a_missing_code": 0,
+  "missing_codes_by_variable": {},
+  "works_missing_by_kind_of_reason": {},
+  "provenance": {
+    "llm_generated_unreviewed": 189516
+  },
+  "models": {
+    "claude-haiku-5-5": 189516
+  },
+  "slices": {
+    "1": 10000,
+    "2": 10000,
+    "3": 10000,
+    "4": 10000,
+    "5": 10000,
+    "6": 10000,
+    "7": 10000,
+    "8": 10000,
+    "9": 10000,
+    "10": 10000,
+    "11": 10000,
+    "12": 10000,
+    "13": 10000,
+    "14": 10000,
+    "15": 10000,
+    "16": 10000,
+    "17": 10000,
+    "18": 10000,
+    "19": 9516
+  },
+  "codes": {
+    "primary_topic": {
+      "journalism": 15507,
+      "political": 15209,
+      "visual_film": 13591,
+      "technology": 12189,
+      "language_discourse": 11964,
+      "identity": 11344,
+      "health": 10985,
+      "theory_critique": 9913,
+      "strategic": 9763,
+      "education": 9710,
+      "industries_policy": 9121,
+      "history": 7491,
+      "not_communication": 6705,
+      "interpersonal": 6370,
+      "media_effects": 5446,
+      "popular_culture": 5436,
+      "methods": 5209,
+      "rhetoric": 4439,
+      "environment_science": 4306,
+      "intercultural_intergroup": 4122,
+      "organizational": 3960,
+      "children_youth": 2647,
+      "global": 2290,
+      "other": 1799
+    },
+    "secondary_topic_1": {
+      "technology": 28441,
+      "none": 23428,
+      "political": 14386,
+      "identity": 11755,
+      "media_effects": 11120,
+      "theory_critique": 9827,
+      "journalism": 9696,
+      "popular_culture": 8236,
+      "global": 7120,
+      "interpersonal": 6370,
+      "history": 6120,
+      "industries_policy": 6116,
+      "intercultural_intergroup": 6008,
+      "visual_film": 5959,
+      "health": 5743,
+      "language_discourse": 5583,
+      "education": 5244,
+      "strategic": 4597,
+      "organizational": 3698,
+      "environment_science": 3202,
+      "children_youth": 2741,
+      "rhetoric": 2093,
+      "methods": 1275,
+      "other": 758
+    },
+    "secondary_topic_2": {
+      "none": 81742,
+      "technology": 12247,
+      "theory_critique": 9646,
+      "global": 9581,
+      "political": 9355,
+      "media_effects": 7470,
+      "identity": 6332,
+      "industries_policy": 5992,
+      "popular_culture": 5632,
+      "intercultural_intergroup": 4709,
+      "history": 4634,
+      "journalism": 4219,
+      "visual_film": 3832,
+      "interpersonal": 3703,
+      "language_discourse": 3275,
+      "education": 3060,
+      "organizational": 2619,
+      "strategic": 2475,
+      "health": 2437,
+      "children_youth": 1724,
+      "rhetoric": 1534,
+      "methods": 1382,
+      "environment_science": 1308,
+      "other": 608
+    },
+    "empirical": {
+      "empirical": 141734,
+      "not_empirical": 47782
+    },
+    "primary_method": {
+      "theoretical": 47782,
+      "rhetorical_critical_textual": 29710,
+      "survey": 24592,
+      "manual_content_analysis": 14467,
+      "interviews_focus_groups": 14451,
+      "experiment": 12764,
+      "case_study": 12051,
+      "secondary_archival": 9544,
+      "mixed_methods": 7544,
+      "computational": 5559,
+      "ethnography_observation": 4756,
+      "other": 4026,
+      "meta_analysis_review": 2270
+    },
+    "method_survey": {
+      "absent": 158419,
+      "present": 31097
+    },
+    "method_experiment": {
+      "absent": 175986,
+      "present": 13530
+    },
+    "method_manual_content_analysis": {
+      "absent": 169374,
+      "present": 20142
+    },
+    "method_computational": {
+      "absent": 181268,
+      "present": 8248
+    },
+    "method_interviews_focus_groups": {
+      "absent": 167924,
+      "present": 21592
+    },
+    "method_ethnography_observation": {
+      "absent": 181915,
+      "present": 7601
+    },
+    "method_case_study": {
+      "absent": 172080,
+      "present": 17436
+    },
+    "method_rhetorical_critical_textual": {
+      "absent": 153631,
+      "present": 35885
+    },
+    "method_meta_analysis_review": {
+      "absent": 187014,
+      "present": 2502
+    },
+    "method_secondary_archival": {
+      "absent": 173829,
+      "present": 15687
+    },
+    "method_other": {
+      "absent": 183255,
+      "present": 6261
+    },
+    "method_existing_data": {
+      "absent": 166673,
+      "present": 22843
+    }
+  }
+}

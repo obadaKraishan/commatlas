@@ -92,11 +92,14 @@ def _long(codes: Codes, coder: str, works: set[str], names: Sequence[str]) -> li
     ]
 
 
-def verdict(name: str, alpha: float | None, low: float | None, either: int | None) -> str:
+def verdict(name: str, alpha: float | None, low: float | None, present: int | None) -> str:
+    """A tag's verdict. ``present`` is, for a flag or a topic, the smaller of the two sides'
+    counts of works marked present (the plan's rule: fewer than 5 by either side is "not
+    validated"); None for a variable with categories."""
     if name in DIAGNOSTIC:
         return "diagnostic"
-    if either is not None and either < MIN_POSITIVES:
-        return f"not validated (fewer than {MIN_POSITIVES} works marked present)"
+    if present is not None and present < MIN_POSITIVES:
+        return f"not validated (fewer than {MIN_POSITIVES} works marked present by one side)"
     if alpha is None:
         return "not defined"
     if alpha < BAR:
@@ -126,11 +129,19 @@ def _figures(
         a, k = r.alpha, r.kappa
         reference_has = [w for w in works if first.get((w, r.variable)) is not None]
         missing = sum(1 for w in reference_has if second.get((w, r.variable)) is None)
-        either = None
+        either = by_side = None
         if r.variable in flags:
             pairs = [(first.get((w, r.variable)), second.get((w, r.variable))) for w in works]
-            either = sum(1 for x, y in pairs if x and y and PRESENT in (x, y))
-        withheld = either is not None and either < MIN_POSITIVES
+            compared = [(x, y) for x, y in pairs if x and y]
+            either = sum(1 for x, y in compared if PRESENT in (x, y))
+            # Each side's works marked present, over the works both sides coded: the rule of
+            # few positives counts each side apart (docs/validation-plan.md, section 2).
+            by_side = [
+                sum(x == PRESENT for x, _ in compared),
+                sum(y == PRESENT for _, y in compared),
+            ]
+        fewest = min(by_side) if by_side is not None else None
+        withheld = fewest is not None and fewest < MIN_POSITIVES
         low = a.interval.low if a.interval and not withheld else None
         alpha = None if withheld else a.value
         out.append(
@@ -146,8 +157,9 @@ def _figures(
                 "kappa_high": k.interval.high if k and k.interval and not withheld else None,
                 "missing": missing,
                 "either_present": either,
+                "present_by_side": by_side,
                 "counts": a.coder_counts,
-                "verdict": verdict(r.variable, alpha, low, either),
+                "verdict": verdict(r.variable, alpha, low, fewest),
             }
         )
     return out

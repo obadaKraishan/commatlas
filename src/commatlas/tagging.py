@@ -73,6 +73,7 @@ import hashlib
 import inspect
 import json
 import logging
+import math
 import re
 import threading
 from collections import Counter
@@ -232,6 +233,102 @@ def select_ids(
     raise TaggingError(f"choose the works: one of {', '.join(SELECTIONS)}, or a list of ids")
 
 
+#: Works per slice of the population (the slice plan of 2026-11-25).
+SLICE_SIZE = 10_000
+
+
+def slice_count(works: int, size: int = SLICE_SIZE) -> int:
+    return -(-works // size)
+
+
+def slice_ids(ids: Sequence[str], number: int, size: int = SLICE_SIZE) -> list[str]:
+    """The ``number``-th slice (from 1) of the sorted ids, ``size`` works each; the last slice
+    holds the rest."""
+    if size < 1:
+        raise TaggingError("a slice holds at least one work")
+    count = slice_count(len(ids), size)
+    if not 1 <= number <= count:
+        raise TaggingError(f"the slices are numbered 1 to {count}, not {number}")
+    ordered = sorted(ids)
+    return ordered[(number - 1) * size : number * size]
+
+
+def slice_kind(number: int, works: int, size: int = SLICE_SIZE) -> str:
+    return f"population:slice {number} of {slice_count(works, size)} ({size} a slice, id order)"
+
+
+#: The manifest's fixed fields that a slice of the population may hold apart from the gold run.
+OWN_FIELDS = ("run_id", "selection")
+
+
+def installed_reliacode_commit() -> str | None:
+    """The commit of the installed reliacode, from its install record (a pinned GitHub
+    commit), or None."""
+    from importlib.metadata import PackageNotFoundError, distribution
+
+    try:
+        text = distribution("reliacode").read_text("direct_url.json")
+    except PackageNotFoundError:
+        return None
+    if not text:
+        return None
+    return (json.loads(text).get("vcs_info") or {}).get("commit_id")
+
+
+def frozen_differences(
+    manifest: Mapping[str, Any],
+    reference: Mapping[str, Any],
+    freeze: Mapping[str, Any] | None = None,
+    *,
+    prices_sha256: str | None = None,
+    reliacode_commit: str | None = None,
+) -> list[str]:
+    """How a new run's manifest differs from the frozen set-up: every fixed field but its own
+    (``OWN_FIELDS``) against the reference run's manifest (the gold run's), and, with the freeze
+    file, the hashes, the model, the settings, the reliacode commit and the price table's
+    SHA-256 it records. Field names and settings only; an empty list when nothing differs."""
+    out = []
+    for name in FIXED:
+        if name in OWN_FIELDS:
+            continue
+        mine = manifest.get(name, FIXED_DEFAULTS.get(name))
+        theirs = reference.get(name, FIXED_DEFAULTS.get(name))
+        if mine != theirs:
+            out.append(f"{name}: {mine!r}, the reference run has {theirs!r}")
+    if freeze is None:
+        return out
+    settings = freeze.get("settings", {})
+    checks = [
+        ("codebook hash", manifest.get("codebook_hash"), freeze["codebook"]["hash"]),
+        ("unit prompt hash", manifest["unit_prompt"].get("hash"), freeze["unit_prompt"]["hash"]),
+        (
+            "unit prompt version",
+            manifest["unit_prompt"].get("version"),
+            freeze["unit_prompt"]["version"],
+        ),
+        ("unit prompt rules", manifest["unit_prompt"].get("rules"), freeze["unit_prompt"]["rules"]),
+        ("prompt hashes", manifest.get("prompt_hashes"), freeze["prompt_hashes"]),
+        ("model", manifest.get("model"), freeze["model"]["id"]),
+        ("model license", manifest.get("model_license"), freeze["model"]["license"]),
+        ("model revision", manifest.get("model_revision"), freeze["model"]["revision"]),
+        ("api version", manifest.get("api_version"), freeze["route"]["api_version"]),
+        ("max_tokens", manifest.get("max_tokens"), settings.get("max_tokens")),
+        ("thinking", manifest.get("thinking"), settings.get("thinking")),
+        ("effort", manifest.get("effort"), settings.get("effort")),
+        ("attempts", manifest.get("attempts"), settings.get("attempts")),
+        ("cache", manifest.get("cache"), freeze["outside_the_method"]["cache"]),
+        ("reliacode version", manifest.get("reliacode_version"), freeze["reliacode"]["version"]),
+    ]
+    if reliacode_commit is not None:
+        checks.append(("reliacode commit", reliacode_commit, freeze["reliacode"]["commit"]))
+    if prices_sha256 is not None:
+        checks.append(("price table SHA-256", prices_sha256, freeze["prices"]["sha256"]))
+    for name, mine, theirs in checks:
+        if mine != theirs:
+            out.append(f"{name}: {mine!r}, the freeze file has {theirs!r}")
+    return out
+
+
 def read_units(table: Path, ids: Sequence[str]) -> list[tuple[str, str]]:
     """(id, unit text) for the ids, in their order. The texts stay in memory only."""
     wanted = set(ids)
@@ -362,10 +459,17 @@ class Settings:
     api_version: str | None = None
     #: Seconds between two looks at a batch's state. Not fixed for a run.
     poll_every: float = 60.0
+    #: A batch run's warm-up text is this many times the run's longest text, in characters
+    #: (and never shorter in bytes). Invented prose has fewer tokens a character than real
+    #: abstracts, so 1.35 makes the warm-up's prompt at least as large in tokens. Not fixed for
+    #: a run: the warm-up's codes are discarded.
+    warm_up_factor: float = 1.0
 
 
 def check_settings(settings: Settings) -> None:
     """Refuse settings that do not go together, before anything is written or sent."""
+    if not settings.warm_up_factor >= 1.0:
+        raise TaggingError("the warm-up factor is at least 1: the warm-up is never shorter")
     if settings.backend not in BACKENDS:
         raise TaggingError(f"the backend is one of {', '.join(BACKENDS)}, not {settings.backend}")
     if settings.route not in ROUTES:
@@ -1419,6 +1523,7 @@ def execute_batches(
             "prices_read_on": str(prices.read_on) if prices is not None else None,
             "prices": prices.model_dump(mode="json") if prices is not None else None,
             "poll_every": settings.poll_every,
+            "warm_up_factor": settings.warm_up_factor,
             "calls_in_ledger": ledger.calls,
         },
     )
@@ -1443,7 +1548,8 @@ def execute_batches(
     finished = False
     if pending:
         text = warm_up_text(
-            max(len(t) for t in texts.values()), max(len(t.encode("utf-8")) for t in texts.values())
+            math.ceil(settings.warm_up_factor * max(len(t) for t in texts.values())),
+            max(len(t.encode("utf-8")) for t in texts.values()),
         )
 
         def warm(phase: str, ask: int, requests: int) -> None:

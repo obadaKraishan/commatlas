@@ -1,6 +1,6 @@
 # CommAtlas data card (draft)
 
-**DRAFT, 2026-11-11 (S1; updated in S2 and S3).** Nothing has been released. This card becomes the
+**DRAFT, 2026-11-11 (S1; updated in S2, S3 and S4).** Nothing has been released. This card becomes the
 Hugging Face dataset card at the S5 release. Open decisions are marked **Decision**.
 
 ## Summary
@@ -264,13 +264,57 @@ kept it against an open-weight challenger, gpt-oss-120b, by a rule fixed before 
 - **How far it agrees with itself,** measured on the 29 pilot works (development figures): two
   runs on this set-up (2026-11-25) gave the same code on 28 of 29 works for `primary_topic`,
   28 for `primary_method` and 28 for `empirical`. The two runs through the compatibility
-  endpoint earlier that day agreed on 29, 28 and 28. Repeatability on the gold works is
-  measured again inside the population run (the [validation plan](validation-plan.md), step 5).
+  endpoint earlier that day agreed on 29, 28 and 28.
+- **How far it agrees with itself on the gold works** (the [validation plan](validation-plan.md),
+  step 5): the 294 gold works were tagged again inside the population run and compared with the
+  gold run. `primary_topic` 92.9% (alpha 0.92 [0.89, 0.95]), `empirical` 95.9% (0.88),
+  `primary_method` 89.5% (0.88), `method_existing_data` 97.3% (0.88); the other 26 released
+  flags and topics 95.9% to 100% (alpha 0.82 to 1.00). This is reported only; it gates nothing
+  (`results/population_v1_repeatability.json`).
+- **The population run** (2026-11-25 to 2026-11-26): 189,516 works in 19 slices of 10,000, one
+  after another. Every work has every code: no request failed, no answer was cut off, and 75
+  answers (0.04%) were asked again for a broken rule. 189,590 of the 189,591 batch requests read
+  the 1-hour cache. The cost was $46.29, warm-ups included (`results/population_v1_run.json`).
+  Every row records the model, its license, the prompt and codebook hashes, the run, the slice
+  and the provenance `llm_generated_unreviewed`.
 - **The gold set was tagged once and scored once** (2026-11-25): 29 tags meet the 0.70 bar,
-  9 of them with the interval's lower end under it, 6 fail, and 3 have too few positives in
-  the gold codes to be validated. The table is in
-  [tagging-model-options.md](tagging-model-options.md); the tags that fail are not released as
-  they are, and the maintainer decides between dropping and merging them.
+  9 of them with the interval's lower end under it, 6 fail, and 3 are "not validated": fewer
+  than 5 works are marked present in the gold codes. The table is in
+  [tagging-model-options.md](tagging-model-options.md).
+- **The maintainer's decisions on the failing tags** (2026-11-25), with the merge's rule fixed
+  before its figure existed ([validation plan](validation-plan.md), section 3):
+  - **One merge.** `method_computational` and `method_secondary_archival` become one flag,
+    `method_existing_data`: the analysis of existing data or records, by computational or
+    archival methods. It is present when either flag is present.
+    - Its gold cell is rebuilt from each coder's own codes, and it is kept only where the two
+      coders' merged values agree.
+    - It was scored once against the gold run: **alpha 0.71 [0.58, 0.82]** on 290 works, with
+      38 gold positives and 37 model positives. It is released, marked "passes, interval below
+      0.70".
+  - **The other failing and not-validated tags are dropped** (the table below).
+  - **The main variables keep every category.** `primary_topic` and `primary_method` pass as
+    variables, so every code stays, `not_communication` among them.
+  - **The model codes every variable,** since its prompt is frozen. The internal table keeps
+    every column, and the release leaves the dropped ones out.
+- **The released tags (30):**
+  - the main variables `primary_topic`, `empirical` and `primary_method`;
+  - 8 method flags, the merged one among them;
+  - 19 topics, read as a set from the three topic variables.
+
+  `secondary_topic_1` and `secondary_topic_2` are released only as part of the topic set.
+  The list, with every tag's figures, is `results/release_tags_v1.json`.
+
+| Tag not released | Works | Alpha [95%] | Present: gold / model | Why |
+|---|---|---|---|---|
+| `method_computational` | 292 | 0.69 [0.38, 0.91] | 12 / 8 | Fails the bar; merged into `method_existing_data` |
+| `method_secondary_archival` | 291 | 0.67 [0.50, 0.80] | 29 / 31 | Fails the bar; merged into `method_existing_data` |
+| `method_case_study` | 287 | 0.66 [0.50, 0.79] | 31 / 32 | Fails the bar; dropped |
+| `topic_media_effects` | 294 | 0.65 [0.47, 0.80] | 19 / 31 | Fails the bar; dropped |
+| `topic_global` | 294 | 0.62 [0.45, 0.76] | 25 / 30 | Fails the bar; dropped |
+| `topic_theory_critique` | 294 | 0.60 [0.44, 0.73] | 27 / 38 | Fails the bar; dropped |
+| `method_other` | 294 | not validated | 2 / 11 | Fewer than 5 gold positives; dropped |
+| `topic_other` | 294 | not validated | 0 / 9 | Fewer than 5 gold positives; dropped |
+| `topic_not_communication` | 294 | not validated | 2 / 10 | Fewer than 5 gold positives; dropped. `not_communication` stays a code of `primary_topic` |
 - **If Haiku's tags are released,** they carry Anthropic's terms, the exception recorded in
   [licenses.md](licenses.md).
 - **Scoring.** The tags are scored by the [validation plan](validation-plan.md), fixed before any
@@ -311,7 +355,7 @@ A work's title and abstract are sent to a model only to tag it. Where each went:
 | The 29 pilot works, one call per work | Claude Haiku 5.5, through Anthropic's own Messages API by Message Batches (runs c and d), twice. Anthropic's batch page: "Batch results are available for 29 days after creation." | 2026-11-25 |
 | The 294 gold works (titles and abstracts), one call per work, once | Claude Haiku 5.5, through Anthropic's own Messages API by Message Batches, under the frozen set-up (`data/gold/freeze_2026-11-25.json`). The terms are in [licenses.md](licenses.md), read on 2026-11-24 and 2026-11-25 | 2026-11-25 |
 | The 29 pilot works and the 294 gold works (ids, titles, abstracts only) | A private Kaggle dataset, read by a private Kaggle kernel that runs the open models on Kaggle's GPUs. Nothing the kernel reads or writes is public, and its logs hold no title or abstract | 2026-11-24 |
-| The rest of the population | Nowhere yet; only with the maintainer's approval, when the population is tagged | |
+| The population: 189,516 works (titles and abstracts), one call per work, once, in 19 slices | Claude Haiku 5.5, through Anthropic's own Messages API by Message Batches, under the frozen set-up, with the maintainer's approval and a $100 cap (spent: $46.29). Each warm-up sent only an invented text. Anthropic's batch page: "Batch results are available for 29 days after creation." The terms are in [licenses.md](licenses.md) | 2026-11-25 20:10 to 2026-11-26 01:33 UTC |
 
 ## Authors: what CommAtlas never does
 - **Authors' race, ethnicity, gender, sex, religion, nationality or any other personal
