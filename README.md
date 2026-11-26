@@ -87,20 +87,6 @@ cost (UTC) would pass $0.80, prints how to resume after midnight UTC, and skips 
 it already finished. Raw records are written as gzip JSONL under `data/raw/`, and the
 normalized table goes to `data/interim/`. Neither is ever committed.
 
-## AI-use disclosure
-CommAtlas is developed with [Claude Code](https://claude.com/claude-code), an AI coding
-assistant. The author directs the work, reviews the changes, and is responsible for the code and
-its correctness. Commits made with Claude Code carry a `Co-Authored-By: Claude` trailer, so the
-history shows which changes were AI-assisted.
-
-Claude Code writes the software and the documentation, and runs the harvest and
-normalization commands; it does not tag records. The tags will come from a separate batch
-pipeline that records the model used for every tag, and they are checked against human coding
-before release.
-
-The [prompts/](prompts/) and [reports/](reports/) folders hold the session-by-session record of
-the AI-assisted development.
-
 ## License
 The software is licensed under Apache-2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). The OpenAlex
 metadata is CC0, and the CommAtlas tags will be released under CC BY 4.0. See
