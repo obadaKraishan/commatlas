@@ -864,7 +864,10 @@ def cmd_release_kaggle(args: argparse.Namespace, paths: Paths) -> int:
 
     pack_dir = pack.release_dir(paths.data, args.version)
     out = pack.kaggle_dir(paths.data, args.version)
-    meta = kaggle_meta.build(pack_dir, out)
+    if args.check_only:
+        meta = json.loads((out / kaggle_meta.METADATA_NAME).read_text(encoding="utf-8"))
+    else:
+        meta = kaggle_meta.build(pack_dir, out)
     for line in kaggle_meta.summary(meta):
         print(line)
     manifest = json.loads((pack_dir / "manifest.json").read_text(encoding="utf-8"))
@@ -3657,6 +3660,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_release_check)
     p = rsub.add_parser("kaggle", help="the Kaggle copy's folder and metadata, prepared only")
     p.add_argument("--version", default="1.0.0", help="the release version (1.0.0)")
+    p.add_argument(
+        "--check-only", action="store_true", help="check the folder as it is; write nothing"
+    )
     p.set_defaults(func=cmd_release_kaggle)
     p = rsub.add_parser(
         "rebuild-check", help="rebuild_abstracts.py live: at most 10 free lookups, logged"
