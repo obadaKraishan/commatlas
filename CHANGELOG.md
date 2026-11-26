@@ -6,6 +6,14 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed (the Kaggle copy's CSVs, 2026-11-26)
+- **Kaggle unpacks gzipped files** when it processes a dataset: `works.csv.gz` becomes
+  `works.csv`, and so on for the six tables. The Kaggle folder (`release kaggle`) now holds
+  each table's CSV unpacked, under the name Kaggle gives it. Its check holds each one, by
+  SHA-256, to the pack's `.csv.gz` unpacked, and requires the file list and the description to
+  name the files as Kaggle shows them. The description says that Kaggle unpacks them, and the
+  file description of `works.csv` says it is the same file as `00_start_here_works.csv`.
+
 ### Changed (the Kaggle tags, 2026-11-26)
 - **The Kaggle page's tags** are social science, tabular and text. "text data" was not one of
   Kaggle's own tags: the check against Kaggle's dataset listing, made before anything is

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 from commatlas import card, cover, kaggle_meta, pack
 
@@ -44,6 +45,48 @@ def test_the_folder_and_its_metadata(mini):
     # building again removes the stray file and links the pack's files back
     kaggle_meta.build(pack_dir, out)
     assert kaggle_meta.check(out, manifest, card.text_problems) == []
+
+
+def test_the_folder_holds_each_gzipped_csv_unpacked_as_kaggle_shows_it(mini):
+    import gzip
+
+    paths, inputs = mini
+    manifest = pack.build(paths, inputs=inputs, log=lambda *_: None)
+    pack_dir = pack.release_dir(paths.data)
+    out = pack.kaggle_dir(paths.data)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "works.csv.gz").write_bytes(b"a link left by an earlier build")
+    meta = kaggle_meta.build(pack_dir, out)
+    gzipped = [f["path"] for f in manifest["files"] if f["path"].endswith(".csv.gz")]
+    assert "works.csv.gz" in gzipped
+    names = [r["path"] for r in meta["resources"]]
+    for name in gzipped:
+        plain = name.removesuffix(".gz")
+        assert not (out / name).exists()
+        assert plain in names and name not in names
+        assert (out / plain).read_bytes() == gzip.decompress((pack_dir / name).read_bytes())
+        assert not re.search(rf"(?<![\w.-]){re.escape(name)}", meta["description"])
+    assert (out / "works.csv").read_bytes() == (out / "00_start_here_works.csv").read_bytes()
+    described = {r["path"]: r["description"] for r in meta["resources"]}
+    assert described["works.csv"].endswith("the same file as 00_start_here_works.csv")
+    assert described["journals.csv"].startswith("journals (CSV): ")
+    assert "Kaggle unpacks gzipped files" in meta["description"]
+    assert "`works.csv`" in meta["description"]
+    assert kaggle_meta.check(out, manifest, card.text_problems, pack_dir=pack_dir) == []
+    assert kaggle_meta.check(out, manifest, card.text_problems) == []
+
+    # a changed unpacked CSV, a gzipped name in the description and in the file list are found
+    (out / "journals.csv").write_text("changed\n")
+    bad = {
+        **meta,
+        "description": meta["description"] + "\nRead `works.csv.gz` with R.\n",
+        "resources": [*meta["resources"][:-1], {"path": "works.csv.gz", "description": "x"}],
+    }
+    (out / kaggle_meta.METADATA_NAME).write_text(json.dumps(bad))
+    text = "\n".join(kaggle_meta.check(out, manifest, card.text_problems, pack_dir=pack_dir))
+    assert "journals.csv differs from the pack's journals.csv.gz, unpacked" in text
+    assert "the description names works.csv.gz; Kaggle shows works.csv" in text
+    assert "does not name the files as Kaggle shows them" in text
 
 
 def test_the_metadata_rules():

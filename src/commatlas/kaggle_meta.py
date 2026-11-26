@@ -7,12 +7,18 @@ sections, with the license of each table. There is no ``README.md`` among the fi
 description is the card), and the start-here CSV is the first file.
 
 The data files are hard links to the pack's (same bytes, no second copy on disk); the check
-holds each to the pack's manifest by SHA-256. Tags are proposed here and checked against
-Kaggle's own listing in the publishing session. Nothing here calls Kaggle.
+holds each to the pack's manifest by SHA-256. Kaggle unpacks a gzipped file when it processes a
+dataset (``works.csv.gz`` becomes ``works.csv``), so the folder holds each table's CSV
+unpacked, under the name Kaggle gives it, and the check holds it to the pack's ``.csv.gz``,
+unpacked, by SHA-256; the metadata and the description name the files as Kaggle shows them.
+Tags are checked against Kaggle's own listing in the publishing session. Nothing here calls
+Kaggle.
 """
 
 from __future__ import annotations
 
+import gzip
+import hashlib
 import json
 import os
 import re
@@ -72,12 +78,24 @@ TABLE_WORDS = {
 }
 
 
+#: The pack's gzipped CSVs, which Kaggle unpacks.
+UNPACKED = ".csv.gz"
+
+
+def kaggle_name(path: str) -> str:
+    """A pack file's name on Kaggle: a gzipped CSV loses its ``.gz``."""
+    return path.removesuffix(".gz") if path.endswith(UNPACKED) else path
+
+
 def file_description(name: str) -> str:
     if name in DESCRIPTIONS:
         return DESCRIPTIONS[name]
     stem, _, kind = name.partition(".")
-    form = "Parquet" if kind == "parquet" else "gzipped CSV"
-    return f"{stem} ({form}): {TABLE_WORDS[stem]}"
+    form = {"parquet": "Parquet", "csv": "CSV"}.get(kind, "gzipped CSV")
+    words = f"{stem} ({form}): {TABLE_WORDS[stem]}"
+    if name == "works.csv":
+        words += "; the same file as 00_start_here_works.csv"
+    return words
 
 
 def card_section(card: str, heading: str) -> str:
@@ -105,14 +123,23 @@ def kaggle_start_here(text: str) -> str:
     )
     return (
         "On Kaggle the files are in `/kaggle/input/commatlas/`; read them from there (or "
-        "download them).\n\n" + text.strip()
+        "download them). Kaggle unpacks gzipped files, so each table's CSV is a plain `.csv` "
+        "here (for example `works.csv`).\n\n" + text.strip()
     )
+
+
+def kaggle_names(text: str, manifest: Mapping[str, Any]) -> str:
+    """The card's text with the files named as Kaggle shows them (``works.csv``)."""
+    for f in kaggle_files(manifest):
+        if f["source"] != f["path"]:
+            text = re.sub(rf"(?<![\w.-]){re.escape(f['source'])}\b", f["path"], text)
+    return text.replace("gzipped CSV", "CSV")
 
 
 def description(manifest: Mapping[str, Any], card: str) -> str:
     parts = []
     for heading in SECTIONS:
-        body = card_section(card, heading)
+        body = kaggle_names(card_section(card, heading), manifest)
         if heading == "Start here":
             body = kaggle_start_here(body)
         if heading == "Contact and corrections":
@@ -139,9 +166,13 @@ def sources() -> str:
 
 def kaggle_files(manifest: Mapping[str, Any]) -> list[dict[str, Any]]:
     """The pack's files that go to Kaggle, in the pack's order (the start-here CSV first),
-    and the manifest."""
-    files = [f for f in manifest["files"] if f["path"] not in LEFT_OUT]
-    return [*files, {"path": "manifest.json"}]
+    and the manifest; each with its name on Kaggle (``path``) and in the pack (``source``)."""
+    files = [
+        {**f, "path": kaggle_name(f["path"]), "source": f["path"]}
+        for f in manifest["files"]
+        if f["path"] not in LEFT_OUT
+    ]
+    return [*files, {"path": "manifest.json", "source": "manifest.json"}]
 
 
 def metadata(manifest: Mapping[str, Any], card: str) -> dict[str, Any]:
@@ -170,8 +201,25 @@ def _link(source: Path, target: Path) -> None:
         shutil.copyfile(source, target)
 
 
+def _unpack(source: Path, target: Path) -> None:
+    part = target.with_name(target.name + ".part")
+    with gzip.open(source, "rb") as src, part.open("wb") as dst:
+        shutil.copyfileobj(src, dst, 1 << 20)
+    part.replace(target)
+
+
+def sha256_unpacked(path: Path) -> str:
+    """The SHA-256 of a gzipped file's contents."""
+    h = hashlib.sha256()
+    with gzip.open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
 def build(pack_dir: Path, out_dir: Path) -> dict[str, Any]:
-    """The Kaggle folder: the pack's files but the card (hard links), the metadata, the cover."""
+    """The Kaggle folder: the pack's files but the card (hard links; each gzipped CSV
+    unpacked, as Kaggle shows it), the metadata, the cover."""
     pack_dir, out_dir = Path(pack_dir), Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     manifest = json.loads((pack_dir / "manifest.json").read_text(encoding="utf-8"))
@@ -181,7 +229,10 @@ def build(pack_dir: Path, out_dir: Path) -> dict[str, Any]:
         if stale.is_file() and stale.name not in keep:
             stale.unlink()
     for f in kaggle_files(manifest):
-        _link(pack_dir / f["path"], out_dir / f["path"])
+        if f["source"] != f["path"]:
+            _unpack(pack_dir / f["source"], out_dir / f["path"])
+        else:
+            _link(pack_dir / f["source"], out_dir / f["path"])
     meta = metadata(manifest, card)
     (out_dir / METADATA_NAME).write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
     (out_dir / COVER_NAME).write_bytes(cover.png(cover.draw()))
@@ -249,14 +300,23 @@ def cover_problems(path: Path) -> list[str]:
     return []
 
 
-def check(out_dir: Path, manifest: Mapping[str, Any], text_problems: Any) -> list[str]:
+def check(
+    out_dir: Path,
+    manifest: Mapping[str, Any],
+    text_problems: Any,
+    pack_dir: Path | None = None,
+) -> list[str]:
     """The folder holds the pack's files but the card, each equal to the manifest's by
-    SHA-256, with the metadata and the cover; and the description passes the text rules."""
+    SHA-256 (a gzipped CSV unpacked, equal to the pack's file unpacked), with the metadata and
+    the cover; the metadata and the description name the files as Kaggle shows them; and the
+    description passes the text rules. ``pack_dir`` defaults to the pack beside the folder."""
     from commatlas.pack import sha256_file
 
     out_dir = Path(out_dir)
+    pack_dir = Path(pack_dir) if pack_dir is not None else out_dir.with_name(manifest["version"])
     fail = []
-    want = {f["path"]: f for f in kaggle_files(manifest)}
+    files = kaggle_files(manifest)
+    want = {f["path"]: f for f in files}
     present = sorted(p.name for p in out_dir.iterdir() if p.is_file())
     for name in present:
         if name not in want and name not in (METADATA_NAME, COVER_NAME):
@@ -265,12 +325,23 @@ def check(out_dir: Path, manifest: Mapping[str, Any], text_problems: Any) -> lis
         path = out_dir / name
         if not path.exists():
             fail.append(f"kaggle: {name} is missing")
+        elif f["source"] != name:
+            source = pack_dir / f["source"]
+            if not source.exists() or sha256_unpacked(source) != sha256_file(path):
+                fail.append(f"kaggle: {name} differs from the pack's {f['source']}, unpacked")
         elif "sha256" in f and sha256_file(path) != f["sha256"]:
             fail.append(f"kaggle: {name} differs from the pack's (SHA-256)")
     meta_path = out_dir / METADATA_NAME
     if not meta_path.exists():
         return [*fail, f"kaggle: {METADATA_NAME} is missing"]
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    paths = [r.get("path") for r in meta.get("resources") or []]
+    if paths != [f["path"] for f in files]:
+        fail.append(f"kaggle: {METADATA_NAME} does not name the files as Kaggle shows them")
+    text = meta.get("description") or ""
+    for f in files:
+        if f["source"] != f["path"] and re.search(rf"(?<![\w.-]){re.escape(f['source'])}", text):
+            fail.append(f"kaggle: the description names {f['source']}; Kaggle shows {f['path']}")
     fail += problems({**meta, "_version": manifest["version"]})
     fail += text_problems("Kaggle description", meta.get("description") or "")
     fail += cover_problems(out_dir / COVER_NAME)
