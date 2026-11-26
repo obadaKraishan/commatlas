@@ -374,7 +374,11 @@ def diff_rows(
     """Every changes row between the base's rows (``old``) and the next ones (``new``), for
     the works the run touched; ``statuses`` holds the not-returned works' (status,
     merged_into), with ``found`` for one read again. Works excluded on both sides, and new
-    works that are excluded, have no rows (the exclusions table lists them)."""
+    works that are excluded, have no rows (the exclusions table lists them).
+
+    A work changed only by its title or abstract, a field of ``FIELDS_CHECKED`` or its status.
+    OpenAlex's ``updated_date`` alone is not a change: it moved for 198 of the 200 works of the
+    drift measurement in 15 days, so it writes no row (``updated_date_counts`` counts it)."""
     out: list[dict] = []
     for wid in sorted(set(old) | set(new)):
         a, b = old.get(wid), new.get(wid)
@@ -390,17 +394,6 @@ def diff_rows(
             )
         if b is None or b is a:
             continue
-        if a["updated_date"] != b["updated_date"]:
-            out.append(
-                change_row(
-                    version,
-                    previous,
-                    wid,
-                    "updated_date",
-                    old_value=a["updated_date"],
-                    new_value=b["updated_date"],
-                )
-            )
         for name in FIELDS_CHECKED:
             if a[name] != b[name]:
                 out.append(
@@ -419,6 +412,24 @@ def diff_rows(
             if row is not None:
                 out.append(row)
     return out
+
+
+def updated_date_counts(
+    old: Mapping[str, Mapping[str, Any]],
+    new: Mapping[str, Mapping[str, Any]],
+    rows: Sequence[Mapping[str, Any]],
+) -> dict[str, int]:
+    """The works of both sides whose ``updated_date`` moved, and those of them with no changes
+    row: one line of the diff report, never a row of the changes table."""
+    changed = {
+        wid
+        for wid, a in old.items()
+        if (b := new.get(wid)) is not None
+        and not (a["excluded"] and b["excluded"])
+        and a["updated_date"] != b["updated_date"]
+    }
+    with_rows = {r["id"] for r in rows}
+    return {"updated_date": len(changed), "updated_date_only": len(changed - with_rows)}
 
 
 def diff_counts(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -779,7 +790,7 @@ def stage_diff(run: Run) -> dict:
     pq.write_table(
         pa.Table.from_pylist(rows, schema=fields.schema("changes")), run.file("diff.parquet")
     )
-    return diff_counts(rows)
+    return {**diff_counts(rows), **updated_date_counts(old, new, rows)}
 
 
 POPULATION_COLUMNS = [
@@ -1100,7 +1111,6 @@ def update_record(
         else {},
         "diff": {
             "new": works_by["new"],
-            "updated_date": works_by["updated_date"],
             "title": works_by["title"],
             "abstract": works_by["abstract"],
             "field": works_by["field"],
@@ -1361,12 +1371,16 @@ def report(record: Mapping[str, Any]) -> str:
         d = s["diff"]
         k = d["works_by_kind"]
         lines.append(
-            f"- **The diff:** {k['new']:,} new works; {k['updated_date']:,} with a changed "
-            f"`updated_date`; {k['title']:,} titles and {k['abstract']:,} abstracts changed; "
-            f"{k['field']:,} with a changed population field; {k['not_returned']:,} not returned."
+            f"- **The diff:** {k['new']:,} new works; {k['title']:,} titles and "
+            f"{k['abstract']:,} abstracts changed; {k['field']:,} with a changed population "
+            f"field; {k['not_returned']:,} not returned."
         )
         lines.append(f"  - by detail: {d['by_detail']}")
         lines.append(f"  - different words, by words changed: {d['different_words_by_size']}")
+        lines.append(
+            f"  - `updated_date` moved for {d['updated_date']:,} works "
+            f"({d['updated_date_only']:,} with no other change); not a change, so no row."
+        )
     if "select" in s:
         c = s["select"]
         lines.append(

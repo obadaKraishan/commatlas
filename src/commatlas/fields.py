@@ -559,7 +559,6 @@ _GOLD = [
 #: The kinds of change of the changes table, with what their detail and values hold.
 CHANGE_KINDS = (
     ("new", "a work the previous version did not have"),
-    ("updated_date", "OpenAlex's updated_date changed (old_value and new_value: the dates)"),
     (
         "field",
         "a field that decides the tagging population changed (detail: type, language, "

@@ -14,7 +14,7 @@ import pyarrow.parquet as pq
 import pytest
 import responses
 
-from commatlas import monthly
+from commatlas import fields, monthly
 from commatlas.cli import main
 from commatlas.codestore import CodeStore, StoreError, input_key, seed
 from commatlas.config import Paths
@@ -79,6 +79,28 @@ def test_text_change_kinds_and_word_counts():
         "removed"
     )
     assert monthly.text_change("1.1.0", "1.0.0", "W1", "title", "same", "same") is None
+
+
+def test_a_new_updated_date_alone_is_not_a_change():
+    def row(wid, updated, **changes):
+        r = {"id": wid, "updated_date": updated, "title": f"Title {wid}", "abstract": "a b c"}
+        r.update({name: None for name in monthly.FIELDS_CHECKED}, excluded=False)
+        r.update(changes)
+        return r
+
+    old = {w: row(w, "2026-11-01") for w in ("W1", "W2", "W3")}
+    new = {
+        "W1": row("W1", "2026-12-01"),  # only its updated_date moved
+        "W2": row("W2", "2026-12-01", abstract="a b d"),  # moved, and a changed abstract
+        "W3": row("W3", "2026-11-01", type="article"),  # a changed field, the same date
+    }
+    rows = monthly.diff_rows("1.1.0", "1.0.0", old, new, {})
+    assert [(r["id"], r["kind"]) for r in rows] == [("W2", "abstract"), ("W3", "field")]
+    assert "updated_date" not in {code for code, _ in fields.CHANGE_KINDS}
+    assert monthly.updated_date_counts(old, new, rows) == {
+        "updated_date": 2,
+        "updated_date_only": 1,
+    }
 
 
 def test_the_store_keeps_one_row_per_work_and_key(tmp_path):
@@ -328,6 +350,8 @@ def test_a_whole_run(world, mocked):
     assert s["merge"]["works"] == 9  # 7 base, W11 and W12 new
     kinds = s["diff"]["works_by_kind"]
     assert kinds["new"] == 2 and kinds["not_returned"] == 2 and kinds["abstract"] == 2
+    assert "updated_date" not in kinds  # W1, W2 and W6 moved; W2 has no other change
+    assert (s["diff"]["updated_date"], s["diff"]["updated_date_only"]) == (3, 1)
     assert s["diff"]["by_detail"]["abstract:removed"] == 1
     assert s["diff"]["different_words_by_size"] == {"abstract:3_to_10": 1}
     assert s["select"]["selected"] == 2
@@ -353,6 +377,9 @@ def test_a_whole_run(world, mocked):
     assert "changes" in manifest["configs"] and manifest["previous_version"] == "1.0.0"
     card = (out / "README.md").read_text()
     assert "Version 1.1.0** updates version 1.0.0" in card
+    assert "A new `updated_date` alone is not a change" in card
+    assert not any(r["kind"] == "updated_date" for r in changes)
+    assert "with a changed `updated_date`" not in card
     assert "zenodo.24564817" in card and "has no Zenodo record of its own" in card
     # the inputs beside the pack, and the release check through the command
     assert (store.releases / "1.1.0-inputs.json").exists()
@@ -369,6 +396,7 @@ def test_a_whole_run(world, mocked):
     assert again.record["stages"] == s
     report = monthly.report(run.record)
     assert "1.1.0" in report and not re.search(r"\bW\d+\b", report)
+    assert "`updated_date` moved for 3 works (1 with no other change); not a change" in report
 
 
 def test_the_cap_leaves_works_pending(world, mocked):

@@ -314,11 +314,13 @@ def update_values(manifest: Mapping[str, Any]) -> dict[str, str]:
         f"- **Version {version}** updates version {prev}. The works published from "
         f"{u['window']['from']} to {u['window']['to']} were pulled again from OpenAlex on "
         f"{u['run_date']} and compared with version {prev}: {_n(d['new'])} new works; "
-        f"{_n(d['updated_date'])} with a changed `updated_date`; {_n(d['title'])} with a changed "
-        f"title and {_n(d['abstract'])} with a changed abstract; {_n(d['field'])} with a changed "
-        f"field of the tagging population; {_n(sum(nr.values()))} not returned "
+        f"{_n(d['title'])} with a changed title and {_n(d['abstract'])} with a changed "
+        f"abstract; {_n(d['field'])} with a changed field of the tagging population; "
+        f"{_n(sum(nr.values()))} not returned "
         f"({', '.join(f'{_n(v)} {k}' for k, v in nr.items())}). Each change is a row of the "
-        f"changes table ({_n(changes_rows)} rows).",
+        f"changes table ({_n(changes_rows)} rows). A new `updated_date` alone is not a change: "
+        "OpenAlex moves it for nearly every record each month, so it has no row; the works "
+        "table holds each work's current one.",
         f"- **Tagged by this update:** {_n(t['works'])} works, {when}: {_n(t['new'])} new, "
         f"{_n(t['changed'])} whose title or abstract changed (their old codes are in the "
         f"changes table) and {_n(t['entered'])} that joined the tagging population{waiting}.",
