@@ -10,7 +10,8 @@ exclusively and never overwritten.
 The gzip stream is flushed after every page, so a stopped harvest leaves a file that reads up
 to its last page. ``latest_manifest`` finds a journal's most recent manifest for a query: a
 re-run skips journals whose latest manifest is complete and harvests the others again, from
-the start, into a new file. ``check_manifest`` checks a finished harvest.
+the start, into a new file. ``check_manifest`` checks a finished harvest. The usage log
+records a page's URL with its cursor masked (``logged_url``), since a cursor encodes a work id.
 """
 
 from __future__ import annotations
@@ -111,6 +112,19 @@ def journal_query(journal: Any, **dates: Any) -> Works:
     if getattr(journal, "by_source", False):
         return works_query_source(journal.openalex_source_id, **dates)
     return works_query(journal.harvest_issns, **dates)
+
+
+#: What the usage log shows for a cursor after the first page: OpenAlex's cursors encode the
+#: last work id of the page before, and the tracked log holds no work id.
+MASKED_CURSOR = "masked"
+
+
+def logged_url(url: str, cursor: str | None) -> str:
+    """The URL as the usage log records it: the first page's ``cursor=*`` as it is, any later
+    cursor masked."""
+    if not cursor or cursor == "*":
+        return url
+    return url.replace(f"cursor={cursor}", f"cursor={MASKED_CURSOR}")
 
 
 def add_params(url: str, **params: Any) -> str:
@@ -281,7 +295,9 @@ def harvest_query(
                     result.stop_reason = f"stopped after max_pages={max_pages}"
                     break
                 url = add_params(query_url, per_page=per_page, cursor=cursor)
-                payload, record = client.get_json(url, purpose=f"harvest {issn_l}")
+                payload, record = client.get_json(
+                    url, purpose=f"harvest {issn_l}", log_url=logged_url(url, cursor)
+                )
                 results = payload.get("results") or []
                 meta = payload.get("meta") or {}
                 for work in results:
