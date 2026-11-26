@@ -157,6 +157,15 @@ The repeatability check shows why codes are kept rather than drawn again: a seco
 same model and set-up changed about 7% of `primary_topic` codes and 10% of `primary_method`
 codes on the gold works (`results/population_v1_repeatability.json`).
 
+**Before S6 switches the rule on (the maintainer, 2026-11-26).** In the live check of
+`rebuild_abstracts.py`, 2 of 10 sampled abstracts had changed within two weeks of the harvest
+(a Wilson 95% interval of 6% to 51%). So, before the first monthly update re-tags anything:
+- about 200 seeded free single-record lookups measure the rate at which abstracts change;
+- the kinds of change are counted without printing any text: spacing or word order only,
+  against different words;
+- if most changes are formatting, the rule hashes a normalized form of the abstract (and the
+  title), so that a formatting change does not re-tag a work.
+
 ## 5. Prevalence
 Prevalence estimates are corrected later with reliacode's prediction-powered inference, its
 next module (from 2026-12-01). Version 1.0.0 does not wait for them (the maintainer,
