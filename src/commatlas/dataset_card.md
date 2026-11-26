@@ -2,7 +2,7 @@
 pretty_name: CommAtlas
 license: other
 license_name: commatlas-per-table
-license_link: LICENSES.md
+license_link: {{license_link}}
 language:
 - en
 tags:
@@ -35,10 +35,10 @@ people's coding of a gold set of 300 works.
 | Every work and its tags, as a spreadsheet | `00_start_here_works.csv` (the whole works table, {{works}} rows) | Excel, SPSS, Stata, R, Python |
 | {{xlsx_need}} | `{{xlsx_file}}` | Excel |
 | What each column means, and every code | `fields.csv` and `codebook.csv` | Excel, any text editor |
-| The full release, typed, for analysis | `works.parquet`, `abstracts.parquet`, `journals.parquet`, `exclusions.parquet`, `reliability.parquet` | R, Python, and most data tools |
-| The same tables as text | `works.csv.gz`, `abstracts.csv.gz`, `journals.csv.gz`, `exclusions.csv.gz`, `reliability.csv.gz` | anything that reads CSV (unzip first if your tool needs it) |
+| The full release, typed, for analysis | {{parquet_files}} | R, Python, and most data tools |
+| The same tables as text | {{csv_files}} | anything that reads CSV (unzip first if your tool needs it) |
 | Abstracts under an open license | `abstracts.parquet` or `abstracts.csv.gz` ({{abstracts}} works) | R, Python, Excel |
-| The other abstracts, or the SJR columns | `rebuild_abstracts.py`, `rebuild_sjr.py` (your own OpenAlex key, your own SCImago download) | Python 3 |
+{{gold_need_row}}| The other abstracts, or the SJR columns | `rebuild_abstracts.py`, `rebuild_sjr.py` (your own OpenAlex key, your own SCImago download) | Python 3 |
 
 Parquet is a compressed table format that keeps each column's type (numbers, dates, lists),
 which R, Python and most data tools read directly; a CSV file holds the same rows as text.
@@ -82,7 +82,7 @@ d = works.merge(
 ```
 
 On Hugging Face, `datasets.load_dataset("{{dataset}}", "works")` loads the works table;
-`abstracts`, `journals`, `exclusions` and `reliability` are its other configurations.
+{{other_configs}} are its other configurations.
 
 ## Summary
 - **What it is:** the bibliographic record of a reviewed list of communication journals, for
@@ -115,7 +115,7 @@ On Hugging Face, `datasets.load_dataset("{{dataset}}", "works")` loads the works
 | **journals**: every row of the journal list, included or not ({{journals_included}} included) | {{journals}} |
 | **exclusions**: works that OpenAlex attributes to a listed journal but that are not its items | {{exclusions}} |
 | **reliability**: one row per tag scored on the gold set, released or not | {{reliability}} |
-
+{{gold_contents_row}}
 The works by type: {{by_type}}.
 
 **The exclusions.** OpenAlex attributes to the source of the *Journal of Media Literacy
@@ -169,6 +169,8 @@ works by either side gets no alpha and is not validated.
 
 The table `reliability` holds these figures and the tags not released, with Cohen's kappa and
 the repeatability beside them.
+
+{{gold_sentence}}
 
 ## Tags not released
 The model codes every variable of the codebook, since its prompt is frozen. These tags are in
@@ -233,7 +235,7 @@ after creation." The texts are abstracts from published journals, not participan
 |---|---|
 | The OpenAlex fields of every table, the journals table and the exclusions | CC0 1.0 (OpenAlex releases its data under CC0) |
 | The works table as a whole, with CommAtlas's tags and how they were made | CC BY 4.0 |
-| The reliability table, `fields.csv`, `codebook.csv` and this card | CC BY 4.0 |
+| {{ccby_tables}}, `fields.csv`, `codebook.csv` and this card | CC BY 4.0 |
 | Each abstract's text | the row's own license: `cc-by`, `cc-by-sa` (share-alike: an adaptation is shared under the same terms) or `public-domain`, as OpenAlex gives it for the version of record; never relicensed |
 | `rebuild_abstracts.py` and `rebuild_sjr.py` | Apache-2.0 |
 
@@ -265,7 +267,10 @@ work with an abstract.
   same way, checks it against `abstract_sha256`, and reports how many matched, changed or are
   missing. The texts go only to a local file you name.
   `python rebuild_abstracts.py --works works.csv.gz --abstracts abstracts.csv.gz --out my_abstracts.csv.gz`
-  (set `OPENALEX_API_KEY` first; `--limit 100` tries a few).
+  (set `OPENALEX_API_KEY` first; `--limit 100` tries a few). OpenAlex updates its records
+  over time, abstracts included, so the script can report some works as "changed": the
+  abstract it rebuilds today differs from the one this version holds and its tags were made
+  from (`abstract_sha256`).
 - `rebuild_sjr.py` adds each journal's SJR quartile, rank and edition, by ISSN, from an export
   you download yourself from scimagojr.com (Journal Rankings, Social Sciences, Communication,
   Download data). It checks the file's SHA-256 against the {{sjr_edition}} edition's
@@ -331,3 +336,9 @@ works, not people.
 While the code repository is private, questions, corrections and removal requests go to the
 **Community** tab of this dataset on Hugging Face. When the repository
 (github.com/obadaKraishan/commatlas) is public, its issue forms join as a second route.
+
+**What a removal reaches.** At its public release, this version's tables under CC0 and CC BY
+are also deposited on Zenodo, whose record carries the DOI above; the abstracts, which keep
+their own licenses, are not. Thirty days after a Zenodo record is published it is permanent:
+its files can no longer be changed or deleted. A removal is applied to this dataset on Hugging
+Face, to its copy on Kaggle and to every later version.
