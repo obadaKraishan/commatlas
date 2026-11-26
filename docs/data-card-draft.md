@@ -238,7 +238,10 @@ abstract.
 - **The maintainer's look** (2026-11-26): the card to its last heading, the file list, the
   "Start here" table and the six viewers: "looks good". No change was needed.
 - **Next, the public session:** the DOI reserved on Zenodo's form and put in the citation, the
-  `DRAFT` mark off, a rebuild and check, the card uploaded, then public; then Kaggle.
+  `DRAFT` mark off, and one more sentence in "What a removal reaches" (the maintainer,
+  2026-11-26): earlier versions keep what they held, and on a request for removal from every
+  version, the dataset and its Kaggle copy are created again without it, as for CommonsWire and
+  WarnText. Then a rebuild and check, the card uploaded, then public; then Kaggle.
 
 ## What each record holds
 
