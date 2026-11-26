@@ -6,6 +6,24 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed (the card before the private upload, 2026-11-26)
+- **The card's `license_link`** is the https address of `LICENSES.md` on the dataset
+  (`https://huggingface.co/datasets/obadakr/commatlas/blob/main/LICENSES.md`). The Hub takes a
+  bare file name only for `LICENSE` or `LICENSE.md`, and its validator refuses any other
+  ("must be a valid https URL"). The card's check requires the address and the file.
+- **The card and `LICENSES.md` follow the configurations.** With the gold table switched on
+  (`release build --with-gold`), they list its files, give it a row in "Start here" and in
+  "Contents and counts", a paragraph in "Reliability" and a license row (CC BY 4.0, its `id`
+  CC0). With it off, the card says the gold codes are not part of the release.
+- **The card says what a removal reaches** (the Zenodo record, deposited at the public
+  release, is permanent 30 days after publication; a removal applies to Hugging Face, Kaggle and
+  every later version), and that OpenAlex updates abstracts over time, so
+  `rebuild_abstracts.py` can report some works as "changed". The DOI note names the Zenodo
+  record as the DOI's source.
+- **The workbook has one fixed time** (its zip entries and core properties, the harvest's
+  first day; `access.fix_times`), so the same table always gives the same bytes.
+- **README:** the AI-use section is removed.
+
 ### Added (the release pack of version 1.0.0, 2026-11-25; nothing published)
 - **`commatlas release build`** (`src/commatlas/pack.py`, `fields.py`, `access.py`): the pack in
   `data/release/VERSION/` (gitignored), from the internal tables:
