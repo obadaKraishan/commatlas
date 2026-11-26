@@ -1,0 +1,12 @@
+{
+  "what": "the live check of rebuild_abstracts.py: free single-record lookups, logged",
+  "works_whose_abstract_does_not_ship": 229759,
+  "drawn": 10,
+  "seed": 20261125,
+  "counts": {
+    "matched": 8,
+    "changed": 2,
+    "missing": 0,
+    "failed": 0
+  }
+}
