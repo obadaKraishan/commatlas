@@ -2,7 +2,7 @@
 pretty_name: CommAtlas
 license: other
 license_name: commatlas-per-table
-license_link: LICENSES.md
+license_link: {{license_link}}
 language:
 - en
 tags:

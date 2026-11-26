@@ -29,7 +29,10 @@ LICENSES_TEMPLATE = Path(__file__).with_name("licenses_pack.md")
 CONFIGS = ("works", "abstracts", "journals", "exclusions", "reliability")
 SJR_SHA256_2025 = "e7259e6e553e554bea12cb64858e585fd1da4f8ce96946cf634345b36647fc26"
 LICENSE_NAME = "commatlas-per-table"
-LICENSE_LINK = "LICENSES.md"
+#: The Hub takes a bare file name in ``license_link`` only for ``LICENSE`` or ``LICENSE.md``;
+#: any other file must be given by its https address on the dataset.
+LICENSE_FILE = "LICENSES.md"
+LICENSE_LINK = f"{citation.URL}/blob/main/{LICENSE_FILE}"
 HEADINGS = (
     "Start here",
     "Summary",
@@ -194,6 +197,7 @@ def values(manifest: Mapping[str, Any], reliability: Sequence[Mapping[str, Any]]
         "tag_version": manifest["tag_version"],
         "harvest": manifest["harvest"],
         "dataset": citation.DATASET,
+        "license_link": LICENSE_LINK,
         "size_category": size_category(w["works"]),
         "configs": configs_yaml(manifest["configs"]),
         "works": _n(w["works"]),
@@ -320,8 +324,10 @@ def card_problems(text: str, manifest: Mapping[str, Any], pack_files: Sequence[s
         out.append("README.md: license must be 'other' (the tables carry several licenses)")
     if head.get("license_name") != LICENSE_NAME:
         out.append(f"README.md: license_name must be {LICENSE_NAME}")
-    if head.get("license_link") != LICENSE_LINK or LICENSE_LINK not in pack_files:
-        out.append(f"README.md: license_link must be {LICENSE_LINK}, a file of the pack")
+    if head.get("license_link") != LICENSE_LINK:
+        out.append(f"README.md: license_link must be {LICENSE_LINK} (an https address)")
+    if LICENSE_FILE not in pack_files:
+        out.append(f"README.md: license_link points at {LICENSE_FILE}, which is not in the pack")
     rows = manifest["facts"]["works"]["works"]
     if head.get("size_categories") != [size_category(rows)]:
         out.append(f"README.md: size_categories must be {size_category(rows)}")

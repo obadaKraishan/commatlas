@@ -161,6 +161,12 @@ def test_the_card_rules(mini):
     text = (out / "README.md").read_text(encoding="utf-8")
     files = [f["path"] for f in manifest["files"]]
     assert card.card_problems(text, manifest, files) == []
+    link = card.front_matter(text)["license_link"]
+    assert link == "https://huggingface.co/datasets/obadakr/commatlas/blob/main/LICENSES.md"
+    relative = text.replace(f"license_link: {link}", "license_link: LICENSES.md")
+    assert any("https address" in p for p in card.card_problems(relative, manifest, files))
+    unlisted = [f for f in files if f != "LICENSES.md"]
+    assert any("not in the pack" in p for p in card.card_problems(text, manifest, unlisted))
     bad = text.replace("path: works.parquet", "path: works.csv.gz")
     assert any("not Parquet" in p for p in card.card_problems(bad, manifest, files))
     assert any(
