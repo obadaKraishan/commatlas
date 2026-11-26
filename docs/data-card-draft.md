@@ -219,10 +219,13 @@ abstract.
 - **The license link** is the https address of `LICENSES.md` on the dataset. The Hub's
   validator refused the relative link ("`license_link` must be a valid https URL") and passes
   the address.
-- **New in the card:** what a removal reaches (the Zenodo record, deposited at the public
-  release, is permanent 30 days after publication; a removal applies to Hugging Face, Kaggle
-  and every later version), and that OpenAlex updates abstracts, so `rebuild_abstracts.py` can
-  report some works as "changed".
+- **New in the card:** what a removal reaches (a removal applies to Hugging Face, Kaggle and
+  every later version; the Zenodo record, deposited at the public release, can have its files
+  corrected for 30 days after publication, and after that Zenodo changes them only in justified
+  cases, such as copyright infringement or exposure of personal data, through its support), and
+  that OpenAlex updates abstracts, so `rebuild_abstracts.py` can report some works as
+  "changed". The card first said the record was permanent after 30 days; Zenodo's help page
+  "Manage files" corrected that at the public release.
 - **Rebuilt from `main`** and compared with the S5a pack file by file: every table, the
   start-here CSV, `codebook.csv` and the scripts are byte-equal; the gold files equal the ones
   built beside the S5a pack; the differences are the card, `LICENSES.md` (the gold row),

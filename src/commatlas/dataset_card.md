@@ -337,9 +337,12 @@ While the code repository is private, questions, corrections and removal request
 
 **What a removal reaches.** At its public release, this version's tables under CC0 and CC BY
 are also deposited on Zenodo, whose record carries the DOI above; the abstracts, which keep
-their own licenses, are not. Thirty days after a Zenodo record is published it is permanent:
-its files can no longer be changed or deleted. A removal is applied to this dataset on Hugging
-Face, to its copy on Kaggle and to every later version. Earlier versions on Hugging Face keep
-what they held. On a request for removal from every version, the dataset on Hugging Face and
-its copy on Kaggle are created again without it. The Zenodo record, which holds no abstracts,
-stays as published once its first 30 days have passed.
+their own licenses, are not. For 30 days after publication, the record's files can still be
+corrected; after that, Zenodo changes them only in justified cases, such as copyright
+infringement or exposure of personal data, through its support. A removal is applied to this
+dataset on Hugging Face, to its copy on Kaggle and to every later version. Earlier versions on
+Hugging Face keep what they held. On a request for removal from every version, the dataset on
+Hugging Face and its copy on Kaggle are created again without it. The Zenodo record, which
+holds no abstracts, is corrected too during its first 30 days; after that, a request about
+copyright or personal data is passed to Zenodo's support, and the record otherwise stays as
+published.

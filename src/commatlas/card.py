@@ -415,6 +415,9 @@ def card_problems(text: str, manifest: Mapping[str, Any], pack_files: Sequence[s
         out.append("README.md: the DOI is still the placeholder")
     elif citation.doi_url() not in text:
         out.append(f"README.md: the DOI {citation.doi_url()} is missing")
+    versions = citation.versions_line(manifest["version"])
+    if versions and versions not in text:
+        out.append("README.md: the line with the DOI of all versions is missing")
     found = [h for h in hfpage.card_headings(text) if h in HEADINGS]
     if found != list(HEADINGS):
         out.append("README.md: the headings are not the card's, in order")

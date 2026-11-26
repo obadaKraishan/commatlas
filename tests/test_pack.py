@@ -213,9 +213,14 @@ def test_the_card_says_what_a_removal_reaches_and_that_abstracts_change(mini):
     paths, inputs = mini
     pack.build(paths, inputs=inputs, log=lambda *_: None)
     text = (pack.release_dir(paths.data) / "README.md").read_text(encoding="utf-8")
-    corrections = text.split("## Contact and corrections", 1)[1]
-    assert "Thirty days after a Zenodo record is published it is permanent" in corrections
-    assert "Hugging\nFace, to its copy on Kaggle and to every later version" in corrections
+    corrections = " ".join(text.split("## Contact and corrections", 1)[1].split())
+    assert (
+        "For 30 days after publication, the record's files can still be corrected; after that, "
+        "Zenodo changes them only in justified cases, such as copyright infringement or exposure "
+        "of personal data, through its support." in corrections
+    )
+    assert "permanent" not in corrections
+    assert "Hugging Face, to its copy on Kaggle and to every later version" in corrections
     abstracts = text.split("## Abstracts and the rebuild scripts", 1)[1].split("\n## ", 1)[0]
     assert 'can report some works as "changed"' in abstracts
     assert "The DOI is that of version 1.0.0's Zenodo record." in text
@@ -257,13 +262,22 @@ def test_the_final_card_carries_the_doi_and_no_draft_mark(mini, monkeypatch):
     assert "**DRAFT.**" not in text and citation.DOI_PLACEHOLDER not in text
     assert citation.doi_url() in text and "[Data set]. Zenodo. https://doi.org/" in text
     assert f"monthly updates are on Hugging Face: {citation.URL}." in text
-    assert ("All versions:" in text) == (citation.CONCEPT_DOI is not None)
-    assert text.rstrip().endswith(
-        "The Zenodo record, which holds no abstracts,\nstays as published once its first 30 days "
-        "have passed."
+    assert citation.CONCEPT_DOI.startswith("10.5281/zenodo.")
+    assert citation.CONCEPT_DOI != citation.DOI
+    flat = " ".join(text.split())
+    assert (
+        f"Cite the version you used. Version 1.0.0: https://doi.org/{citation.DOI}. "
+        f"All versions: https://doi.org/{citation.CONCEPT_DOI}." in flat
     )
-    assert "Earlier versions on Hugging Face keep\nwhat they held." in text
+    assert flat.endswith(
+        "The Zenodo record, which holds no abstracts, is corrected too during its first 30 days; "
+        "after that, a request about copyright or personal data is passed to Zenodo's support, "
+        "and the record otherwise stays as published."
+    )
+    assert "Earlier versions on Hugging Face keep what they held." in flat
     assert card.card_problems(text, manifest, files) == []
+    no_versions = text.replace(citation.versions_line("1.0.0"), "")
+    assert any("all versions" in p for p in card.card_problems(no_versions, manifest, files))
     drafted = text + "\n**DRAFT.**\n"
     assert any("DRAFT mark" in p for p in card.card_problems(drafted, manifest, files))
 
