@@ -19,6 +19,7 @@ import csv
 import gzip
 import io
 import random
+import re
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from datetime import date, datetime
 from pathlib import Path
@@ -36,6 +37,8 @@ XLSX_LIMIT_BYTES = 100_000_000
 SAMPLE_ROWS = 1_000
 SAMPLE_SEED = 20261125
 BATCH = 50_000
+#: The workbook's one time (its zip entries and core properties): the harvest's first day.
+XLSX_STAMP = datetime(2026, 11, 11)
 
 
 def flat(value: Any) -> str:
@@ -144,9 +147,11 @@ def write_xlsx(
     *,
     indices: Iterable[int] | None = None,
     table: str = "works",
+    stamp: datetime = XLSX_STAMP,
 ) -> int:
     """The works workbook: a Read me sheet, the data (all rows, or ``indices`` only) and a
-    Fields sheet. Lists are joined with "; ", and an empty cell stays empty. Returns its rows."""
+    Fields sheet. Lists are joined with "; ", and an empty cell stays empty. Its times are all
+    ``stamp``, so the same table always gives the same bytes. Returns its rows."""
     from openpyxl import Workbook
 
     wb = Workbook(write_only=True)
@@ -172,7 +177,37 @@ def write_xlsx(
     for r in field_rows:
         info.append([r[k] for k in keys])
     wb.save(out)
+    fix_times(out, stamp)
     return n
+
+
+_CORE_DATE = re.compile(rb"(<dcterms:(created|modified)\b[^>]*>)[^<]*(</dcterms:\2>)")
+
+
+def fix_times(path: Path, stamp: datetime) -> None:
+    """Rewrite a workbook with one fixed time: every zip entry's, and the created and modified
+    dates of its core properties, which openpyxl sets to the time of the build. The entries are
+    copied in order as streams, so a large sheet never sits in memory."""
+    import shutil
+    import zipfile
+
+    path = Path(path)
+    iso = stamp.strftime("%Y-%m-%dT%H:%M:%SZ").encode()
+    when = stamp.timetuple()[:6]
+    tmp = path.with_name(path.name + ".tmp")
+    with zipfile.ZipFile(path) as src, zipfile.ZipFile(tmp, "w") as dst:
+        for info in src.infolist():
+            fixed = zipfile.ZipInfo(info.filename, date_time=when)
+            fixed.compress_type = info.compress_type
+            fixed.external_attr = info.external_attr
+            if info.filename == "docProps/core.xml":
+                data = _CORE_DATE.sub(lambda m: m.group(1) + iso + m.group(3), src.read(info))
+                dst.writestr(fixed, data)
+                continue
+            fixed.file_size = info.file_size
+            with src.open(info) as r, dst.open(fixed, "w") as w:
+                shutil.copyfileobj(r, w, 1 << 20)
+    tmp.replace(path)
 
 
 def xlsx_data_problems(

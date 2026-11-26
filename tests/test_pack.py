@@ -219,3 +219,25 @@ def test_the_card_says_what_a_removal_reaches_and_that_abstracts_change(mini):
     abstracts = text.split("## Abstracts and the rebuild scripts", 1)[1].split("\n## ", 1)[0]
     assert 'can report some works as "changed"' in abstracts
     assert "comes from its Zenodo record" in text
+
+
+def test_the_workbook_has_one_fixed_time_so_the_same_table_gives_the_same_bytes(mini, tmp_path):
+    import zipfile
+
+    paths, inputs = mini
+    pack.build(paths, inputs=inputs, xlsx_limit=10**9, log=lambda *_: None)
+    works = pack.release_dir(paths.data) / "works.parquet"
+    rows = fields.rows(("works",))
+    first, second = tmp_path / "a.xlsx", tmp_path / "b.xlsx"
+    access.write_xlsx(works, first, ["Read me"], rows)
+    access.write_xlsx(works, second, ["Read me"], rows, stamp=access.XLSX_STAMP)
+    assert first.read_bytes() == second.read_bytes()
+    with zipfile.ZipFile(first) as z:
+        assert {i.date_time for i in z.infolist()} == {(2026, 11, 11, 0, 0, 0)}
+        core = z.read("docProps/core.xml").decode()
+        assert core.count("2026-11-11T00:00:00Z") == 2
+        assert z.testzip() is None
+    other = tmp_path / "c.xlsx"
+    access.write_xlsx(works, other, ["Read me"], rows, stamp=access.datetime(2027, 1, 2))
+    assert other.read_bytes() != first.read_bytes()
+    assert access.xlsx_data_problems(first, works, None) == []
