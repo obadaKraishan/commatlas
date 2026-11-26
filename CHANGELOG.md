@@ -6,6 +6,19 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed (the DOI of all versions, 2026-11-26)
+- **The concept DOI:** `citation.CONCEPT_DOI` is `10.5281/zenodo.24564817`, which Zenodo gave
+  when it published version 1.0.0's record (`10.5281/zenodo.24564818`). The card's "How to
+  cite", and so the Kaggle description, now ends with "Cite the version you used. Version
+  1.0.0: … All versions: …", and the card's check requires that line.
+- **What Zenodo allows, corrected.** "What a removal reaches" said that a Zenodo record is
+  permanent 30 days after publication. Zenodo's help page "Manage files" says that the owner
+  can edit a published record's files for 30 days, and that after that Zenodo changes files
+  only in justified cases, such as copyright infringement or exposure of personal data, through
+  its support. The card now says so, and that after the 30 days a request about copyright or
+  personal data is passed to Zenodo's support. This replaces "permanent" in the two entries
+  below.
+
 ### Changed (the final card of 1.0.0, 2026-11-26)
 - **The DOI:** `citation.DOI` is version 1.0.0's DOI, reserved on Zenodo, and the publisher in
   the APA citation and the BibTeX entry is Zenodo. The card says that the working copy and the
