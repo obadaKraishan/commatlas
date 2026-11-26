@@ -7,6 +7,10 @@ data/raw
 data/interim/
 # The release pack (works, abstracts, tags) and its Kaggle folder: built locally, never tracked
 data/release/
+# The monthly update's store (state, base copy, codes store, runs, packs): a symlink to the
+# data drive, like data/raw
+data/monthly/
+data/monthly
 # Third-party downloads (the SCImago SJR export). Only the derived journal list is committed.
 data/external/
 

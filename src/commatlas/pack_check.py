@@ -19,7 +19,12 @@
 - **the tags not released** are columns of no table and no CSV or workbook;
 - **every CSV equals its Parquet table,** row for row, and so does the workbook's data sheet;
 - **the texts** (card, licenses, field list, codebook, scripts, manifest) hold no internal
-  number, local path or raw HTML tag, and **the card passes** ``card.card_problems``.
+  number, local path or raw HTML tag, and **the card passes** ``card.card_problems``;
+- **a monthly version** (from the second on): the changes table is there exactly when there
+  is a previous version; every changes row names a work of the works or exclusions table, its
+  version and the previous one; a retagged work is tagged and every retagged or untagged row
+  carries every old code; the works whose tags are pending are exactly the inputs' list; each
+  record status is known, and ``merged_into`` is filled exactly for a merged record.
 
 Messages name tables, files, columns and counts only: never an id, a title or an abstract.
 """
@@ -177,8 +182,10 @@ def check(pack_dir: Path, inputs: Inputs) -> tuple[list[str], dict[str, Any]]:
         tables[name] = pq.read_table(path)
     if "gold" not in configs and (pack_dir / "gold.parquet").exists():
         fail.append("gold.parquet is in the pack, but the gold table is switched off")
-    if set(configs) - {"gold"} != set(card.CONFIGS):
+    if set(configs) - {"gold", card.CHANGES} != set(card.CONFIGS):
         fail.append(f"the configurations are {configs}")
+    if (card.CHANGES in configs) != (manifest.get("previous_version") is not None):
+        fail.append("the changes table must be there exactly when there is a previous version")
     if fail and not tables:
         return fail, measured
 
@@ -282,6 +289,51 @@ def check(pack_dir: Path, inputs: Inputs) -> tuple[list[str], dict[str, Any]]:
     measured["works"] = works.num_rows
     measured["tagged"] = tagged.num_rows
     measured["topics_present"] = {t: topics[t] for t in fields.RELEASED_TOPICS}
+
+    # -- a monthly version: pending tags, record status, the changes table
+    pending = {
+        i
+        for i, r in zip(works.column("id").to_pylist(), reasons, strict=True)
+        if "tags_pending" in (r or [])
+    }
+    if pending != inputs.pending_ids():
+        fail.append("works: the works whose tags are pending are not the inputs' list")
+    measured["tags_pending"] = len(pending)
+    statuses = {code for code, _ in fields.RECORD_STATUSES}
+    status = works.column("record_status").to_pylist()
+    if set(status) - statuses:
+        fail.append("works: a record_status that is not known")
+    merged_into = works.column("merged_into").to_pylist()
+    if any((s == "merged") != (m is not None) for s, m in zip(status, merged_into, strict=True)):
+        fail.append("works: merged_into must be filled exactly for a merged record")
+    measured["record_status"] = dict(Counter(status))
+    if card.CHANGES in tables:
+        changes = tables[card.CHANGES]
+        known = set(work_ids) | released_out
+        if set(changes.column("id").to_pylist()) - known:
+            fail.append("changes: a row names a work that is in neither works nor exclusions")
+        if set(changes.column("version").to_pylist()) - {manifest["version"]}:
+            fail.append("changes: a row of another version")
+        if set(changes.column("previous_version").to_pylist()) - {manifest["previous_version"]}:
+            fail.append("changes: a row compared with another version")
+        kinds = changes.column("kind").to_pylist()
+        old = [f"old_{t}" for t in fields.RELEASED_TAGS]
+        for i, k in enumerate(kinds):
+            if k in ("retagged", "untagged"):
+                if any(changes[c][i].as_py() is None for c in old):
+                    fail.append(f"changes: a {k} row lacks an old code")
+                    break
+            elif any(changes[c][i].as_py() is not None for c in old):
+                fail.append(f"changes: a {k} row carries old codes")
+                break
+        retagged = {
+            i
+            for i, k in zip(changes.column("id").to_pylist(), kinds, strict=True)
+            if k == "retagged"
+        }
+        if not retagged <= set(tagged.column("id").to_pylist()):
+            fail.append("changes: a retagged work is not tagged")
+        measured["changes"] = dict(Counter(kinds))
 
     # -- no SJR value
     for name, table in tables.items():
