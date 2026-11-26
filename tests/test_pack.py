@@ -1,0 +1,171 @@
+"""The release pack: its tables, built from invented internal tables, and the release check.
+
+Every work, title and abstract here is invented. The tag figures come from the tracked
+results files (figures only)."""
+
+from __future__ import annotations
+
+import gzip
+import json
+from datetime import date
+from pathlib import Path
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+import pytest
+
+from commatlas import access, card, fields, pack, pack_check
+from release_data import internal_work, journal, tag
+
+# -- unit tests ---------------------------------------------------------------------------------
+
+
+def test_untagged_reasons_are_every_reason_in_order():
+    w = internal_work(
+        "W1", type="editorial", journal_tag_scope="no", tag_language="fr", has_abstract=False
+    )
+    assert pack.untagged_reasons(w) == [code for code, _ in fields.UNTAGGED_REASONS]
+    assert pack.untagged_reasons(internal_work("W2")) == []
+
+
+def test_an_untagged_work_has_every_tag_cell_empty_never_zero():
+    row = pack.work_row(internal_work("W3", type="book-review"), None, set())
+    assert row["tagged"] == 0 and row["untagged_reasons"] == ["type_not_article_or_review"]
+    assert all(row[name] is None for name in fields.RELEASED_TAGS)
+    assert row["tag_model"] is None and row["in_gold_set"] == 0
+    assert "abstract" not in row and "journal_sjr_quartile" not in row
+
+
+def test_a_tagged_work_has_flags_and_topics_in_zero_and_one():
+    row = pack.work_row(internal_work("W1"), tag("W1"), {"W1"})
+    assert row["tagged"] == 1 and row["untagged_reasons"] == [] and row["in_gold_set"] == 1
+    assert row["method_survey"] == 1 and row["method_experiment"] == 0
+    assert row["topic_political"] == 1 and row["topic_journalism"] == 1
+    assert row["topic_health"] == 0
+    assert row["openalex_topic"] == "An OpenAlex topic" and row["primary_topic"] == "political"
+    assert row["harvest_date"] == date(2026, 11, 11) and row["is_oa"] == 0
+    assert set(row) == set(fields.names("works"))
+
+
+def test_tags_and_the_population_must_agree():
+    with pytest.raises(pack.PackError, match="has no tags"):
+        pack.work_row(internal_work("W1"), None, set())
+    with pytest.raises(pack.PackError, match="outside"):
+        pack.work_row(internal_work("W3", type="erratum"), tag("W3"), set())
+    with pytest.raises(pack.PackError, match="missing code"):
+        pack.work_row(internal_work("W1"), tag("W1", missing_variables=["empirical"]), set())
+    with pytest.raises(pack.PackError, match="not present or absent"):
+        pack.flag("maybe")
+
+
+def test_the_journal_reasons_carry_no_internal_number_and_cite_scimago():
+    j = journal("Journal B", "0360-3989", "S2")
+    assert pack.SCIMAGO_CITATION in pack.inclusion_reason(j)
+    row = pack.journal_row(j)
+    assert "sjr_rank" not in row and "sjr_quartile" not in row and "reason" not in row
+    assert "7" not in json.dumps({k: v for k, v in row.items() if k != "inclusion_reason"})
+    text = "speech science (maintainer decision, P15 D1, 2026-11-11)"
+    assert pack.scope_reason(text) == "speech science (the maintainer's decision, 2026-11-11)"
+    assert "1%" in pack.scope_reason("maintainer review 2026-11-11")
+    with pytest.raises(pack.PackError):
+        pack.scope_reason("left by P99")
+
+
+def test_only_open_abstracts_ship_and_their_hash_is_checked():
+    assert pack.abstract_row(internal_work("W2")) is None
+    w = internal_work("W1", license_group="open", primary_license="cc-by")
+    assert pack.abstract_row(w)["license"] == "cc-by"
+    with pytest.raises(pack.PackError, match="abstract_sha256"):
+        pack.abstract_row({**w, "abstract_sha256": "0" * 64})
+
+
+def test_the_gold_rows_hold_released_tags_only_and_empty_where_coders_differ():
+    cells = {("W2", "primary_topic"): "health", ("W2", "method_survey"): None}
+    (row,) = pack.gold_rows(["W2"], cells)
+    assert row["primary_topic"] == "health" and row["method_survey"] is None
+    assert set(row) == set(fields.names("gold"))
+    assert not set(row) & set(fields.NOT_RELEASED)
+
+
+def test_the_flat_form_and_the_csv_round_trip(tmp_path: Path):
+    assert access.flat(None) == "" and access.flat([]) == "" and access.flat(["a", "b"]) == "a; b"
+    assert access.flat(date(2020, 1, 2)) == "2020-01-02" and access.flat(0) == "0"
+    t = pa.table({"id": ["W1", "W2"], "n": pa.array([1, None], pa.int8())})
+    pq.write_table(t, tmp_path / "t.parquet")
+    access.write_csv(tmp_path / "t.parquet", tmp_path / "t.csv.gz", gz=True)
+    assert access.csv_problems(tmp_path / "t.parquet", tmp_path / "t.csv.gz") == []
+    with gzip.open(tmp_path / "t.csv.gz", "rt") as handle:
+        assert handle.read() == "id,n\nW1,1\nW2,\n"
+    (tmp_path / "bad.csv").write_text("id,n\nW1,1\nW2,0\n")
+    assert access.csv_problems(tmp_path / "t.parquet", tmp_path / "bad.csv")
+    assert access.excel_problems(2_000_000, 40_000) and not access.excel_problems(10, 10)
+
+
+def test_sjr_values_in_cells_are_found():
+    t = pa.table({"reason": ["in the category, Q2, rank 14 of 499", None], "title": ["Q1", "x"]})
+    problems = pack_check.sjr_cell_problems("journals", t)
+    assert any("reason" in p for p in problems) and not any("title" in p for p in problems)
+    t2 = pa.table({"title": ["the SJR quartile Q3 of a journal"]})
+    assert pack_check.sjr_cell_problems("works", t2)
+    assert pack_check.sjr_cell_problems("x", pa.table({"sjr_rank": ["1"]}))
+
+
+# -- end to end ---------------------------------------------------------------------------------
+
+
+def test_build_then_check_passes_and_the_workbook_becomes_a_sample(mini, capsys):
+    paths, inputs = mini
+    manifest = pack.build(paths, inputs=inputs, xlsx_limit=10**9, log=lambda *_: None)
+    out = pack.release_dir(paths.data)
+    assert manifest["xlsx"]["whole"] and (out / pack.START_HERE_XLSX).exists()
+    works = pq.read_table(out / "works.parquet")
+    ids = works.column("id").to_pylist()
+    assert ids == ["W1", "W10", "W2", "W3", "W4", "W5", "W6", "W8", "W9"]
+    assert works.column("tagged").to_pylist() == [1, 0, 1, 0, 0, 0, 0, 0, 0]
+    assert pq.read_table(out / "abstracts.parquet").column("id").to_pylist() == ["W1", "W8"]
+    assert manifest["facts"]["abstracts_left_out_for_sjr"] == 1
+    assert not (out / "gold.parquet").exists()
+    assert (pack.gold_dir(paths.data) / "gold.parquet").exists()
+    assert manifest["files"][0]["path"] == pack.START_HERE_CSV
+    failures, measured = pack_check.check(out, inputs)
+    assert failures == [], failures
+    assert measured["tagged"] == 2
+    card_text = (out / "README.md").read_text(encoding="utf-8")
+    assert card_text.count("## Start here") == 1 and not card._PLACEHOLDER.search(card_text)
+
+    # past the limit, the workbook is a sample named so, and the pack still passes
+    manifest = pack.build(paths, inputs=inputs, xlsx_limit=1, log=lambda *_: None)
+    assert not manifest["xlsx"]["whole"] and (out / pack.START_HERE_SAMPLE).exists()
+    assert not (out / pack.START_HERE_XLSX).exists()
+    assert pack_check.check(out, inputs)[0] == []
+
+
+def test_the_check_finds_what_breaks_the_rules(mini):
+    paths, inputs = mini
+    pack.build(paths, inputs=inputs, log=lambda *_: None)
+    out = pack.release_dir(paths.data)
+    (out / "stray.txt").write_text("x")
+    readme = out / "README.md"
+    readme.write_text(readme.read_text().replace("**DRAFT.**", "<b>final</b>"))
+    failures, _ = pack_check.check(out, inputs)
+    text = "\n".join(failures)
+    assert "stray.txt: in the folder but not in the manifest" in text
+    assert "README.md: its size or SHA-256 differs" in text
+    assert "DRAFT mark is missing" in text and "HTML tag" in text
+
+
+def test_the_card_rules(mini):
+    paths, inputs = mini
+    manifest = pack.build(paths, inputs=inputs, log=lambda *_: None)
+    out = pack.release_dir(paths.data)
+    text = (out / "README.md").read_text(encoding="utf-8")
+    files = [f["path"] for f in manifest["files"]]
+    assert card.card_problems(text, manifest, files) == []
+    bad = text.replace("path: works.parquet", "path: works.csv.gz")
+    assert any("not Parquet" in p for p in card.card_problems(bad, manifest, files))
+    assert any(
+        "internal number" in p for p in card.card_problems(text + "\nSee P100.\n", manifest, files)
+    )
+    assert any("quartile" in p for p in card.card_problems(text + "\nIt is Q1.\n", manifest, files))
+    with pytest.raises(KeyError):
+        card.fill("{{nothing}}", {})

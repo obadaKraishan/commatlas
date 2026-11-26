@@ -1,0 +1,564 @@
+"""Every column of every table of the release: its type, meaning, allowed values and license.
+
+This one catalogue gives the release tables their Arrow schemas (``schema``), ``fields.csv``
+(``rows``) and the field lists of the card. A column is added or renamed here, nowhere else.
+
+Licenses (``LICENSES.md`` in the pack says the same):
+- **CC0 1.0** for what comes from OpenAlex, and for the journal list's own columns, the
+  exclusions and the harvest's bookkeeping (as ``docs/licenses.md`` records for the list).
+- **CC BY 4.0** for what CommAtlas adds by its own work: the tags and how they were made, the
+  language check, the gold set, the reliability table, ``fields.csv`` and ``codebook.csv``.
+- **The row's own license** for an abstract's text: the license OpenAlex gives for the work's
+  primary location, in the row's ``license`` column.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import pyarrow as pa
+
+CC0 = "CC0-1.0"
+CC_BY = "CC-BY-4.0"
+ROW_LICENSE = "the row's own license (its license column)"
+
+#: The six tables of the release; ``gold`` is built but off unless the maintainer switches it
+#: on.
+TABLES = ("works", "abstracts", "journals", "exclusions", "reliability", "gold")
+TABLE_LICENSE = {
+    "works": CC_BY + " (its OpenAlex fields CC0-1.0, marked per column)",
+    "abstracts": "each row's own license (cc-by, cc-by-sa or public-domain); other columns CC0-1.0",
+    "journals": CC0,
+    "exclusions": CC0,
+    "reliability": CC_BY,
+    "gold": CC_BY,
+}
+
+#: The method flags released (codebook 1.0's flags that pass, and the merged flag).
+RELEASED_FLAGS = (
+    "method_survey",
+    "method_experiment",
+    "method_manual_content_analysis",
+    "method_interviews_focus_groups",
+    "method_ethnography_observation",
+    "method_rhetorical_critical_textual",
+    "method_meta_analysis_review",
+    "method_existing_data",
+)
+#: The topics released, as present/absent columns, in the codebook's order.
+RELEASED_TOPICS = (
+    "political",
+    "journalism",
+    "health",
+    "interpersonal",
+    "organizational",
+    "strategic",
+    "technology",
+    "intercultural_intergroup",
+    "identity",
+    "language_discourse",
+    "rhetoric",
+    "education",
+    "children_youth",
+    "popular_culture",
+    "visual_film",
+    "industries_policy",
+    "history",
+    "environment_science",
+    "methods",
+)
+TOPIC_COLUMNS = tuple(f"topic_{t}" for t in RELEASED_TOPICS)
+MAIN = ("primary_topic", "empirical", "primary_method")
+#: The 30 tags of version 1: what ``results/release_tags_v1.json`` marks released.
+RELEASED_TAGS = (*MAIN, *RELEASED_FLAGS, *TOPIC_COLUMNS)
+#: The tags not released (the maintainer, 2026-11-25). They are columns of no release file.
+NOT_RELEASED = (
+    "method_computational",
+    "method_secondary_archival",
+    "method_case_study",
+    "method_other",
+    "topic_media_effects",
+    "topic_global",
+    "topic_theory_critique",
+    "topic_other",
+    "topic_not_communication",
+)
+#: Why a work has no tags, in this order (a work can have several reasons).
+UNTAGGED_REASONS = (
+    ("type_not_article_or_review", "its type is not article or review"),
+    ("journal_out_of_tagging_scope", "its journal is harvested but out of the tagging scope"),
+    ("not_english", "its tag_language is not English"),
+    ("no_abstract", "OpenAlex has no abstract for it"),
+)
+
+FLAG = "1 = present, 0 = absent"
+EMPTY_UNTAGGED = "the work is not tagged (see tagged and untagged_reasons)"
+LIST = pa.list_(pa.string())
+
+
+@dataclass(frozen=True)
+class Field:
+    name: str
+    type: pa.DataType
+    license: str
+    meaning: str
+    allowed: str = ""
+    empty: str = ""
+
+    @property
+    def type_label(self) -> str:
+        if pa.types.is_list(self.type):
+            return "list of strings (joined with '; ' in the CSV files)"
+        if self.type == pa.int8():
+            return "integer, 0 or 1"
+        if pa.types.is_integer(self.type):
+            return "integer"
+        if pa.types.is_floating(self.type):
+            return "number"
+        if pa.types.is_date(self.type):
+            return "date, YYYY-MM-DD"
+        return "string"
+
+
+def _f(name: str, t: pa.DataType, lic: str, meaning: str, allowed: str = "", empty: str = ""):
+    return Field(name, t, lic, meaning, allowed, empty)
+
+
+S = pa.string()
+I8 = pa.int8()
+F = pa.float64()
+
+_WORK_OPENALEX = [
+    _f("id", S, CC0, "The OpenAlex work id (W…), the record's key. Each id appears once"),
+    _f("doi", S, CC0, "The DOI, without https://doi.org/", empty="OpenAlex has no DOI"),
+    _f("title", S, CC0, "The title, as OpenAlex gives it", empty="OpenAlex has no title"),
+    _f("publication_date", pa.date32(), CC0, "The publication date; may be the issue date"),
+    _f("publication_year", pa.int16(), CC0, "The publication year", "2000 to 2026"),
+    _f(
+        "type",
+        S,
+        CC0,
+        "OpenAlex's work type",
+        "article, review, book-review, editorial, paratext, erratum, letter, retraction, other …",
+    ),
+    _f(
+        "language",
+        S,
+        CC0,
+        "The language OpenAlex declares (ISO 639-1); sometimes wrong",
+        empty="OpenAlex declares none",
+    ),
+]
+_WORK_LANGUAGE = [
+    _f(
+        "tag_language",
+        S,
+        CC_BY,
+        "The language the tagging scope uses: the declared one, or the abstract's language "
+        "where CommAtlas's two-method check is sure the work's English status differs. A "
+        "not-English abstract is named only for a language OpenAlex declares for at least 100 "
+        "in-scope articles and reviews with an abstract, and is und otherwise",
+        "ISO 639-1 codes, und",
+        "no language declared or detected",
+    ),
+    _f(
+        "language_source",
+        S,
+        CC_BY,
+        "Where tag_language comes from",
+        "declared, detected",
+    ),
+]
+_WORK_SOURCE = [
+    _f("source_id", S, CC0, "The OpenAlex source (S…) of the work's primary location"),
+    _f("source_name", S, CC0, "The source's display name, as OpenAlex gives it"),
+    _f("source_issn_l", S, CC0, "The source's linking ISSN", empty="OpenAlex gives none"),
+    _f(
+        "journal_key",
+        S,
+        CC0,
+        "The journals table's row the work was harvested under: its ISSN-L, or its OpenAlex "
+        "source id for the three journals harvested by source id. Join works to journals on it",
+    ),
+    _f(
+        "journal_issn_l",
+        S,
+        CC0,
+        "The ISSN-L of that journals row",
+        empty="the journal is harvested by source id",
+    ),
+    _f(
+        "journal_origin",
+        S,
+        CC0,
+        "Why the journal is on the list (see the journals table's inclusion_reason)",
+        "seed, aejmc_division, former_title, sjr",
+    ),
+    _f(
+        "journal_tag_scope",
+        S,
+        CC0,
+        "Whether the journal's works are tagged",
+        "yes, no",
+    ),
+    _f("author_count", pa.int32(), CC0, "The number of authorships"),
+    _f(
+        "author_ids",
+        LIST,
+        CC0,
+        "The OpenAlex author ids (A…), in authorship order, as OpenAlex gives them",
+        empty="no authorship listed",
+    ),
+    _f(
+        "author_names",
+        LIST,
+        CC0,
+        "The authors' display names, in the same order, as OpenAlex gives them. Nothing else "
+        "about authors is recorded or inferred",
+        empty="no authorship listed",
+    ),
+    _f(
+        "institution_countries",
+        LIST,
+        CC0,
+        "The countries of the authors' listed institutions, each once, in order. Places of "
+        "work, not nationalities",
+        "ISO 3166-1 alpha-2 codes",
+        "none listed",
+    ),
+    _f("openalex_topic_id", S, CC0, "OpenAlex's primary topic id (T…)", empty="none assigned"),
+    _f("openalex_topic", S, CC0, "OpenAlex's primary topic", empty="none assigned"),
+    _f("openalex_subfield_id", S, CC0, "Its subfield id", empty="none assigned"),
+    _f("openalex_subfield", S, CC0, "Its subfield (Communication is 3315)", empty="none assigned"),
+    _f("openalex_field_id", S, CC0, "Its field id", empty="none assigned"),
+    _f("openalex_field", S, CC0, "Its field", empty="none assigned"),
+    _f("cited_by_count", pa.int32(), CC0, "Citations, as of the harvest date"),
+    _f("is_oa", I8, CC0, "Open access, from OpenAlex's open_access", "1 = yes, 0 = no"),
+    _f("oa_status", S, CC0, "OpenAlex's open-access status", "gold, green, hybrid, bronze, …"),
+    _f(
+        "best_oa_license",
+        S,
+        CC0,
+        "The license OpenAlex gives for the best open-access location",
+        empty="none given",
+    ),
+    _f(
+        "primary_license",
+        S,
+        CC0,
+        "The license OpenAlex gives for the primary location (the version of record)",
+        empty="none given",
+    ),
+    _f(
+        "license_group",
+        S,
+        CC0,
+        "open when primary_license is cc-by, cc-by-sa, cc0 or public-domain, else not_open. "
+        "Only open works' abstracts ship (the abstracts table)",
+        "open, not_open",
+    ),
+    _f("landing_page_url", S, CC0, "The primary location's landing page", empty="none given"),
+    _f("has_abstract", I8, CC0, "OpenAlex has an abstract for it", "1 = yes, 0 = no"),
+    _f(
+        "abstract_sha256",
+        S,
+        CC0,
+        "The SHA-256 of the abstract as rebuilt from OpenAlex's inverted index on the harvest "
+        "date (UTF-8). rebuild_abstracts.py checks a fresh rebuild against it",
+        "64 hexadecimal characters",
+        "no abstract",
+    ),
+    _f("updated_date", S, CC0, "When OpenAlex last changed the record"),
+    _f("harvest_run_id", S, CC0, "The harvest run the record came from"),
+    _f("harvest_date", pa.date32(), CC0, "The harvest's date (UTC)", "2026-11-11, 2026-11-12"),
+]
+_WORK_TAGS = [
+    _f(
+        "tagged",
+        I8,
+        CC_BY,
+        "The work has CommAtlas tags: an article or review, in a journal in the tagging scope, "
+        "English by tag_language, with an abstract",
+        "1 = tagged, 0 = not tagged",
+    ),
+    _f(
+        "untagged_reasons",
+        LIST,
+        CC_BY,
+        "Why a work is not tagged, every reason that applies, in this order: "
+        + "; ".join(f"{code} ({text})" for code, text in UNTAGGED_REASONS),
+        ", ".join(code for code, _ in UNTAGGED_REASONS),
+        "the work is tagged",
+    ),
+    _f(
+        "primary_topic",
+        S,
+        CC_BY,
+        "CommAtlas's main topic (codebook 1.0; codebook.csv). Not OpenAlex's topic",
+        "the codebook's 24 topic codes",
+        EMPTY_UNTAGGED,
+    ),
+    _f("empirical", S, CC_BY, "Empirical or not", "empirical, not_empirical", EMPTY_UNTAGGED),
+    _f(
+        "primary_method",
+        S,
+        CC_BY,
+        "The main method",
+        "the codebook's 13 method codes",
+        EMPTY_UNTAGGED,
+    ),
+    *[
+        _f(name, I8, CC_BY, "A method flag (codebook.csv)", FLAG, EMPTY_UNTAGGED)
+        for name in RELEASED_FLAGS
+    ],
+    *[
+        _f(
+            name,
+            I8,
+            CC_BY,
+            f"The topic {name.removeprefix('topic_')} is the main topic or a secondary topic",
+            FLAG,
+            EMPTY_UNTAGGED,
+        )
+        for name in TOPIC_COLUMNS
+    ],
+    _f(
+        "in_gold_set",
+        I8,
+        CC_BY,
+        "The work is one of the 294 gold-set works both human coders coded",
+        "1 = yes, 0 = no",
+    ),
+    _f("tag_model", S, CC_BY, "The model that made the tags", "claude-haiku-5-5", EMPTY_UNTAGGED),
+    _f(
+        "tag_model_license",
+        S,
+        CC_BY,
+        "The terms the model was used under",
+        "Anthropic commercial terms",
+        EMPTY_UNTAGGED,
+    ),
+    _f(
+        "tag_provenance",
+        S,
+        CC_BY,
+        "A model's output on a work no person reviewed; its validity is the tag's score on the "
+        "gold set (the reliability table)",
+        "llm_generated_unreviewed",
+        EMPTY_UNTAGGED,
+    ),
+    _f("codebook_hash", S, CC_BY, "The content hash of codebook 1.0", empty=EMPTY_UNTAGGED),
+    _f(
+        "unit_prompt_hash",
+        S,
+        CC_BY,
+        "The hash of the frozen prompt (one call per work, with the codebook's rules)",
+        empty=EMPTY_UNTAGGED,
+    ),
+    _f("tag_run_id", S, CC_BY, "The tagging run (one of 19 slices)", empty=EMPTY_UNTAGGED),
+    _f("tagged_utc", S, CC_BY, "When the answer was returned (UTC)", empty=EMPTY_UNTAGGED),
+]
+
+_ABSTRACTS = [
+    _f("id", S, CC0, "The OpenAlex work id; joins to works.id"),
+    _f("doi", S, CC0, "The DOI", empty="OpenAlex has no DOI"),
+    _f("title", S, CC0, "The title, as OpenAlex gives it", empty="OpenAlex has no title"),
+    _f(
+        "authors",
+        LIST,
+        CC0,
+        "The authors' display names, in order, as OpenAlex gives them",
+        empty="none listed",
+    ),
+    _f("source_name", S, CC0, "The journal, as OpenAlex names the source"),
+    _f("publication_year", pa.int16(), CC0, "The publication year"),
+    _f("landing_page_url", S, CC0, "The primary location's landing page", empty="none given"),
+    _f(
+        "license",
+        S,
+        CC0,
+        "The abstract's license, as OpenAlex gives it for the primary location. It applies to "
+        "this row's abstract; cc-by-sa rows keep their share-alike terms",
+        "cc-by, cc-by-sa, public-domain",
+    ),
+    _f(
+        "abstract",
+        S,
+        ROW_LICENSE,
+        "The abstract, rebuilt from OpenAlex's inverted index (words at their positions, "
+        "joined by single spaces): the spacing and formatting may differ from the original",
+    ),
+    _f("abstract_sha256", S, CC0, "Its SHA-256 (UTF-8); equals works.abstract_sha256"),
+]
+
+_JOURNALS = [
+    _f("name", S, CC0, "The journal's current title"),
+    _f(
+        "journal_key",
+        S,
+        CC0,
+        "The ISSN-L, or the OpenAlex source id for a journal harvested by source id; joins to "
+        "works.journal_key",
+        empty="an excluded journal with neither",
+    ),
+    _f("issn_l", S, CC0, "The linking ISSN, as OpenAlex gives it", empty="none"),
+    _f("issns", LIST, CC0, "Every ISSN", empty="none known"),
+    _f("openalex_source_id", S, CC0, "The OpenAlex source (S…)", empty="none found"),
+    _f("publisher", S, CC0, "The current publisher", empty="unknown"),
+    _f(
+        "association", S, CC0, "The scholarly association, for the seeds", "ICA, NCA, AEJMC", "none"
+    ),
+    _f(
+        "origin",
+        S,
+        CC0,
+        "Why the row is listed",
+        "seed, aejmc_division, former_title, sjr, topic_share",
+    ),
+    _f("include", S, CC0, "Whether its works are harvested", "yes, no"),
+    _f(
+        "tag_scope",
+        S,
+        CC0,
+        "For an included journal, whether its works are tagged",
+        "yes, no",
+        "the journal is not included",
+    ),
+    _f(
+        "tag_scope_reason",
+        S,
+        CC0,
+        "Why an included journal is out of the tagging scope",
+        empty="it is in the scope, or not included",
+    ),
+    _f(
+        "harvest_by",
+        S,
+        CC0,
+        "source_id: harvested by its OpenAlex source id, since the source lists no ISSN",
+        "source_id",
+        "harvested by its ISSNs",
+    ),
+    _f(
+        "inclusion_reason",
+        S,
+        CC0,
+        "Why the journal is on the list, or why it is not included; sjr rows cite SCImago",
+    ),
+]
+
+_EXCLUSIONS = [
+    _f("id", S, CC0, "The OpenAlex work id of an excluded work; it is in no other table"),
+    _f("rule", S, CC0, "The exclusion rule", "jmle_before_2009, jmle_not_journal_item"),
+    _f("reason", S, CC0, "Why the rule excludes it"),
+]
+
+_RELIABILITY = [
+    _f("tag", S, CC_BY, "The tag (a works column, or a tag not released)"),
+    _f(
+        "kind",
+        S,
+        CC_BY,
+        "What kind of tag it is",
+        "variable, diagnostic, flag, topic, merged flag",
+    ),
+    _f("released", I8, CC_BY, "It is a column of version 1", "1 = released, 0 = not released"),
+    _f("works", pa.int32(), CC_BY, "Gold works scored (the agreed cells)"),
+    _f("percent_agreement", F, CC_BY, "The model's agreement with the gold codes, in percent"),
+    _f(
+        "alpha",
+        F,
+        CC_BY,
+        "Krippendorff's alpha against the gold codes",
+        empty="not validated (fewer than 5 works marked present)",
+    ),
+    _f("alpha_low", F, CC_BY, "The bootstrap 95% interval's lower end", empty="no interval"),
+    _f("alpha_high", F, CC_BY, "Its upper end", empty="no interval"),
+    _f("kappa", F, CC_BY, "Cohen's kappa against the gold codes", empty="not computed"),
+    _f(
+        "present_gold",
+        pa.int32(),
+        CC_BY,
+        "Gold works marked present, for a flag or topic",
+        empty="a variable",
+    ),
+    _f("present_model", pa.int32(), CC_BY, "Works the model marked present", empty="a variable"),
+    _f("verdict", S, CC_BY, "The verdict by the validation plan (bar: alpha 0.70)"),
+    _f("reason", S, CC_BY, "Why it is released or not"),
+    _f(
+        "repeat_percent_same",
+        F,
+        CC_BY,
+        "Repeatability: the same model and set-up twice on the 294 gold works (the gold run "
+        "and the population run), in percent of works with the same code",
+    ),
+    _f("repeat_alpha", F, CC_BY, "Repeatability as Krippendorff's alpha", empty="no alpha"),
+    _f("repeat_alpha_low", F, CC_BY, "Its interval's lower end", empty="no interval"),
+    _f("repeat_alpha_high", F, CC_BY, "Its upper end", empty="no interval"),
+]
+
+_GOLD = [
+    _f("id", S, CC0, "The OpenAlex work id; joins to works.id (in_gold_set = 1)"),
+    *[
+        Field(
+            f.name,
+            f.type,
+            CC_BY,
+            "The two human coders' agreed code (codebook 1.0)",
+            f.allowed,
+            "the two coders differ on this cell",
+        )
+        for f in _WORK_TAGS
+        if f.name in RELEASED_TAGS
+    ],
+]
+
+CATALOGUE: dict[str, list[Field]] = {
+    "works": [*_WORK_OPENALEX, *_WORK_LANGUAGE, *_WORK_SOURCE, *_WORK_TAGS],
+    "abstracts": _ABSTRACTS,
+    "journals": _JOURNALS,
+    "exclusions": _EXCLUSIONS,
+    "reliability": _RELIABILITY,
+    "gold": _GOLD,
+}
+
+
+def schema(table: str) -> pa.Schema:
+    """The Arrow schema of a release table, in the catalogue's column order."""
+    return pa.schema([(f.name, f.type) for f in CATALOGUE[table]])
+
+
+def names(table: str) -> list[str]:
+    return [f.name for f in CATALOGUE[table]]
+
+
+FIELDS_COLUMNS = [
+    "table",
+    "column",
+    "position",
+    "type",
+    "meaning",
+    "allowed_values",
+    "empty_means",
+    "license",
+]
+
+
+def rows(tables: tuple[str, ...] = TABLES) -> list[dict[str, str]]:
+    """``fields.csv``: one row per column of every table."""
+    out = []
+    for table in tables:
+        for i, f in enumerate(CATALOGUE[table], 1):
+            out.append(
+                {
+                    "table": table,
+                    "column": f.name,
+                    "position": str(i),
+                    "type": f.type_label,
+                    "meaning": f.meaning,
+                    "allowed_values": f.allowed,
+                    "empty_means": f.empty,
+                    "license": f.license,
+                }
+            )
+    return out

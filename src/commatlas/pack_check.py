@@ -1,0 +1,389 @@
+"""The release check: every rule a pack must pass before it can be uploaded.
+
+``check`` returns the failures (empty when the pack passes) and the counts it measured:
+- **the files:** every file is in the manifest with its size, SHA-256 and rows, and nothing
+  else is in the folder; every table has its catalogued columns (``fields.py``);
+- **the ids:** each id appears once in each table, and the ids agree with the internal
+  tables: works with the not-excluded works, the tagged works with the population run's table,
+  the abstracts with the open-license works that have one, the exclusions with
+  ``data/exclusions.csv``, the journals with ``data/journals.csv``, the reliability rows with
+  the release list;
+- **the tags:** every released code count equals the population summary's, the topic columns
+  equal the topic sets of the internal table, an untagged work has every tag cell empty, and a
+  tagged one none;
+- **no SJR value:** no SJR column in any table, no quartile written out (Q1 to Q4) and no rank
+  written out in any text the release writes (cells and files), and no "SJR" beside a quartile
+  or a rank in the third-party texts (titles, abstracts, names);
+- **the abstracts:** only open licenses, each hash equal to its text's and to the works
+  table's, and no abstract column elsewhere;
+- **the tags not released** are columns of no table and no CSV or workbook;
+- **every CSV equals its Parquet table,** row for row, and so does the workbook's data sheet;
+- **the texts** (card, licenses, field list, codebook, scripts, manifest) hold no internal
+  number, local path or raw HTML tag, and **the card passes** ``card.card_problems``.
+
+Messages name tables, files, columns and counts only: never an id, a title or an abstract.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+import re
+from collections import Counter
+from collections.abc import Iterable, Mapping
+from pathlib import Path
+from typing import Any
+
+import pyarrow.compute as pc
+import pyarrow.parquet as pq
+
+from commatlas import access, card, fields
+from commatlas.agreement import TOPIC_VARIABLES, topic_set
+from commatlas.pack import (
+    INTERNAL_NUMBER,
+    SCIMAGO_CITATION,
+    SJR_IN_TEXT,
+    START_HERE_CSV,
+    Inputs,
+    read_gold_ids,
+    sha256_file,
+    sha256_text,
+    writes_out_sjr,
+)
+
+OPEN_LICENSES = ("cc-by", "cc-by-sa", "public-domain", "cc0")
+SJR_COLUMN = re.compile(r"(?i)sjr|quartile|(?:^|_)rank(?:$|_)")
+QUARTILE = re.compile(r"\bQ[1-4]\b")
+RANK = re.compile(r"(?i)\brank(?:ed)?\s*(?:#|no\.?\s*)?\d+")
+#: Columns of third-party text: checked for "SJR" beside a quartile or rank only.
+THIRD_PARTY = {"title", "abstract", "source_name", "authors", "author_names", "name", "publisher"}
+TEXT_FILES = (".md", ".csv", ".json", ".py")
+MAX_LISTED = 10
+
+
+def _ids(path: Path, column: str = "id") -> list[str]:
+    return pq.read_table(path, columns=[column]).column(column).to_pylist()
+
+
+def _once(name: str, ids: list[Any], fail: list[str]) -> None:
+    dup = sum(n - 1 for n in Counter(ids).values() if n > 1)
+    if dup:
+        fail.append(f"{name}: {dup:,} repeated ids")
+
+
+def _cells(table: Any, columns: Iterable[str]) -> Iterable[tuple[str, str]]:
+    for column in columns:
+        for v in table.column(column).to_pylist():
+            if v is None:
+                continue
+            for s in v if isinstance(v, list) else [v]:
+                if isinstance(s, str):
+                    yield column, s
+
+
+def sjr_cell_problems(table_name: str, table: Any) -> list[str]:
+    """Quartiles or ranks written out in a table's cells (the SCImago citation aside)."""
+    out = []
+    names = [
+        f.name
+        for f in table.schema
+        if str(f.type) in ("string", "list<item: string>", "list<element: string>")
+    ]
+    ours = [n for n in names if n not in THIRD_PARTY]
+    theirs = [n for n in names if n in THIRD_PARTY]
+    hits: Counter[str] = Counter()
+    for column, s in _cells(table, ours):
+        s = s.replace(SCIMAGO_CITATION, "")
+        if QUARTILE.search(s) or RANK.search(s) or card.SJR_VALUE.search(s):
+            hits[column] += 1
+    for column, s in _cells(table, theirs):
+        if SJR_IN_TEXT.search(s):
+            hits[column] += 1
+    for column, n in sorted(hits.items()):
+        out.append(f"{table_name}.{column}: {n:,} cells write out an SJR quartile or rank")
+    for f in table.schema:
+        if SJR_COLUMN.search(f.name):
+            out.append(f"{table_name}: an SJR column, {f.name}")
+    return out
+
+
+def journal_value_problems(journals_csv: Path, table: Any) -> list[str]:
+    """Each released journal row against its own quartile and rank in data/journals.csv: no
+    cell of the row holds its quartile, or its rank after the word rank or as a whole cell."""
+    with Path(journals_csv).open(newline="", encoding="utf-8") as handle:
+        internal = list(csv.DictReader(handle))
+    rows = table.to_pylist()
+    if len(rows) != len(internal):
+        return [f"journals: {len(rows):,} rows, data/journals.csv has {len(internal):,}"]
+    hits = 0
+    for mine, theirs in zip(rows, internal, strict=True):
+        if mine["name"] != theirs["name"]:
+            return ["journals: the rows are not data/journals.csv's, in order"]
+        q, r = theirs.get("sjr_quartile", ""), theirs.get("sjr_rank", "")
+        for v in mine.values():
+            values = v if isinstance(v, list) else [v]
+            for s in (str(x).replace(SCIMAGO_CITATION, "") for x in values if x is not None):
+                if (q and re.search(rf"\b{q}\b", s)) or (
+                    r and (s == r or re.search(rf"(?i)\brank\D{{0,3}}{r}\b", s))
+                ):
+                    hits += 1
+    return [f"journals: {hits:,} cells hold their journal's own quartile or rank"] if hits else []
+
+
+def text_file_problems(path: Path) -> list[str]:
+    text = path.read_text(encoding="utf-8")
+    if path.name == "README.md":
+        return []  # card_problems checks it, with the same rules
+    if path.suffix == ".csv" or path.suffix == ".json":
+        text = text.replace(SCIMAGO_CITATION, "")
+    return card.text_problems(path.name, text)
+
+
+def check(pack_dir: Path, inputs: Inputs) -> tuple[list[str], dict[str, Any]]:
+    pack_dir = Path(pack_dir)
+    fail: list[str] = []
+    measured: dict[str, Any] = {}
+    manifest_path = pack_dir / "manifest.json"
+    if not manifest_path.exists():
+        return [f"{manifest_path} is missing; build the pack first"], measured
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    configs = list(manifest["configs"])
+
+    # -- the files
+    listed = {f["path"]: f for f in manifest["files"]}
+    present = sorted(p.name for p in pack_dir.iterdir() if p.is_file())
+    for name in present:
+        if name != "manifest.json" and name not in listed:
+            fail.append(f"{name}: in the folder but not in the manifest")
+    for name, f in listed.items():
+        path = pack_dir / name
+        if not path.exists():
+            fail.append(f"{name}: in the manifest but missing")
+            continue
+        if path.stat().st_size != f["bytes"] or sha256_file(path) != f["sha256"]:
+            fail.append(f"{name}: its size or SHA-256 differs from the manifest's")
+        if name.endswith(".parquet") and pq.read_metadata(path).num_rows != f["rows"]:
+            fail.append(f"{name}: its rows differ from the manifest's")
+    if any(p.is_dir() for p in pack_dir.iterdir()):
+        fail.append("the pack holds a folder; every file sits at its root")
+    tables: dict[str, Any] = {}
+    for name in configs:
+        path = pack_dir / f"{name}.parquet"
+        if not path.exists():
+            fail.append(f"{name}.parquet is missing")
+            continue
+        if not pq.read_schema(path).equals(fields.schema(name), check_metadata=False):
+            fail.append(f"{name}.parquet: its columns are not the catalogue's")
+        tables[name] = pq.read_table(path)
+    if "gold" not in configs and (pack_dir / "gold.parquet").exists():
+        fail.append("gold.parquet is in the pack, but the gold table is switched off")
+    if set(configs) - {"gold"} != set(card.CONFIGS):
+        fail.append(f"the configurations are {configs}")
+    if fail and not tables:
+        return fail, measured
+
+    works = tables["works"]
+    # -- the ids, against the internal tables
+    for name, column in (
+        ("works", "id"),
+        ("abstracts", "id"),
+        ("exclusions", "id"),
+        ("gold", "id"),
+        ("reliability", "tag"),
+    ):
+        if name in tables:
+            _once(name, tables[name].column(column).to_pylist(), fail)
+    keys = [k for k in tables["journals"].column("journal_key").to_pylist() if k]
+    _once("journals.journal_key", keys, fail)
+    internal = pq.read_table(
+        inputs.works,
+        columns=["id", "excluded", "license_group", "has_abstract", "abstract", "title"],
+    )
+    kept = internal.filter(pc.invert(pc.fill_null(internal["excluded"], False)))
+    excluded = set(internal.filter(pc.fill_null(internal["excluded"], False))["id"].to_pylist())
+    work_ids = works.column("id").to_pylist()
+    if set(work_ids) != set(kept["id"].to_pylist()) or len(work_ids) != kept.num_rows:
+        fail.append("works: its ids are not the internal table's not-excluded works")
+    with Path(inputs.exclusions).open(newline="", encoding="utf-8") as handle:
+        listed_out = {r["work_id"] for r in csv.DictReader(handle)}
+    released_out = set(tables["exclusions"].column("id").to_pylist())
+    if not (released_out == listed_out == excluded):
+        fail.append("exclusions: its ids differ from data/exclusions.csv or the excluded works")
+    if released_out & set(work_ids):
+        fail.append("an excluded work is in the works table")
+    tag_table = pq.read_table(inputs.tags)
+    tagged = works.filter(pc.equal(works["tagged"], 1))
+    if set(tagged.column("id").to_pylist()) != set(tag_table.column("id").to_pylist()):
+        fail.append("works: the tagged works are not the population run's works")
+    open_works = kept.filter(
+        pc.and_(pc.equal(kept["license_group"], "open"), pc.fill_null(kept["has_abstract"], False))
+    ).select(["id", "abstract", "title"])
+    left_out = {w["id"] for w in open_works.to_pylist() if writes_out_sjr(w)}
+    open_ids = set(open_works["id"].to_pylist()) - left_out
+    abstracts = tables["abstracts"]
+    if set(abstracts.column("id").to_pylist()) != open_ids:
+        fail.append(
+            "abstracts: its ids are not the open-license works with an abstract (less those "
+            "whose text writes out an SJR quartile or rank)"
+        )
+    if len(left_out) != manifest["facts"].get("abstracts_left_out_for_sjr"):
+        fail.append("abstracts: the count left out for an SJR value differs from the manifest's")
+    measured["abstracts_left_out_for_sjr"] = len(left_out)
+    del internal, kept, open_works
+    release_list = json.loads(Path(inputs.release_tags).read_text(encoding="utf-8"))
+    if tables["reliability"].column("tag").to_pylist() != [t["tag"] for t in release_list["tags"]]:
+        fail.append("reliability: its tags are not the release list's")
+    if "gold" in tables and set(tables["gold"].column("id").to_pylist()) != read_gold_ids(
+        inputs.gold_ids
+    ):
+        fail.append("gold: its ids are not the compared gold works")
+    gold_marked = set(works.filter(pc.equal(works["in_gold_set"], 1))["id"].to_pylist())
+    if gold_marked != read_gold_ids(inputs.gold_ids):
+        fail.append("works: in_gold_set is not the compared gold works")
+
+    # -- the tags
+    summary = json.loads(Path(inputs.summary).read_text(encoding="utf-8"))
+    for name in (*fields.MAIN, *fields.RELEASED_FLAGS):
+        got = Counter(tagged.column(name).to_pylist())
+        want = summary["codes"][name]
+        if name in fields.RELEASED_FLAGS:
+            want = {1: want.get("present", 0), 0: want.get("absent", 0)}
+        if {k: v for k, v in got.items() if v} != {k: v for k, v in want.items() if v}:
+            fail.append(f"works.{name}: its code counts differ from the population summary")
+    topics: Counter[str] = Counter()
+    for r in tag_table.select(list(TOPIC_VARIABLES)).to_pylist():
+        topics.update(topic_set({v: r[v] or "" for v in TOPIC_VARIABLES}))
+    for t in fields.RELEASED_TOPICS:
+        n = int(pc.sum(tagged[f"topic_{t}"]).as_py() or 0)
+        if n != topics[t]:
+            fail.append(
+                f"works.topic_{t}: {n:,} present, the internal topic sets give {topics[t]:,}"
+            )
+    tag_cells = [
+        *fields.RELEASED_TAGS,
+        "tag_model",
+        "tag_model_license",
+        "tag_provenance",
+        "codebook_hash",
+        "unit_prompt_hash",
+        "tag_run_id",
+        "tagged_utc",
+    ]
+    untagged = works.filter(pc.equal(works["tagged"], 0))
+    for name in tag_cells:
+        if untagged.column(name).null_count != untagged.num_rows:
+            fail.append(f"works.{name}: an untagged work has a value")
+        if tagged.column(name).null_count:
+            fail.append(f"works.{name}: a tagged work has no value")
+    reasons = works.column("untagged_reasons").to_pylist()
+    marks = works.column("tagged").to_pylist()
+    if any((m == 1) == bool(r) for m, r in zip(marks, reasons, strict=True)):
+        fail.append("works: tagged and untagged_reasons disagree")
+    measured["works"] = works.num_rows
+    measured["tagged"] = tagged.num_rows
+    measured["topics_present"] = {t: topics[t] for t in fields.RELEASED_TOPICS}
+
+    # -- no SJR value
+    for name, table in tables.items():
+        fail += sjr_cell_problems(name, table)
+    fail += journal_value_problems(inputs.journals, tables["journals"])
+
+    # -- the abstracts
+    lic = set(abstracts.column("license").to_pylist())
+    if not lic <= set(OPEN_LICENSES):
+        fail.append(f"abstracts: a license that is not open: {sorted(lic - set(OPEN_LICENSES))}")
+    released_hash = dict(
+        zip(
+            works.column("id").to_pylist(), works.column("abstract_sha256").to_pylist(), strict=True
+        )
+    )
+    bad = 0
+    for i, text, sha in zip(
+        abstracts.column("id").to_pylist(),
+        abstracts.column("abstract").to_pylist(),
+        abstracts.column("abstract_sha256").to_pylist(),
+        strict=True,
+    ):
+        if sha256_text(text) != sha or released_hash.get(i) != sha:
+            bad += 1
+    if bad:
+        fail.append(f"abstracts: {bad:,} texts do not match their abstract_sha256")
+    groups = dict(
+        zip(works.column("id").to_pylist(), works.column("license_group").to_pylist(), strict=True)
+    )
+    if any(groups.get(i) != "open" for i in abstracts.column("id").to_pylist()):
+        fail.append("abstracts: a work that is not open has an abstract")
+    for name, table in tables.items():
+        if name != "abstracts" and "abstract" in table.schema.names:
+            fail.append(f"{name}: has an abstract column")
+    measured["abstracts"] = abstracts.num_rows
+
+    # -- the tags not released
+    for name, table in tables.items():
+        left = sorted(set(table.schema.names) & set(fields.NOT_RELEASED))
+        if left:
+            fail.append(f"{name}: holds tags not released: {left}")
+    rel = {r["tag"]: r for r in tables["reliability"].to_pylist()}
+    for t in fields.NOT_RELEASED:
+        if t not in rel or rel[t]["released"] != 0:
+            fail.append(f"reliability: {t} is not marked not released")
+    with (pack_dir / "fields.csv").open(newline="", encoding="utf-8") as handle:
+        catalogued = {r["column"] for r in csv.DictReader(handle)}
+    with (pack_dir / "codebook.csv").open(newline="", encoding="utf-8") as handle:
+        coded = {r["column"] for r in csv.DictReader(handle)}
+    if (catalogued | coded) & set(fields.NOT_RELEASED):
+        fail.append("fields.csv or codebook.csv lists a tag not released")
+    if coded != set(fields.RELEASED_TAGS):
+        fail.append("codebook.csv does not list exactly the 30 released tags")
+
+    # -- the CSV files and the workbook
+    for name in configs:
+        fail += access.csv_problems(pack_dir / f"{name}.parquet", pack_dir / f"{name}.csv.gz")
+    fail += access.csv_problems(pack_dir / "works.parquet", pack_dir / START_HERE_CSV)
+    longest = rows = 0
+    for i, row in enumerate(access.read_csv(pack_dir / START_HERE_CSV)):
+        rows = i
+        longest = max(longest, max((len(c) for c in row), default=0))
+    fail += access.excel_problems(rows, longest)
+    measured["start_here"] = {"rows": rows, "longest_cell": longest}
+    xlsx = manifest["xlsx"]
+    indices = None if xlsx["whole"] else access.sample_indices(works.num_rows, seed=xlsx["seed"])
+    fail += access.xlsx_data_problems(pack_dir / xlsx["file"], pack_dir / "works.parquet", indices)
+    from openpyxl import load_workbook
+
+    wb = load_workbook(pack_dir / xlsx["file"], read_only=True)
+    if wb.sheetnames != ["Read me", "works", "Fields"]:
+        fail.append(f"{xlsx['file']}: its sheets are {wb.sheetnames}")
+    if not xlsx["whole"]:
+        first = [c for (c,) in wb["Read me"].iter_rows(values_only=True, max_col=1) if c]
+        if "sample" not in xlsx["file"] or not any("SAMPLE" in str(c) for c in first):
+            fail.append(
+                f"{xlsx['file']}: a sample that its name or Read me sheet does not call one"
+            )
+
+    # -- the texts and the card
+    for path in sorted(pack_dir.iterdir()):
+        if path.suffix in TEXT_FILES and path.name != START_HERE_CSV:
+            fail += text_file_problems(path)
+    readme = pack_dir / "README.md"
+    if readme.exists():
+        fail += card.card_problems(readme.read_text(encoding="utf-8"), manifest, list(listed))
+    else:
+        fail.append("README.md (the card) is missing")
+    if INTERNAL_NUMBER.search(json.dumps(manifest)):
+        fail.append("manifest.json: holds an internal number")
+    return fail, measured
+
+
+def short(failures: list[str]) -> list[str]:
+    return failures[:MAX_LISTED] + (
+        [f"… and {len(failures) - MAX_LISTED} more"] if len(failures) > MAX_LISTED else []
+    )
+
+
+def summary_lines(manifest: Mapping[str, Any]) -> list[str]:
+    out = [f"CommAtlas {manifest['version']}: configurations {', '.join(manifest['configs'])}"]
+    for f in manifest["files"]:
+        rows = "" if f["rows"] is None else f"{f['rows']:>9,} rows"
+        out.append(f"  {f['bytes'] / 1e6:>9.1f} MB {rows:>14}  {f['path']}")
+    return out

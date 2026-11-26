@@ -1,7 +1,12 @@
 # CommAtlas data card (draft)
 
-**DRAFT, 2026-11-11 (S1; updated in S2, S3 and S4).** Nothing has been released. This card becomes the
-Hugging Face dataset card at the S5 release. Open decisions are marked **Decision**.
+**DRAFT, 2026-11-11 (S1; updated in S2, S3, S4 and S5a).** Nothing has been released. Open
+decisions are marked **Decision**.
+
+**The release card (2026-11-25).** The card that ships is `src/commatlas/dataset_card.md`,
+filled from the built pack by `commatlas release build` (every count measured from the pack),
+with "Start here" first. This draft keeps the record of the decisions behind it; the section
+"The release pack, version 1.0.0" below gives the ones of S5a.
 
 ## Summary
 CommAtlas is the bibliographic record of works published in a reviewed list of
@@ -170,6 +175,40 @@ abstract.
   their own SCImago export ([licenses.md](licenses.md)).
 - **Licenses stay per record.** Each record keeps its own license, and a `cc-by-sa` abstract
   keeps its share-alike terms.
+
+## The release pack, version 1.0.0 (S5a, 2026-11-25; not published)
+- **The version:** the frozen tags of tag version v1 on the harvest of 2026-11-11 (two journals
+  on 2026-11-12).
+- **The tables** (Parquet and gzipped CSV each; every column in `src/commatlas/fields.py` and
+  the pack's `fields.csv`):
+
+  | Table | Rows | License |
+  |---|---|---|
+  | `works` (the default) | 348,931 (189,516 tagged) | CC BY 4.0; its OpenAlex fields CC0 1.0 |
+  | `abstracts` | 49,422 (cc-by 46,556, cc-by-sa 1,871, public-domain 995) | each row's own |
+  | `journals` | 627 (491 included) | CC0 1.0 |
+  | `exclusions` | 3,509 | CC0 1.0 |
+  | `reliability` | 41 (30 released) | CC BY 4.0 |
+  | `gold` (built, switched off) | 294 | CC BY 4.0 |
+
+- **The tags in the works table:** `primary_topic`, `empirical`, `primary_method`, the 8 method
+  flags and the 19 topic columns, the last two groups in 0 and 1. **For an untagged work every
+  tag cell is empty, never 0**, and `untagged_reasons` says why (its type, its journal out of
+  the tagging scope, not English, no abstract). The 9 tags not released are in no file; the
+  card lists them with their figures and reasons.
+- **Renamed:** OpenAlex's own primary topic, subfield and field are `openalex_topic`,
+  `openalex_subfield` and `openalex_field`, so that `primary_topic` is always the tag.
+- **Abstracts left out:** the 8 open-license abstracts whose text writes out an SJR quartile or
+  rank beside the words SJR or SCImago. `rebuild_abstracts.py --abstracts` rebuilds them.
+- **The easy-access layer:** the start-here CSV (the whole works table, 348,931 rows, its
+  longest cell 1,825 characters), a workbook of a seeded 1,000-work sample (the whole one was
+  161.7 MB), `fields.csv` and `codebook.csv`.
+- **Repeatability, in plain words (the card's limits):** a second run of the same model would
+  change about 7% of `primary_topic` codes and 10% of `primary_method` codes.
+- **The re-tagging rule** ([validation plan](validation-plan.md), section 4b) and **prevalence
+  with PPI later**, after reliacode's module (about 2026-12-15); the release does not wait.
+- **Licenses on the platforms:** Hugging Face `license: other` with `LICENSES.md`; Kaggle
+  `other` ("Other (specified in description)"). See [licenses.md](licenses.md).
 
 ## What each record holds
 

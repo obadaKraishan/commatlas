@@ -189,10 +189,13 @@ class OpenAlexClient:
         return delay * (0.5 + 0.5 * self._jitter())
 
     def get_json(
-        self, url: str, *, purpose: str, expected_credits: int = 1
+        self, url: str, *, purpose: str, expected_credits: int = 1, log_url: str | None = None
     ) -> tuple[dict[str, Any], UsageRecord]:
-        """GET a URL and return (JSON body, usage row). Raises an OpenAlexError subclass."""
-        shown = redact_url(url)
+        """GET a URL and return (JSON body, usage row). Raises an OpenAlexError subclass.
+
+        ``log_url`` is what the usage log and the messages show instead of the URL, for a
+        lookup whose URL names a work (the tracked log holds no work id)."""
+        shown = redact_url(log_url or url)
         last_problem = ""
         for attempt in range(1, self.max_retries + 2):
             self.check_budget(expected_credits)
@@ -201,7 +204,7 @@ class OpenAlexClient:
                 response = self.session.get(url, timeout=self.timeout)
             except (requests.Timeout, requests.ConnectionError) as exc:
                 record = build_record(
-                    url=url,
+                    url=log_url or url,
                     status=None,
                     headers={},
                     payload=None,
@@ -220,7 +223,7 @@ class OpenAlexClient:
                 except ValueError:
                     payload = None
                 record = build_record(
-                    url=url,
+                    url=log_url or url,
                     status=response.status_code,
                     headers=response.headers,
                     payload=payload if isinstance(payload, Mapping) else None,
