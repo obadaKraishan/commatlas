@@ -70,20 +70,26 @@ planned tagger. It is not frozen until the one-call-per-work recipe has its own 
   reviewed, whose validity is the tag's score on the gold set.
 
 ## Where the texts went, and the terms read
-The 29 pilot works' and the 294 gold works' titles and abstracts have been sent to hosted
-models; no other work's text has been.
+The titles and abstracts of the 29 pilot works, the 294 gold works and the whole tagging
+population (189,516 works, the gold works among them) have been sent to hosted models.
 
-**Anthropic** (Claude Haiku 5.5, 2026-11-24 and 2026-11-25).
+**Anthropic** (Claude Haiku 5.5, 2026-11-24 to 2026-11-26).
 - **The pilot works** went through its API: the OpenAI-compatible endpoint (2026-11-24 and
   2026-11-25), then its own Messages API by Message Batches (runs c and d, 2026-11-25).
 - **The 294 gold works** went once, on 2026-11-25, through its own Messages API by Message
   Batches, under the frozen set-up (`data/gold/freeze_2026-11-25.json`). Each warm-up sent only
   an invented text.
+- **The population, 189,516 works,** went once, from 2026-11-25 20:10 UTC to 2026-11-26 01:33
+  UTC, through its own Messages API by Message Batches. It ran in 19 slices under the same
+  frozen set-up, with the maintainer's approval and a $100 cap; $46.29 was spent. Each warm-up
+  sent only an invented text. Each work's text went once, apart from the 75 works whose first
+  answer broke a rule, which were asked again in the same run.
 - **The terms read:**
   - Anthropic does not use API data for training without permission (its data-retention page,
     read 2026-11-24);
   - the Message Batches page (read 2026-11-25): "Batch results are available for 29 days after
-    creation." The run's own state file holds only batch ids, custom ids and counts.
+    creation." The run's own state files hold only batch ids, custom ids and counts, and they
+    stay local and untracked.
 
 **OpenRouter, then Parasail** (gpt-oss-120b, 2026-11-25). Every request named one endpoint
 (`parasail/fp4`), with no fallback. It also required OpenRouter's data-collection setting

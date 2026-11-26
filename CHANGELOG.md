@@ -43,6 +43,13 @@ All notable changes to this project are recorded here. The format follows
   - `table`: the model's codes, one row per work, with the merged flag and the provenance
     (gitignored);
   - `repeat`: the gold works in the population run against the gold run.
+- **The population run** (`results/population_v1_run.json`, `results/population_v1_summary.json`,
+  `results/population_v1_repeatability.json`):
+  - 189,516 works in 19 slices on the frozen set-up, 2026-11-25 to 2026-11-26;
+  - $46.29 of the $100 cap, every work with every code;
+  - 189,590 of 189,591 batch requests read the cache;
+  - the 294 gold works agree with the gold run on 92.9% (`primary_topic`) and 89.5%
+    (`primary_method`).
 
 ### Changed (the native pilot, the freeze and the gold run, 2026-11-25)
 - **reliacode is pinned to commit `b73f389`**, which adds `AnthropicBackend` (Anthropic's own
