@@ -145,9 +145,22 @@ Added on 2026-11-24, before any gold run.
   not relabelled. A monthly update coded by the successor carries the successor's model and
   provenance, and its reliability is the successor's gold score.
 
+## 4b. The re-tagging rule (the maintainer, 2026-11-25)
+Fixed for version 1.0.0 and the monthly updates, before any update runs:
+- **A work's codes come from one run,** and later versions keep them.
+- **A work is tagged again only when its tagged input changes** (the hash of its title or of
+  its abstract), by the frozen set-up, and its old codes go into the changes table.
+- **New works are tagged by the same frozen set-up.**
+- **Re-tagging the whole population would be a new tag version,** scored on the gold set first.
+
+The repeatability check shows why codes are kept rather than drawn again: a second run of the
+same model and set-up changed about 7% of `primary_topic` codes and 10% of `primary_method`
+codes on the gold works (`results/population_v1_repeatability.json`).
+
 ## 5. Prevalence
 Prevalence estimates are corrected later with reliacode's prediction-powered inference, its
-next module (from 2026-12-01). The inputs are:
+next module (from 2026-12-01). Version 1.0.0 does not wait for them (the maintainer,
+2026-11-25); the card says they come later. The inputs are:
 - the gold codes;
 - the model's tags on the gold works;
 - the model's tags on the population;
