@@ -162,6 +162,9 @@ WORKS_COLUMNS = [
     "harvest_run_id",
     "excluded",
 ]
+#: Columns of the internal works table from the monthly updates on; a first version's table
+#: has neither, and every record is current.
+OPTIONAL_WORKS_COLUMNS = ["record_status", "merged_into"]
 TAG_COLUMNS = [
     "id",
     "run_id",
@@ -181,15 +184,23 @@ TAG_COLUMNS = [
 
 
 def work_row(
-    w: Mapping[str, Any], tag: Mapping[str, Any] | None, gold_ids: set[str]
+    w: Mapping[str, Any],
+    tag: Mapping[str, Any] | None,
+    gold_ids: set[str],
+    pending: bool = False,
 ) -> dict[str, Any]:
     """One release row of the works table, from an internal works row and its tags (or None).
 
-    A work is tagged exactly when it is in the tagging population; a tag row for a work
-    outside it, or a population work without one, is an error."""
+    A work is tagged exactly when it is in the tagging population, unless its tags are
+    ``pending`` (a monthly update's cap was reached before it was tagged); a tag row for a work
+    outside it, or a population work without one that is not pending, is an error."""
     reasons = untagged_reasons(w)
     if tag is None and not reasons:
-        raise PackError("a work of the tagging population has no tags")
+        if not pending:
+            raise PackError("a work of the tagging population has no tags")
+        reasons = ["tags_pending"]
+    elif pending:
+        raise PackError("a work marked pending is tagged, or outside the tagging population")
     if tag is not None and reasons:
         raise PackError("a work outside the tagging population has tags")
     row: dict[str, Any] = {}
@@ -201,6 +212,10 @@ def work_row(
             row[name] = _bit(w.get(name))
         elif name == "harvest_date":
             row[name] = harvest_date(w.get("harvest_run_id"))
+        elif name == "record_status":
+            row[name] = w.get(name) or "current"
+        elif name == "merged_into":
+            row[name] = w.get(name)
         elif name in w and name not in fields.RELEASED_TAGS:
             row[name] = w[name]
     row["tagged"] = 0 if tag is None else 1
@@ -247,13 +262,18 @@ def read_gold_ids(path: Path) -> set[str]:
     return {s.strip() for s in lines if s.strip() and not s.startswith("#")}
 
 
-def build_works(works_path: Path, tags_path: Path, gold_ids: set[str]) -> pa.Table:
-    """The works table, sorted by id: every not-excluded work, its tags if it is tagged."""
+def build_works(
+    works_path: Path, tags_path: Path, gold_ids: set[str], pending: Iterable[str] = ()
+) -> pa.Table:
+    """The works table, sorted by id: every not-excluded work, its tags if it is tagged, and
+    the reason ``tags_pending`` for a population work in ``pending``."""
     tags = {r["id"]: r for r in pq.read_table(tags_path, columns=TAG_COLUMNS).to_pylist()}
+    waiting = set(pending)
     seen: set[str] = set()
     rows = []
     f = pq.ParquetFile(works_path)
-    for batch in f.iter_batches(batch_size=50_000, columns=WORKS_COLUMNS):
+    columns = WORKS_COLUMNS + [c for c in OPTIONAL_WORKS_COLUMNS if c in f.schema_arrow.names]
+    for batch in f.iter_batches(batch_size=50_000, columns=columns):
         for w in batch.to_pylist():
             if w.get("excluded"):
                 if w["id"] in tags:
@@ -262,10 +282,12 @@ def build_works(works_path: Path, tags_path: Path, gold_ids: set[str]) -> pa.Tab
             if w["id"] in seen:
                 raise PackError("a work id appears twice in the works table")
             seen.add(w["id"])
-            rows.append(work_row(w, tags.get(w["id"]), gold_ids))
+            rows.append(work_row(w, tags.get(w["id"]), gold_ids, w["id"] in waiting))
     missing = set(tags) - seen
     if missing:
         raise PackError(f"{len(missing):,} tagged works are not in the works table")
+    if not waiting <= seen:
+        raise PackError("a work marked pending is not in the works table")
     if not gold_ids <= seen:
         raise PackError("a gold work is not in the works table")
     rows.sort(key=lambda r: r["id"])
@@ -519,6 +541,35 @@ def build_gold(ids: set[str], agreed: Sequence[Path]) -> pa.Table:
     return pa.Table.from_pylist(gold_rows(ids, cells), schema=fields.schema("gold"))
 
 
+# -- changes --------------------------------------------------------------------------------------
+
+
+def build_changes(path: Path, version: str, previous: str | None) -> pa.Table:
+    """The changes table of a monthly version (made by ``monthly``), checked against the
+    catalogue: its columns, one version and one previous version, known kinds, sorted rows."""
+    if previous is None:
+        raise PackError("a changes table needs the version it was compared with")
+    table = pq.read_table(path)
+    if not table.schema.equals(fields.schema("changes"), check_metadata=False):
+        raise PackError("the changes table's columns are not the catalogue's")
+    if set(table.column("version").to_pylist()) - {version}:
+        raise PackError(f"a changes row belongs to another version than {version}")
+    if set(table.column("previous_version").to_pylist()) - {previous}:
+        raise PackError(f"a changes row was compared with another version than {previous}")
+    kinds = {code for code, _ in fields.CHANGE_KINDS}
+    if set(table.column("kind").to_pylist()) - kinds:
+        raise PackError("the changes table holds an unknown kind")
+    order = sorted(
+        range(table.num_rows),
+        key=lambda i: (
+            table["id"][i].as_py(),
+            table["kind"][i].as_py(),
+            table["detail"][i].as_py() or "",
+        ),
+    )
+    return table.take(pa.array(order, type=pa.int64()))
+
+
 # -- writing --------------------------------------------------------------------------------------
 
 
@@ -579,6 +630,44 @@ class Inputs:
     gold_agreed: tuple[Path, ...]
     codebook: Path
     scripts: tuple[Path, ...]
+    #: From the second version on (a monthly update): the changes table, the ids whose tags
+    #: are pending, the version compared with, the harvest's description and the update's
+    #: counts for the card (``monthly.update_record``).
+    changes: Path | None = None
+    pending: Path | None = None
+    previous_version: str | None = None
+    harvest: str | None = None
+    update: Path | None = None
+
+    def to_json(self) -> dict[str, Any]:
+        """The inputs as a JSON object (paths as strings): the file beside a monthly pack."""
+        out: dict[str, Any] = {}
+        for k, v in self.__dict__.items():
+            if isinstance(v, tuple):
+                out[k] = [str(x) for x in v]
+            elif isinstance(v, Path):
+                out[k] = str(v)
+            else:
+                out[k] = v
+        return out
+
+    @classmethod
+    def from_json(cls, data: Mapping[str, Any]) -> Inputs:
+        values: dict[str, Any] = {}
+        for k, v in data.items():
+            if k in ("gold_agreed", "scripts"):
+                values[k] = tuple(Path(x) for x in v)
+            elif k in ("previous_version", "harvest") or v is None:
+                values[k] = v
+            else:
+                values[k] = Path(v)
+        return cls(**values)
+
+    def pending_ids(self) -> set[str]:
+        if self.pending is None:
+            return set()
+        lines = Path(self.pending).read_text(encoding="utf-8").splitlines()
+        return {s.strip() for s in lines if s.strip() and not s.startswith("#")}
 
     @classmethod
     def default(cls, paths: Paths, root: Path = Path(".")) -> Inputs:
@@ -607,7 +696,7 @@ class Inputs:
     def tracked(self) -> dict[str, Path]:
         """The inputs whose SHA-256 the manifest records (tracked files and the gitignored
         internal tables; names only, never their contents)."""
-        return {
+        out = {
             "works": self.works,
             "tags": self.tags,
             "journals": self.journals,
@@ -617,6 +706,10 @@ class Inputs:
             "summary": self.summary,
             "codebook": self.codebook,
         }
+        for name in ("changes", "pending", "update"):
+            if getattr(self, name) is not None:
+                out[name] = getattr(self, name)
+        return out
 
 
 def table_facts(tables: Mapping[str, pa.Table]) -> dict[str, Any]:
@@ -668,7 +761,10 @@ def readme_sheet(version: str, sample: int | None) -> list[str]:
         "The DOI is a placeholder until the dataset is published."
         if citation.doi_is_placeholder()
         else f"The DOI is that of this version's Zenodo record. The working copy and the monthly "
-        f"updates are on Hugging Face: {citation.URL}",
+        f"updates are on Hugging Face: {citation.URL}"
+        if citation.version_doi(version) is not None
+        else f"This version has no Zenodo record of its own, so the DOI is that of all versions. "
+        f"The working copy and the monthly updates are on Hugging Face: {citation.URL}",
     ]
 
 
@@ -684,9 +780,11 @@ def build(
     root: Path = Path("."),
     inputs: Inputs | None = None,
     log: Any = print,
+    out: Path | None = None,
 ) -> dict[str, Any]:
-    """Build the pack in ``data/release/VERSION/`` (and the gold table beside it); returns
-    the manifest, which is also written as ``manifest.json``."""
+    """Build the pack in ``data/release/VERSION/``, or in ``out`` (a monthly update's pack, on
+    the data drive), with the gold table beside it; returns the manifest, which is also
+    written as ``manifest.json``. A monthly version's inputs add the changes table."""
     import shutil
 
     from commatlas import access, card
@@ -694,23 +792,26 @@ def build(
     from commatlas.release import MERGED_DEFINITION
 
     inputs = inputs or Inputs.default(paths, root)
-    out = release_dir(paths.data, version)
+    out = Path(out) if out is not None else release_dir(paths.data, version)
     out.mkdir(parents=True, exist_ok=True)
-    side = gold_dir(paths.data, version)
+    side = out.parent / f"{version}-gold"
     side.mkdir(parents=True, exist_ok=True)
     gold_ids = read_gold_ids(inputs.gold_ids)
 
     log("building the tables")
     abstracts, withheld = build_abstracts(inputs.works)
     tables = {
-        "works": build_works(inputs.works, inputs.tags, gold_ids),
+        "works": build_works(inputs.works, inputs.tags, gold_ids, inputs.pending_ids()),
         "abstracts": abstracts,
         "journals": build_journals(inputs.journals),
         "exclusions": build_exclusions(inputs.exclusions),
         "reliability": build_reliability(inputs.release_tags, inputs.repeatability),
     }
+    if inputs.changes is not None:
+        tables["changes"] = build_changes(inputs.changes, version, inputs.previous_version)
     gold = build_gold(gold_ids, inputs.gold_agreed)
-    configs = list(card.CONFIGS) + (["gold"] if with_gold else [])
+    configs = list(card.CONFIGS) + (["changes"] if "changes" in tables else [])
+    configs += ["gold"] if with_gold else []
     excel: dict[str, Any] = {}
     for name, table in [*tables.items(), ("gold", gold)]:
         folder = out if name != "gold" or with_gold else side
@@ -758,7 +859,8 @@ def build(
         "name": "CommAtlas",
         "version": version,
         "tag_version": TAG_VERSION,
-        "harvest": HARVEST,
+        "harvest": inputs.harvest or HARVEST,
+        "previous_version": inputs.previous_version,
         "built_utc": utc_now(),
         "configs": configs,
         "gold": "on" if with_gold else "off (built beside the pack, in " + side.name + ")",
@@ -767,7 +869,22 @@ def build(
             **table_facts(tables),
             "gold": {"rows": gold.num_rows},
             "abstracts_left_out_for_sjr": withheld,
+            **(
+                {
+                    "changes": {
+                        "rows": tables["changes"].num_rows,
+                        "by_kind": counts(tables["changes"], "kind"),
+                    }
+                }
+                if "changes" in tables
+                else {}
+            ),
         },
+        "update": (
+            json.loads(Path(inputs.update).read_text(encoding="utf-8"))
+            if inputs.update is not None
+            else None
+        ),
         "excel": excel,
         "xlsx": xlsx,
         "inputs_sha256": {k: sha256_file(p) for k, p in inputs.tracked().items()},

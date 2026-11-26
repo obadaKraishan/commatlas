@@ -108,12 +108,12 @@ On Hugging Face, `datasets.load_dataset("{{dataset}}", "works")` loads the works
 |---|---|
 | **works** (the default table): every work of the included journals, the excluded ones left out | {{works}} |
 | of them tagged | {{tagged}} |
-| not tagged: type not article or review / journal out of the tagging scope / not English / no abstract (a work can have several reasons) | {{untagged_by_reason}} |
+| not tagged: type not article or review / journal out of the tagging scope / not English / no abstract / tags pending (a work can have several reasons) | {{untagged_by_reason}} |
 | **abstracts**: works whose abstract carries an open license ({{abstracts_by_license}}) | {{abstracts}} |
 | **journals**: every row of the journal list, included or not ({{journals_included}} included) | {{journals}} |
 | **exclusions**: works that OpenAlex attributes to a listed journal but that are not its items | {{exclusions}} |
 | **reliability**: one row per tag scored on the gold set, released or not | {{reliability}} |
-{{gold_contents_row}}
+{{changes_contents_row}}{{gold_contents_row}}
 The works by type: {{by_type}}.
 
 **The exclusions.** OpenAlex attributes to the source of the *Journal of Media Literacy
@@ -199,8 +199,7 @@ temperature, which the API refuses, and no seed), with adaptive thinking and eff
 structured output holds each answer to the codes' JSON schema, and an answer may use up to
 4,000 tokens. The set-up was frozen on 2026-11-25, before the gold set was tagged.
 
-**The run.** {{tagged}} works in 19 slices, from 2026-11-25 20:10 to 2026-11-26 01:33 UTC.
-Every work has every code: no request failed and no answer was cut off. The cost was $46.29.
+{{run_paragraph}}
 Every row records the model, its terms, the codebook and prompt hashes, the run and the
 provenance `llm_generated_unreviewed`: a model's output on a work no person reviewed, whose
 validity is the tag's score on the gold set.
@@ -213,8 +212,8 @@ validity is the tag's score on the gold set.
 | 29 pilot works | gpt-oss-120b through OpenRouter, served only by Parasail, with OpenRouter's data-collection setting "deny" and zero data retention required on every request | 2026-11-25 |
 | 29 pilot works and the 294 gold works (ids, titles, abstracts) | a private Kaggle dataset, read by a private Kaggle kernel that ran open models on Kaggle's GPUs; nothing it read or wrote is public | 2026-11-24 |
 | The 294 gold works, once | Claude Haiku 5.5, Anthropic's Messages API by Message Batches, under the frozen set-up | 2026-11-25 |
-| The population, {{tagged}} works, once (75 asked again for a broken rule) | the same, in 19 slices | 2026-11-25 20:10 to 2026-11-26 01:33 UTC |
-
+| The population of version 1.0.0, {{first_run_works}} works, once (75 asked again for a broken rule) | the same, in 19 slices | 2026-11-25 20:10 to 2026-11-26 01:33 UTC |
+{{update_texts_row}}
 Anthropic does not use API data for training without permission (its data-retention page,
 read 2026-11-24), and its Message Batches page says: "Batch results are available for 29 days
 after creation." The texts are abstracts from published journals, not participant data.
@@ -315,11 +314,7 @@ No human subjects: the data are published bibliographic metadata, and the tags d
 works, not people.
 
 ## Updates
-- **Version {{version}}** is the first release.
-- **Monthly** (planned): the last 24 months are pulled again by publication date and compared
-  with the previous version: new, changed and removed records, with new works tagged by the
-  frozen set-up under the re-tagging rule.
-- **Yearly** (planned): a full pull from 2000-01-01, which catches changes to older records.
+{{updates}}
 
 ## How to cite
 {{apa}}
@@ -335,9 +330,7 @@ While the code repository is private, questions, corrections and removal request
 **Community** tab of this dataset on Hugging Face. When the repository
 (github.com/obadaKraishan/commatlas) is public, its issue forms join as a second route.
 
-**What a removal reaches.** At its public release, this version's tables under CC0 and CC BY
-are also deposited on Zenodo, whose record carries the DOI above; the abstracts, which keep
-their own licenses, are not. For 30 days after publication, the record's files can still be
+**What a removal reaches.** {{zenodo_deposit}} For 30 days after publication, the record's files can still be
 corrected; after that, Zenodo changes them only in justified cases, such as copyright
 infringement or exposure of personal data, through its support. A removal is applied to this
 dataset on Hugging Face, to its copy on Kaggle and to every later version. Earlier versions on

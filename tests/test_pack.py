@@ -25,7 +25,9 @@ def test_untagged_reasons_are_every_reason_in_order():
     w = internal_work(
         "W1", type="editorial", journal_tag_scope="no", tag_language="fr", has_abstract=False
     )
-    assert pack.untagged_reasons(w) == [code for code, _ in fields.UNTAGGED_REASONS]
+    assert pack.untagged_reasons(w) == [
+        c for c, _ in fields.UNTAGGED_REASONS if c != "tags_pending"
+    ]
     assert pack.untagged_reasons(internal_work("W2")) == []
 
 

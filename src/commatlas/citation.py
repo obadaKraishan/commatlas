@@ -4,6 +4,10 @@ APA 7 for a data set, with the version of the release, then a BibTeX entry. The 
 version's Zenodo record (reserved before the public release), so the publisher is Zenodo; the
 working copy and the monthly updates are on Hugging Face (``URL``). ``CONCEPT_DOI`` is the DOI
 of all versions, which Zenodo gave when it published the record.
+
+Only some versions get a Zenodo record of their own (the minor releases, and any version a
+paper cites: the maintainer, 2026-11-26); they are listed in ``VERSION_DOIS``. A monthly
+version without one cites the DOI of all versions, with its version number (``cite_doi``).
 """
 
 from __future__ import annotations
@@ -23,6 +27,23 @@ DOI_PLACEHOLDER = "10.0000/commatlas.doi-to-come"
 DOI = "10.5281/zenodo.24564818"
 #: The DOI of all versions (Zenodo's concept DOI), given when the record was published.
 CONCEPT_DOI: str | None = "10.5281/zenodo.24564817"
+#: Every version with a Zenodo record of its own, and its DOI.
+VERSION_DOIS: dict[str, str] = {"1.0.0": DOI}
+
+
+def version_doi(version: str) -> str | None:
+    """The DOI of the version's own Zenodo record, or None when it has none."""
+    return VERSION_DOIS.get(version)
+
+
+def cite_doi(version: str) -> str:
+    """The DOI a version is cited with: its own, else the DOI of all versions."""
+    own = version_doi(version)
+    if own is not None:
+        return own
+    if CONCEPT_DOI is None:
+        raise ValueError(f"version {version} has no DOI of its own and there is no concept DOI")
+    return CONCEPT_DOI
 
 
 def doi_url(doi: str | None = None) -> str:
@@ -35,7 +56,7 @@ def apa(version: str, year: int = YEAR, markdown: bool = True, doi: str | None =
     title = f"*{TITLE}*" if markdown else TITLE
     return (
         f"{AUTHOR_APA} ({year}). {title} (Version {version}) [Data set]. {PUBLISHER}. "
-        f"{doi_url(doi)}"
+        f"{doi_url(cite_doi(version) if doi is None else doi)}"
     )
 
 
@@ -51,7 +72,7 @@ def bibtex(version: str, year: int = YEAR, doi: str | None = None) -> str:
         ("year", str(year)),
         ("version", version),
         ("publisher", PUBLISHER),
-        ("doi", DOI if doi is None else doi),
+        ("doi", cite_doi(version) if doi is None else doi),
         ("url", URL),
         ("note", "Data set"),
     ]
@@ -70,7 +91,13 @@ def versions_line(version: str, doi: str | None = None, concept: str | None = No
     concept = CONCEPT_DOI if concept is None else concept
     if concept is None:
         return ""
+    own = version_doi(version) if doi is None else doi
+    if own is None:
+        return (
+            f"Version {version} has no Zenodo record of its own: cite the DOI of all versions, "
+            f"{doi_url(concept)}, with the version number."
+        )
     return (
-        f"Cite the version you used. Version {version}: {doi_url(doi)}. "
+        f"Cite the version you used. Version {version}: {doi_url(own)}. "
         f"All versions: {doi_url(concept)}."
     )

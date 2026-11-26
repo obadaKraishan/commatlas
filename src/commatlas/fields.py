@@ -22,9 +22,9 @@ CC0 = "CC0-1.0"
 CC_BY = "CC-BY-4.0"
 ROW_LICENSE = "the row's own license (its license column)"
 
-#: The six tables of the release; ``gold`` is built but off unless the maintainer switches it
-#: on.
-TABLES = ("works", "abstracts", "journals", "exclusions", "reliability", "gold")
+#: The tables of the release; ``gold`` is built but off unless the maintainer switches it on,
+#: and ``changes`` comes with every version after the first.
+TABLES = ("works", "abstracts", "journals", "exclusions", "reliability", "gold", "changes")
 TABLE_LICENSE = {
     "works": CC_BY + " (its OpenAlex fields CC0-1.0, marked per column)",
     "abstracts": "each row's own license (cc-by, cc-by-sa or public-domain); other columns CC0-1.0",
@@ -32,6 +32,7 @@ TABLE_LICENSE = {
     "exclusions": CC0,
     "reliability": CC_BY,
     "gold": CC_BY,
+    "changes": CC_BY + " (its OpenAlex fields CC0-1.0, marked per column)",
 }
 
 #: The method flags released (codebook 1.0's flags that pass, and the merged flag).
@@ -89,6 +90,19 @@ UNTAGGED_REASONS = (
     ("journal_out_of_tagging_scope", "its journal is harvested but out of the tagging scope"),
     ("not_english", "its tag_language is not English"),
     ("no_abstract", "OpenAlex has no abstract for it"),
+    (
+        "tags_pending",
+        "it is in the tagging population, but its tags (it is new, or its title or abstract "
+        "changed) come in a later version, since the update's cost cap was reached",
+    ),
+)
+#: What OpenAlex says of a record now (``record_status``).
+RECORD_STATUSES = (
+    ("current", "returned by the latest harvest of its months, or found by a lookup"),
+    ("merged", "OpenAlex merged it into another record (merged_into)"),
+    ("deleted", "OpenAlex no longer has the record"),
+    ("moved", "OpenAlex now gives it another source, or a date before 2000"),
+    ("not_checked", "not returned by the latest harvest of its months, and not looked up yet"),
 )
 
 FLAG = "1 = present, 0 = absent"
@@ -270,7 +284,29 @@ _WORK_SOURCE = [
     ),
     _f("updated_date", S, CC0, "When OpenAlex last changed the record"),
     _f("harvest_run_id", S, CC0, "The harvest run the record came from"),
-    _f("harvest_date", pa.date32(), CC0, "The harvest's date (UTC)", "2026-11-11, 2026-11-12"),
+    _f(
+        "harvest_date",
+        pa.date32(),
+        CC0,
+        "The date (UTC) of the harvest or lookup the record came from",
+        "2026-11-11 or later",
+    ),
+    _f(
+        "record_status",
+        S,
+        CC0,
+        "What OpenAlex says of the record now: "
+        + "; ".join(f"{code} ({text})" for code, text in RECORD_STATUSES)
+        + ". A record that is not current stays in the table, flagged; nothing is deleted",
+        ", ".join(code for code, _ in RECORD_STATUSES),
+    ),
+    _f(
+        "merged_into",
+        S,
+        CC0,
+        "The OpenAlex work id this record was merged into",
+        empty="the record is not merged",
+    ),
 ]
 _WORK_TAGS = [
     _f(
@@ -355,7 +391,14 @@ _WORK_TAGS = [
         "The hash of the frozen prompt (one call per work, with the codebook's rules)",
         empty=EMPTY_UNTAGGED,
     ),
-    _f("tag_run_id", S, CC_BY, "The tagging run (one of 19 slices)", empty=EMPTY_UNTAGGED),
+    _f(
+        "tag_run_id",
+        S,
+        CC_BY,
+        "The tagging run: a slice of the population run of version 1.0.0, or of a monthly "
+        "update's run",
+        empty=EMPTY_UNTAGGED,
+    ),
     _f("tagged_utc", S, CC_BY, "When the answer was returned (UTC)", empty=EMPTY_UNTAGGED),
 ]
 
@@ -513,6 +556,87 @@ _GOLD = [
     ],
 ]
 
+#: The kinds of change of the changes table, with what their detail and values hold.
+CHANGE_KINDS = (
+    ("new", "a work the previous version did not have"),
+    ("updated_date", "OpenAlex's updated_date changed (old_value and new_value: the dates)"),
+    (
+        "field",
+        "a field that decides the tagging population changed (detail: type, language, "
+        "tag_language, journal_key or excluded; old_value and new_value: its values)",
+    ),
+    (
+        "title",
+        "the title changed (detail: formatting, word_order, different_words, added or removed; "
+        "old_value and new_value: the SHA-256 of each title)",
+    ),
+    (
+        "abstract",
+        "the abstract changed (detail as for title; old_value and new_value: the abstract_sha256 "
+        "of each)",
+    ),
+    (
+        "not_returned",
+        "the harvest of its months did not return the work (detail: its record_status, or found "
+        "when a lookup found it and its row was read again)",
+    ),
+    (
+        "retagged",
+        "the text the model reads changed, so the work was tagged again (old_value and new_value: "
+        "the SHA-256 of the title and abstract as the model reads them; the old codes beside)",
+    ),
+    (
+        "untagged",
+        "a work tagged in the previous version has no tags in this one (detail: its "
+        "untagged_reasons; the old codes beside)",
+    ),
+)
+_OLD = "The previous version's code, for a retagged or untagged row"
+_CHANGES = [
+    _f("id", S, CC0, "The OpenAlex work id; joins to works.id (or exclusions.id)"),
+    _f("version", S, CC0, "The version whose update found the change"),
+    _f("previous_version", S, CC0, "The version it was compared with"),
+    _f(
+        "kind",
+        S,
+        CC0,
+        "The kind of change: " + "; ".join(f"{code}: {text}" for code, text in CHANGE_KINDS),
+        ", ".join(code for code, _ in CHANGE_KINDS),
+    ),
+    _f("detail", S, CC0, "What changed, by kind (see kind)", empty="the kind needs none"),
+    _f("old_value", S, CC0, "The value before, by kind (see kind)", empty="none, or not needed"),
+    _f("new_value", S, CC0, "The value after, by kind (see kind)", empty="none, or not needed"),
+    _f(
+        "words_added",
+        pa.int32(),
+        CC0,
+        "For a title or abstract of detail different_words: the words the new text has and the "
+        "old one does not (after the normalization of formatting), counted with repeats",
+        empty="another kind or detail",
+    ),
+    _f(
+        "words_removed",
+        pa.int32(),
+        CC0,
+        "The same, for the words the old text has and the new one does not",
+        empty="another kind or detail",
+    ),
+    _f(
+        "merged_into",
+        S,
+        CC0,
+        "For a merged record: the work it was merged into",
+        empty="not merged",
+    ),
+    _f("old_tag_run_id", S, CC_BY, "The tagging run of the old codes", empty="no old codes"),
+    _f("old_tagged_utc", S, CC_BY, "When the old codes were made (UTC)", empty="no old codes"),
+    *[
+        Field(f"old_{f.name}", f.type, CC_BY, _OLD, f.allowed, "no old codes")
+        for f in _WORK_TAGS
+        if f.name in RELEASED_TAGS
+    ],
+]
+
 CATALOGUE: dict[str, list[Field]] = {
     "works": [*_WORK_OPENALEX, *_WORK_LANGUAGE, *_WORK_SOURCE, *_WORK_TAGS],
     "abstracts": _ABSTRACTS,
@@ -520,6 +644,7 @@ CATALOGUE: dict[str, list[Field]] = {
     "exclusions": _EXCLUSIONS,
     "reliability": _RELIABILITY,
     "gold": _GOLD,
+    "changes": _CHANGES,
 }
 
 

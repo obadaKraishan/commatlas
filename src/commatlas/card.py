@@ -24,9 +24,15 @@ from commatlas.pack import INTERNAL_NUMBER, SCIMAGO_CITATION, SJR_EDITION
 
 TEMPLATE = Path(__file__).with_name("dataset_card.md")
 LICENSES_TEMPLATE = Path(__file__).with_name("licenses_pack.md")
-#: The configurations of the card, in order: (name, Parquet file). ``gold`` joins only when
-#: the maintainer switches it on.
+#: The configurations of the card, in order: (name, Parquet file). ``changes`` joins from the
+#: second version on, and ``gold`` only when the maintainer switches it on.
 CONFIGS = ("works", "abstracts", "journals", "exclusions", "reliability")
+CHANGES = "changes"
+#: Version 1.0.0's population run, which the card of every version describes.
+FIRST_RUN = (
+    "19 slices, from 2026-11-25 20:10 to 2026-11-26 01:33 UTC",
+    "$46.29",
+)
 SJR_SHA256_2025 = "e7259e6e553e554bea12cb64858e585fd1da4f8ce96946cf634345b36647fc26"
 LICENSE_NAME = "commatlas-per-table"
 #: The Hub takes a bare file name in ``license_link`` only for ``LICENSE`` or ``LICENSE.md``;
@@ -240,6 +246,105 @@ def values(manifest: Mapping[str, Any], reliability: Sequence[Mapping[str, Any]]
         "bibtex": citation.bibtex(manifest["version"]),
         "doi_note": doi_note(manifest["version"]),
         **config_values(manifest),
+        **update_values(manifest),
+    }
+
+
+def _date(text: str | None) -> str:
+    return (text or "")[:16].replace("T", " ")
+
+
+def update_values(manifest: Mapping[str, Any]) -> dict[str, str]:
+    """The card's parts that differ between the first version and a monthly one: the runs, the
+    texts sent, the changes row, the Updates section and the Zenodo sentence."""
+    version = manifest["version"]
+    tagged = manifest["facts"]["works"]["tagged"]
+    u = manifest.get("update")
+    monthly = (
+        "- **Monthly:** the last 24 months are pulled again by publication date and compared "
+        "with the previous version: new, changed and removed records, each a row of the "
+        "changes table, with new works and works whose title or abstract changed tagged by the "
+        "frozen set-up under the re-tagging rule. A record OpenAlex no longer returns stays, "
+        "flagged by `record_status`."
+    )
+    yearly = (
+        "- **Yearly** (planned): a full pull from 2000-01-01, which catches changes to older "
+        "records."
+    )
+    own_record = citation.version_doi(version) is not None
+    deposit = (
+        "At its public release, this version's tables under CC0 and CC BY are also deposited "
+        "on Zenodo, whose record carries the DOI above; the abstracts, which keep their own "
+        "licenses, are not."
+        if own_record
+        else f"Version {version} is not deposited on Zenodo, which holds the minor releases only "
+        "(their tables under CC0 and CC BY; the abstracts, which keep their own licenses, are "
+        "not)."
+    )
+    if not u:
+        return {
+            "first_run_works": _n(tagged),
+            "run_paragraph": (
+                f"**The run.** {_n(tagged)} works in {FIRST_RUN[0]}.\nEvery work has every code: "
+                f"no request failed and no answer was cut off. The cost was {FIRST_RUN[1]}."
+            ),
+            "update_texts_row": "",
+            "changes_contents_row": "",
+            "updates": "\n".join(
+                [f"- **Version {version}** is the first release.", monthly, yearly]
+            ),
+            "zenodo_deposit": deposit,
+        }
+    d, t, prev = u["diff"], u["tagging"], u["previous_version"]
+    nr = d["not_returned"]
+    first = _n(u["first_run"]["works"])
+    when = (
+        f"from {_date(t['first_utc'])} to {_date(t['last_utc'])} UTC"
+        if t["works"]
+        else f"on {u['run_date']}"
+    )
+    waiting = (
+        f"; {_n(u['pending'])} works wait for a later version (`tags_pending`), since the "
+        "update's cost cap was reached"
+        if u["pending"]
+        else "; no work waits for tags"
+    )
+    changes_rows = manifest["facts"].get("changes", {}).get("rows", 0)
+    updates = [
+        f"- **Version {version}** updates version {prev}. The works published from "
+        f"{u['window']['from']} to {u['window']['to']} were pulled again from OpenAlex on "
+        f"{u['run_date']} and compared with version {prev}: {_n(d['new'])} new works; "
+        f"{_n(d['updated_date'])} with a changed `updated_date`; {_n(d['title'])} with a changed "
+        f"title and {_n(d['abstract'])} with a changed abstract; {_n(d['field'])} with a changed "
+        f"field of the tagging population; {_n(sum(nr.values()))} not returned "
+        f"({', '.join(f'{_n(v)} {k}' for k, v in nr.items())}). Each change is a row of the "
+        f"changes table ({_n(changes_rows)} rows).",
+        f"- **Tagged by this update:** {_n(t['works'])} works, {when}: {_n(t['new'])} new, "
+        f"{_n(t['changed'])} whose title or abstract changed (their old codes are in the "
+        f"changes table) and {_n(t['entered'])} that joined the tagging population{waiting}.",
+        monthly,
+        yearly,
+    ]
+    return {
+        "first_run_works": first,
+        "run_paragraph": (
+            f"**The runs.** Version 1.0.0's population run tagged {first} works in "
+            f"{FIRST_RUN[0]}, for {FIRST_RUN[1]}; every work had every code. This version's "
+            f"update tagged {_n(t['works'])} works {when}, in {t['slices']} slices, for "
+            f"${t['cost']:.2f}, by the same frozen set-up{waiting}."
+        ),
+        "update_texts_row": (
+            f"| The works tagged by this version's update, {_n(t['works'])}, once | the same, "
+            f"in {t['slices']} slices | {_date(t['first_utc'])} to {_date(t['last_utc'])} UTC |\n"
+            if t["works"]
+            else ""
+        ),
+        "changes_contents_row": (
+            f"| **changes**: what changed since version {prev}, one row per work and kind of "
+            f"change | {_n(changes_rows)} |\n"
+        ),
+        "updates": "\n".join(updates),
+        "zenodo_deposit": deposit,
     }
 
 
@@ -251,10 +356,17 @@ def doi_note(version: str) -> str:
             "The DOI above is a placeholder: the dataset's DOI comes from its Zenodo record, "
             "reserved before the public release."
         )
-    note = (
-        f"The DOI is that of version {version}'s Zenodo record. The working copy and the "
-        f"monthly updates are on Hugging Face: {citation.URL}."
-    )
+    if citation.version_doi(version) is None:
+        note = (
+            f"Version {version} is a monthly update, kept on Hugging Face ({citation.URL}); "
+            "Zenodo holds a record of its own for the minor releases only, so the DOI above is "
+            "that of all versions."
+        )
+    else:
+        note = (
+            f"The DOI is that of version {version}'s Zenodo record. The working copy and the "
+            f"monthly updates are on Hugging Face: {citation.URL}."
+        )
     versions = citation.versions_line(version)
     return f"{note}\n\n{versions}" if versions else note
 
@@ -328,6 +440,13 @@ def render_licenses(manifest: Mapping[str, Any]) -> str:
             "cc_by_sa": _n(by.get("cc-by-sa", 0)),
             "public_domain": _n(by.get("public-domain", 0)),
             "scimago": SCIMAGO_CITATION,
+            "changes_license_row": (
+                "| `changes.parquet`, `changes.csv.gz` | **CC BY 4.0** as a whole (the old codes "
+                "are CommAtlas's). Its ids, kinds, values and hashes are **CC0 1.0**, marked per "
+                "column in `fields.csv` |\n"
+                if CHANGES in manifest["configs"]
+                else ""
+            ),
             "gold_license_row": (
                 "| `gold.parquet`, `gold.csv.gz` | **CC BY 4.0** (the agreed codes). Its `id` "
                 "column is OpenAlex's, CC0 1.0 |\n"
@@ -413,8 +532,11 @@ def card_problems(text: str, manifest: Mapping[str, Any], pack_files: Sequence[s
         out.append("README.md: the DRAFT mark is still there")
     if citation.doi_is_placeholder() or citation.DOI_PLACEHOLDER in text:
         out.append("README.md: the DOI is still the placeholder")
-    elif citation.doi_url() not in text:
-        out.append(f"README.md: the DOI {citation.doi_url()} is missing")
+    elif citation.doi_url(citation.cite_doi(manifest["version"])) not in text:
+        out.append(
+            f"README.md: the DOI {citation.doi_url(citation.cite_doi(manifest['version']))} is "
+            "missing"
+        )
     versions = citation.versions_line(manifest["version"])
     if versions and versions not in text:
         out.append("README.md: the line with the DOI of all versions is missing")
