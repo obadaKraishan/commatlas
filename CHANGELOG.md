@@ -6,6 +6,43 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added (the release pack of version 1.0.0, 2026-11-25; nothing published)
+- **`commatlas release build`** (`src/commatlas/pack.py`, `fields.py`, `access.py`): the pack in
+  `data/release/VERSION/` (gitignored), from the internal tables:
+  - six tables as Parquet and gzipped CSV: `works` (the default; every not-excluded work, the
+    30 released tags for the tagged ones, empty tag cells for the others, never 0, and
+    `untagged_reasons`), `abstracts` (the open-license abstracts, with what each license asks
+    for), `journals` (no SJR quartile, rank or value; an `inclusion_reason`), `exclusions`,
+    `reliability` (with the repeatability beside each tag), and `gold` (built beside the pack,
+    switched off);
+  - OpenAlex's own topic columns are renamed `openalex_topic`, `openalex_subfield` and
+    `openalex_field`, so that `primary_topic` is always the tag;
+  - the easy-access layer: the start-here CSV (the whole works table), the workbook with Read me
+    and Fields sheets (a seeded 1,000-work sample past 100 MB), `fields.csv` and `codebook.csv`;
+  - an open abstract whose text writes out an SJR quartile or rank is left out (8 works);
+  - the card (`src/commatlas/dataset_card.md`, Start here first) and `LICENSES.md`, filled from
+    the pack; the citation defined once (`src/commatlas/citation.py`), with a DOI placeholder.
+- **`commatlas release check`** (`src/commatlas/pack_check.py`): every rule of the pack (ids
+  against the internal tables, code counts against the population summary, empty tag cells, no
+  SJR value, open abstracts only and their hashes, no tag not released, every CSV equal to its
+  Parquet table row for row, the card's checks).
+- **`commatlas release kaggle`** (`src/commatlas/kaggle_meta.py`, `cover.py`): the Kaggle folder,
+  prepared only: hard links to the pack's files but the card, `dataset-metadata.json` (license
+  `other`, the start-here CSV first) and a 560 by 280 cover drawn by code.
+- **`commatlas release rebuild-check`**: `rebuild_abstracts.py` live, at most 10 free lookups,
+  logged (`results/rebuild_abstracts_live_check_1.0.0.json`).
+- **`commatlas page visibility | history | headings`** (`src/commatlas/hfpage.py`): the
+  signed-out checks of the dataset's page, for the publish steps; a small file kept outside LFS
+  is matched by its git blob id.
+- **The rebuild scripts** (`scripts/rebuild_abstracts.py`, `scripts/rebuild_sjr.py`): standalone,
+  standard library only, Apache-2.0; they ship in the dataset.
+
+### Changed (2026-11-25)
+- **`OpenAlexClient.get_json(log_url=...)`:** a lookup whose URL names a work is logged under a
+  masked URL, so the tracked usage log holds no work id.
+- **`docs/licenses.md`:** the release's licenses, the refreshed list of tracked files with SJR
+  values or gold-cell labels; `docs/validation-plan.md`: the re-tagging rule.
+
 ### Changed (the failing tags decided and the population run, 2026-11-25)
 - **`commatlas score`: the rule of few positives counts each side apart,** as the validation
   plan says. A flag or topic marked present on fewer than 5 works by the reference or by the
