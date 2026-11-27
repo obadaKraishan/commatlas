@@ -11,8 +11,10 @@ holds each to the pack's manifest by SHA-256. Kaggle unpacks a gzipped file when
 dataset (``works.csv.gz`` becomes ``works.csv``), so the folder holds each table's CSV
 unpacked, under the name Kaggle gives it, and the check holds it to the pack's ``.csv.gz``,
 unpacked, by SHA-256; the metadata and the description name the files as Kaggle shows them.
-Tags are checked against Kaggle's own listing in the publishing session. Nothing here calls
-Kaggle.
+From the version after 1.0.0, ``works.csv`` is left out while the start-here CSV is the whole
+works table (the start-here CSV's SHA-256 equals ``works.csv.gz`` unpacked), so Kaggle does not
+hold the same table twice; the description then names the start-here CSV. Tags are checked
+against Kaggle's own listing in the publishing session. Nothing here calls Kaggle.
 """
 
 from __future__ import annotations
@@ -75,7 +77,13 @@ TABLE_WORDS = {
     "exclusions": "the excluded works and why (CC0)",
     "reliability": "each tag's figures against the gold set (CC BY 4.0)",
     "gold": "the gold works' agreed codes (CC BY 4.0)",
+    "changes": "what changed since the previous version, one row per work and kind (CC BY 4.0)",
 }
+
+#: The version whose Kaggle copy holds works.csv beside the start-here CSV.
+FIRST_VERSION = "1.0.0"
+START_HERE_CSV = "00_start_here_works.csv"
+WORKS_CSV = "works.csv.gz"
 
 
 #: The pack's gzipped CSVs, which Kaggle unpacks.
@@ -85,6 +93,23 @@ UNPACKED = ".csv.gz"
 def kaggle_name(path: str) -> str:
     """A pack file's name on Kaggle: a gzipped CSV loses its ``.gz``."""
     return path.removesuffix(".gz") if path.endswith(UNPACKED) else path
+
+
+def start_here_is_whole(pack_dir: Path) -> bool:
+    """The start-here CSV is the whole works table: its SHA-256 equals ``works.csv.gz``'s,
+    unpacked."""
+    from commatlas.pack import sha256_file
+
+    a, b = Path(pack_dir) / START_HERE_CSV, Path(pack_dir) / WORKS_CSV
+    return a.is_file() and b.is_file() and sha256_file(a) == sha256_unpacked(b)
+
+
+def left_out(manifest: Mapping[str, Any], pack_dir: Path) -> tuple[str, ...]:
+    """The pack's files the Kaggle copy leaves out: the card; and from the version after 1.0.0,
+    ``works.csv.gz`` (``works.csv`` on Kaggle) while the start-here CSV is the whole table."""
+    if manifest["version"] != FIRST_VERSION and start_here_is_whole(pack_dir):
+        return (*LEFT_OUT, WORKS_CSV)
+    return LEFT_OUT
 
 
 def file_description(name: str) -> str:
@@ -115,33 +140,41 @@ def card_section(card: str, heading: str) -> str:
     return "\n".join(out).strip()
 
 
-def kaggle_start_here(text: str) -> str:
+def kaggle_start_here(text: str, left: Sequence[str] = LEFT_OUT) -> str:
     """The card's Start here, for Kaggle: the files sit in /kaggle/input/commatlas/, and the
     Hugging Face loading line is left out."""
     text = re.sub(
         r"\nOn Hugging Face, `datasets\.load_dataset.*?configurations\.\n?", "\n", text, flags=re.S
     )
+    works = (
+        f"; the works table's CSV is `{START_HERE_CSV}` alone, the whole table"
+        if WORKS_CSV in left
+        else " (for example `works.csv`)"
+    )
     return (
         "On Kaggle the files are in `/kaggle/input/commatlas/`; read them from there (or "
         "download them). Kaggle unpacks gzipped files, so each table's CSV is a plain `.csv` "
-        "here (for example `works.csv`).\n\n" + text.strip()
+        f"here{works}.\n\n" + text.strip()
     )
 
 
-def kaggle_names(text: str, manifest: Mapping[str, Any]) -> str:
-    """The card's text with the files named as Kaggle shows them (``works.csv``)."""
-    for f in kaggle_files(manifest):
+def kaggle_names(text: str, manifest: Mapping[str, Any], left: Sequence[str] = LEFT_OUT) -> str:
+    """The card's text with the files named as Kaggle shows them (``works.csv``); a works CSV
+    left out is named as the start-here CSV, the same file."""
+    if WORKS_CSV in left:
+        text = re.sub(rf"(?<![\w.-]){re.escape(WORKS_CSV)}\b", START_HERE_CSV, text)
+    for f in kaggle_files(manifest, left):
         if f["source"] != f["path"]:
             text = re.sub(rf"(?<![\w.-]){re.escape(f['source'])}\b", f["path"], text)
     return text.replace("gzipped CSV", "CSV")
 
 
-def description(manifest: Mapping[str, Any], card: str) -> str:
+def description(manifest: Mapping[str, Any], card: str, left: Sequence[str] = LEFT_OUT) -> str:
     parts = []
     for heading in SECTIONS:
-        body = kaggle_names(card_section(card, heading), manifest)
+        body = kaggle_names(card_section(card, heading), manifest, left)
         if heading == "Start here":
-            body = kaggle_start_here(body)
+            body = kaggle_start_here(body, left)
         if heading == "Contact and corrections":
             body += "\n\nOn Kaggle, the dataset's Discussion tab reaches the maintainer too."
         parts.append(f"## {heading}\n\n{body}")
@@ -164,23 +197,28 @@ def sources() -> str:
     )
 
 
-def kaggle_files(manifest: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """The pack's files that go to Kaggle, in the pack's order (the start-here CSV first),
-    and the manifest; each with its name on Kaggle (``path``) and in the pack (``source``)."""
+def kaggle_files(
+    manifest: Mapping[str, Any], left: Sequence[str] = LEFT_OUT
+) -> list[dict[str, Any]]:
+    """The pack's files that go to Kaggle (all but ``left``), in the pack's order (the
+    start-here CSV first), and the manifest; each with its name on Kaggle (``path``) and in the
+    pack (``source``)."""
     files = [
         {**f, "path": kaggle_name(f["path"]), "source": f["path"]}
         for f in manifest["files"]
-        if f["path"] not in LEFT_OUT
+        if f["path"] not in left
     ]
     return [*files, {"path": "manifest.json", "source": "manifest.json"}]
 
 
-def metadata(manifest: Mapping[str, Any], card: str) -> dict[str, Any]:
+def metadata(
+    manifest: Mapping[str, Any], card: str, left: Sequence[str] = LEFT_OUT
+) -> dict[str, Any]:
     return {
         "title": TITLE,
         "id": KAGGLE_ID,
         "subtitle": SUBTITLE,
-        "description": description(manifest, card),
+        "description": description(manifest, card, left),
         "isPrivate": True,
         "licenses": [{"name": "other"}],
         "keywords": list(KAGGLE_TAGS),
@@ -188,7 +226,7 @@ def metadata(manifest: Mapping[str, Any], card: str) -> dict[str, Any]:
         "userSpecifiedSources": sources(),
         "resources": [
             {"path": f["path"], "description": file_description(f["path"])}
-            for f in kaggle_files(manifest)
+            for f in kaggle_files(manifest, left)
         ],
     }
 
@@ -224,16 +262,17 @@ def build(pack_dir: Path, out_dir: Path) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     manifest = json.loads((pack_dir / "manifest.json").read_text(encoding="utf-8"))
     card = (pack_dir / "README.md").read_text(encoding="utf-8")
-    keep = {f["path"] for f in kaggle_files(manifest)} | {METADATA_NAME, COVER_NAME}
+    left = left_out(manifest, pack_dir)
+    keep = {f["path"] for f in kaggle_files(manifest, left)} | {METADATA_NAME, COVER_NAME}
     for stale in out_dir.iterdir():
         if stale.is_file() and stale.name not in keep:
             stale.unlink()
-    for f in kaggle_files(manifest):
+    for f in kaggle_files(manifest, left):
         if f["source"] != f["path"]:
             _unpack(pack_dir / f["source"], out_dir / f["path"])
         else:
             _link(pack_dir / f["source"], out_dir / f["path"])
-    meta = metadata(manifest, card)
+    meta = metadata(manifest, card, left)
     (out_dir / METADATA_NAME).write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
     (out_dir / COVER_NAME).write_bytes(cover.png(cover.draw()))
     return meta
@@ -315,7 +354,8 @@ def check(
     out_dir = Path(out_dir)
     pack_dir = Path(pack_dir) if pack_dir is not None else out_dir.with_name(manifest["version"])
     fail = []
-    files = kaggle_files(manifest)
+    left = left_out(manifest, pack_dir)
+    files = kaggle_files(manifest, left)
     want = {f["path"]: f for f in files}
     present = sorted(p.name for p in out_dir.iterdir() if p.is_file())
     for name in present:
@@ -342,6 +382,10 @@ def check(
     for f in files:
         if f["source"] != f["path"] and re.search(rf"(?<![\w.-]){re.escape(f['source'])}", text):
             fail.append(f"kaggle: the description names {f['source']}; Kaggle shows {f['path']}")
+    if WORKS_CSV in left and re.search(r"(?<![\w.-])works\.csv(?![\w])", text):
+        fail.append(
+            f"kaggle: the description names works.csv, which is left out ({START_HERE_CSV})"
+        )
     fail += problems({**meta, "_version": manifest["version"]})
     fail += text_problems("Kaggle description", meta.get("description") or "")
     fail += cover_problems(out_dir / COVER_NAME)
