@@ -285,9 +285,15 @@ def test_plain_jsonl_runs_from_s1_can_be_read(tmp_path):
 
 
 def test_the_logged_url_masks_every_cursor_after_the_first():
-    from commatlas.harvest import MASKED_CURSOR, logged_url
+    from commatlas.harvest import MASKED_CURSOR, add_params, logged_url
 
     first = "https://api.openalex.org/works?filter=x&per_page=100&cursor=*"
     assert logged_url(first, "*") == first
     later = "https://api.openalex.org/works?filter=x&per_page=100&cursor=IlsnLUluZ"
     assert logged_url(later, "IlsnLUluZ").endswith(f"cursor={MASKED_CURSOR}")
+    # a cursor with base64 padding is percent-encoded in the URL, and is masked all the same
+    padded = "IlsxNjk4NzY1NDMyLCAnaHR0cHM6Ly9vcGVuYWxleC5vcmcvVzEnXSI="
+    url = add_params("https://api.openalex.org/works?filter=x", per_page=100, cursor=padded)
+    assert "%3D" in url and padded not in url
+    shown = logged_url(url, padded)
+    assert shown == f"https://api.openalex.org/works?filter=x&per_page=100&cursor={MASKED_CURSOR}"

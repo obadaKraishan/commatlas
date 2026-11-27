@@ -8,6 +8,7 @@ import csv
 import json
 import re
 from datetime import date
+from types import SimpleNamespace
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -101,6 +102,17 @@ def test_a_new_updated_date_alone_is_not_a_change():
         "updated_date": 2,
         "updated_date_only": 1,
     }
+
+
+def test_the_harvest_dates_come_from_the_manifests():
+    def run(check):
+        return SimpleNamespace(record={"stages": {"check": check}, "run_date": "2026-11-26"})
+
+    one_day = {"first_utc": "2026-11-27T00:24:40Z", "last_utc": "2026-11-27T00:48:59Z"}
+    two_days = {"first_utc": "2026-11-26T23:50:00Z", "last_utc": "2026-11-27T00:10:00Z"}
+    assert monthly.harvest_when(run(one_day)) == "on 2026-11-27 (UTC)"
+    assert monthly.harvest_when(run(two_days)) == "from 2026-11-26 to 2026-11-27 (UTC)"
+    assert monthly.harvest_when(run({})) == "in the run of 2026-11-26"
 
 
 def test_the_store_keeps_one_row_per_work_and_key(tmp_path):
@@ -376,7 +388,12 @@ def test_a_whole_run(world, mocked):
     manifest = json.loads((out / "manifest.json").read_text())
     assert "changes" in manifest["configs"] and manifest["previous_version"] == "1.0.0"
     assert manifest["commit"] == FAKE_COMMIT and run.record["commits"] == [FAKE_COMMIT]
+    # the harvest dates are the manifests' UTC days, not the run's date (2026-12-12 here)
+    day = s["check"]["first_utc"][:10]
+    assert s["check"]["last_utc"][:10] == day
+    assert manifest["harvest"].endswith(f"to 2026-12-12 again on {day} (UTC)")
     card = (out / "README.md").read_text()
+    assert f"were pulled again from OpenAlex on {day} (UTC)" in card
     assert "Version 1.1.0** updates version 1.0.0" in card
     assert "A new `updated_date` alone is not a change" in card
     assert not any(r["kind"] == "updated_date" for r in changes)

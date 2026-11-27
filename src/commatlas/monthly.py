@@ -595,17 +595,45 @@ def stage_check(run: Run, journals: Sequence[Journal]) -> dict:
     from commatlas.harvest import check_manifest, journal_dir, journal_query, latest_manifest
 
     failed, works = 0, 0
+    started, finished = [], []
     for j in included(journals):
         out_dir = journal_dir(run.paths.raw, j.key)
         m = latest_manifest(out_dir, journal_query(j, **run.dates).url)
         problems = check_manifest(m, out_dir, deep=True)
         failed += bool(problems)
         works += int((m or {}).get("works") or 0)
+        started += [m["started_utc"]] if m and m.get("started_utc") else []
+        finished += [m["finished_utc"]] if m and m.get("finished_utc") else []
         if problems:
             run.log(f"  FAIL {j.name}: {'; '.join(problems)}")
     if failed:
         raise MonthlyStop(f"{failed} journals failed the harvest check")
-    return {"journals": len(included(journals)), "works": works}
+    # When the window was pulled, by its manifests: a run's date is not the harvest's UTC day
+    # (a run dated by hand, or one that resumes after a daily stop)
+    return {
+        "journals": len(included(journals)),
+        "works": works,
+        "first_utc": min(started, default=None),
+        "last_utc": max(finished, default=None),
+    }
+
+
+def harvest_when(run: Run) -> str:
+    """When the window was pulled again, by its manifests' UTC days ("on 2026-11-27 (UTC)")."""
+    check = run.record["stages"].get("check", {})
+    first, last = (check.get("first_utc") or "")[:10], (check.get("last_utc") or "")[:10]
+    if first and last:
+        return f"on {first} (UTC)" if first == last else f"from {first} to {last} (UTC)"
+    return f"in the run of {run.record['run_date']}"
+
+
+def harvest_sentence(run: Run) -> str:
+    """The pack's harvest dates: 1.0.0's, then the window's re-pull."""
+    window = run.record["window"]
+    return (
+        f"{pack.HARVEST}; the works dated {window['from']} to {window['to']} again "
+        f"{harvest_when(run)}"
+    )
 
 
 def stage_normalize(
@@ -1032,10 +1060,7 @@ def stage_build(
     run.record["update"] = update_record(run, diff + extra, len(pending), tagged_by_kind)
     run.save()
     write_json(run.file("update.json"), run.record["update"])
-    harvest = (
-        f"{pack.HARVEST}; the works dated {run.record['window']['from']} to "
-        f"{run.record['window']['to']} again on {run.record['run_date']} (UTC)"
-    )
+    harvest = harvest_sentence(run)
     inputs = pack.Inputs(
         **{
             **pack.Inputs.default(run.paths, root).__dict__,
@@ -1106,6 +1131,7 @@ def update_record(
         "previous_version": run.record["base_version"],
         "run_date": run.record["run_date"],
         "window": run.record["window"],
+        "pulled": harvest_when(run),
         "harvest": {k: s["harvest"].get(k) for k in ("journals", "works", "credits")}
         if "harvest" in s
         else {},

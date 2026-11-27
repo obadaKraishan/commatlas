@@ -203,6 +203,33 @@ the measurement stops for the maintainer's decision; otherwise the plain hash st
   counts, for every change of kind (c), how many words it adds and removes, so the next look at
   this rule can see whether the different words are small (markup, a subtitle) or large.
 
+**The first monthly run (2026-11-26, delivered nowhere).** It ran the rule as fixed above,
+against version 1.0.0, 15 days after 1.0.0's harvest. Counts only; the rule is unchanged.
+- **The changes:** 1,866 titles and 7,505 abstracts of the 39,943 works in the window (from
+  2024-11-26).
+  - Abstracts: 1,589 of kind (a), none of kind (b), 3,954 of kind (c), and 1,962 of kind (d)
+    (199 added, 1,763 removed).
+  - Titles: 395 of kind (a), none of kind (b), 1,469 of kind (c), and 2 added.
+  - Pooled, (a) is 21% of the 9,371 changes and (c) 58%, so the plain hash stays, as the rule
+    says.
+- **The different words are mostly small:**
+  - 3,157 of the 3,954 abstract changes of kind (c) change one or two words. In 3,131 of them,
+    the only change is a heading word ("Abstract", "Summary" and the like) removed at the start
+    of the abstract.
+  - Markup or an HTML entity is on either side of 1 of the 3,954. 43 are equal but for spacing
+    once the markup is removed.
+  - 1,422 of the 1,469 title changes of kind (c) are the old title extended, a subtitle added.
+- **The abstracts removed:** 1,763, in 125 journals, of works published in 2024 (60), 2025
+  (930) and 2026 (773). The works stay in the release, without the abstract.
+- **`updated_date`:** it moved for 37,576 works, 28,489 of them with no other change. That is
+  not a change of the tagged input, so none of those works is tagged again.
+- **The works tagged:** 5,804 of the 189,843 works of the tagging population: 707 new, 184 that
+  entered the population and 4,913 whose text changed. The other 184,039 kept their codes.
+  - Of the 4,913, 1,588 changed only by kind (a), in the title, the abstract or both.
+  - Another 2,051 changed only by a heading word removed from the abstract.
+- **The cost:** $1.50 by Message Batches, in 14 slices, with the frozen set-up; none was left
+  waiting.
+
 ## 5. Prevalence
 Prevalence estimates are corrected later with reliacode's prediction-powered inference, its
 next module (from 2026-12-01). Version 1.0.0 does not wait for them (the maintainer,
