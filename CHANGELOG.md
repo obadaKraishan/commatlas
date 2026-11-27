@@ -34,6 +34,10 @@ All notable changes to this project are recorded here. The format follows
   `pyproject.toml` or `uv.lock` differ from HEAD, or `src` holds a file git does not track; the
   manifest records the commit, and the release check requires it from the second version on.
   A monthly run records the commit of each start and refuses to start from such code.
+- **The Kaggle copy from the version after 1.0.0** leaves out `works.csv` while the start-here
+  CSV is the whole works table (their SHA-256 is compared, `works.csv.gz` unpacked), so Kaggle
+  does not hold the same table twice; the description names the start-here CSV instead. The
+  `changes` table has its file description.
 - **`release check --pack-root` and `release kaggle --pack-root`** read a pack outside
   `data/release` (a monthly pack on the data drive), with its inputs file beside it.
 
