@@ -153,6 +153,11 @@ def check(pack_dir: Path, inputs: Inputs) -> tuple[list[str], dict[str, Any]]:
         return [f"{manifest_path} is missing; build the pack first"], measured
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     configs = list(manifest["configs"])
+    # every version after 1.0.0 (whose published manifest has none) names its commit
+    if manifest.get("version") != "1.0.0" and not re.fullmatch(
+        r"[0-9a-f]{40}", str(manifest.get("commit") or "")
+    ):
+        fail.append("the manifest names no commit the pack was built from")
 
     # -- the files
     listed = {f["path"]: f for f in manifest["files"]}

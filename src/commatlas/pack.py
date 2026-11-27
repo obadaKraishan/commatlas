@@ -68,6 +68,46 @@ class PackError(ValueError):
     """The internal tables do not give a consistent release."""
 
 
+#: The tracked code a release is built by: a build refuses to run when it differs from HEAD.
+CODE_PATHS = ("src", "pyproject.toml", "uv.lock")
+
+
+def repo_root() -> Path:
+    """The checkout this module runs from."""
+    return Path(__file__).resolve().parents[2]
+
+
+def source_commit(root: Path | None = None) -> str:
+    """The commit a build runs from, which its manifest records. Refused unless the tracked
+    code equals that commit's: no change to ``src``, ``pyproject.toml`` or ``uv.lock`` against
+    HEAD (``git diff --quiet HEAD -- src pyproject.toml uv.lock``), and no file in ``src`` that
+    git does not track."""
+    import subprocess
+
+    where = Path(root) if root is not None else repo_root()
+
+    def git(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["git", "-C", str(where), *args], capture_output=True, text=True, check=False
+        )
+
+    head = git("rev-parse", "--verify", "HEAD")
+    if head.returncode != 0:
+        raise PackError(f"{where} is not a git checkout with a commit: a release is built from one")
+    diff = git("diff", "--quiet", "HEAD", "--", *CODE_PATHS)
+    if diff.returncode == 1:
+        raise PackError(
+            "the tracked code differs from HEAD (git diff HEAD -- src pyproject.toml uv.lock): "
+            "commit it, or build from a clean checkout"
+        )
+    if diff.returncode != 0:
+        raise PackError(f"git diff failed: {diff.stderr.strip()}")
+    extra = git("ls-files", "--others", "--exclude-standard", "--", "src")
+    if extra.returncode != 0 or extra.stdout.strip():
+        raise PackError("src holds files git does not track: commit them, or remove them")
+    return head.stdout.strip()
+
+
 def release_dir(root: Path, version: str = VERSION) -> Path:
     return root / "release" / version
 
@@ -790,13 +830,15 @@ def build(
 ) -> dict[str, Any]:
     """Build the pack in ``data/release/VERSION/``, or in ``out`` (a monthly update's pack, on
     the data drive), with the gold table beside it; returns the manifest, which is also
-    written as ``manifest.json``. A monthly version's inputs add the changes table."""
+    written as ``manifest.json``. A monthly version's inputs add the changes table. The build
+    runs only from committed code (``source_commit``), and the manifest records the commit."""
     import shutil
 
     from commatlas import access, card
     from commatlas import codebook as cb
     from commatlas.release import MERGED_DEFINITION
 
+    commit = source_commit()
     inputs = inputs or Inputs.default(paths, root)
     out = Path(out) if out is not None else release_dir(paths.data, version)
     out.mkdir(parents=True, exist_ok=True)
@@ -868,6 +910,7 @@ def build(
         "harvest": inputs.harvest or HARVEST,
         "previous_version": inputs.previous_version,
         "built_utc": utc_now(),
+        "commit": commit,
         "configs": configs,
         "gold": "on" if with_gold else "off (built beside the pack, in " + side.name + ")",
         "codebook_hash": cb.load(inputs.codebook).content_hash(),
