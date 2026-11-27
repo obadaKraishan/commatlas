@@ -312,8 +312,9 @@ def update_values(manifest: Mapping[str, Any]) -> dict[str, str]:
     changes_rows = manifest["facts"].get("changes", {}).get("rows", 0)
     updates = [
         f"- **Version {version}** updates version {prev}. The works published from "
-        f"{u['window']['from']} to {u['window']['to']} were pulled again from OpenAlex on "
-        f"{u['run_date']} and compared with version {prev}: {_n(d['new'])} new works; "
+        f"{u['window']['from']} to {u['window']['to']} were pulled again from OpenAlex "
+        f"{u.get('pulled') or 'on ' + u['run_date']} and compared with version {prev}: "
+        f"{_n(d['new'])} new works; "
         f"{_n(d['title'])} with a changed title and {_n(d['abstract'])} with a changed "
         f"abstract; {_n(d['field'])} with a changed field of the tagging population; "
         f"{_n(sum(nr.values()))} not returned "
