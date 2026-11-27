@@ -21,6 +21,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import time
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import asdict, dataclass, field
@@ -119,12 +120,16 @@ def journal_query(journal: Any, **dates: Any) -> Works:
 MASKED_CURSOR = "masked"
 
 
+_CURSOR_PARAM = re.compile(r"([?&]cursor=)[^&#]*")
+
+
 def logged_url(url: str, cursor: str | None) -> str:
     """The URL as the usage log records it: the first page's ``cursor=*`` as it is, any later
-    cursor masked."""
+    cursor masked. The value in the URL is masked whatever its encoding: ``add_params``
+    percent-encodes a cursor, so its padding ``=`` is ``%3D`` there."""
     if not cursor or cursor == "*":
         return url
-    return url.replace(f"cursor={cursor}", f"cursor={MASKED_CURSOR}")
+    return _CURSOR_PARAM.sub(rf"\g<1>{MASKED_CURSOR}", url)
 
 
 def add_params(url: str, **params: Any) -> str:
