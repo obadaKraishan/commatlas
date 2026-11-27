@@ -116,3 +116,37 @@ def test_the_metadata_rules():
         "do not cite SCImago",
     ):
         assert words in text, words
+
+
+def test_after_the_first_version_works_csv_is_left_out_while_the_start_here_csv_is_whole(mini):
+    paths, inputs = mini
+    manifest = pack.build(paths, version="1.1.0", inputs=inputs, log=lambda *_: None)
+    pack_dir = pack.release_dir(paths.data, "1.1.0")
+    out = pack_dir.with_name("1.1.0-kaggle")
+    out.mkdir()
+    (out / "works.csv").write_text("left by an earlier version's build\n")
+    assert kaggle_meta.start_here_is_whole(pack_dir)
+    assert kaggle_meta.left_out(manifest, pack_dir) == ("README.md", "works.csv.gz")
+    meta = kaggle_meta.build(pack_dir, out)
+    names = [r["path"] for r in meta["resources"]]
+    assert "works.csv" not in names and not (out / "works.csv").exists()
+    assert names[0] == "00_start_here_works.csv" and "works.parquet" in names
+    assert not re.search(r"(?<![\w.-])works\.csv", meta["description"])
+    assert kaggle_meta.check(out, manifest, card.text_problems, pack_dir=pack_dir) == []
+    # a works.csv put back, or named in the description, is found
+    (out / "works.csv").write_text("x\n")
+    bad = {**meta, "description": meta["description"] + "\nRead `works.csv` with R.\n"}
+    (out / kaggle_meta.METADATA_NAME).write_text(json.dumps(bad))
+    text = "\n".join(kaggle_meta.check(out, manifest, card.text_problems, pack_dir=pack_dir))
+    assert "works.csv is not a file of the Kaggle copy" in text
+    assert "the description names works.csv, which is left out" in text
+    # version 1.0.0 keeps it, and so does a version whose start-here CSV is not the whole table
+    assert kaggle_meta.left_out({**manifest, "version": "1.0.0"}, pack_dir) == ("README.md",)
+    (pack_dir / "00_start_here_works.csv").unlink()
+    (pack_dir / "00_start_here_works.csv").write_text("a part of the table\n")
+    assert kaggle_meta.left_out(manifest, pack_dir) == ("README.md",)
+
+
+def test_the_changes_table_has_its_words():
+    assert kaggle_meta.file_description("changes.parquet").startswith("changes (Parquet): what")
+    assert kaggle_meta.file_description("changes.csv").startswith("changes (CSV)")
