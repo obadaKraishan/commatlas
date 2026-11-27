@@ -41,6 +41,27 @@ All notable changes to this project are recorded here. The format follows
 - **`release check --pack-root` and `release kaggle --pack-root`** read a pack outside
   `data/release` (a monthly pack on the data drive), with its inputs file beside it.
 
+### Fixed (the usage log's cursors, 2026-11-26)
+- **Every cursor after a first page is masked, whatever its encoding.** The mask looked for
+  the cursor as OpenAlex gives it, but the URL carries it percent-encoded, so a cursor with
+  base64 padding (`=`, `%3D` in the URL) was logged as it was. The first monthly run logged 50
+  such cursors among its 866 rows. They were masked in the log before it was committed (only
+  that column of those rows), and the log as written is kept outside the repository's tracked
+  files.
+
+### Fixed (the monthly pack's harvest dates, 2026-11-26)
+- **A monthly version gives the days its window was pulled again in UTC, from the window's
+  harvest manifests,** in the manifest and on the card. They used to give the run's date, which
+  differs when a run is dated by hand or resumes on a later day. The trial run dated
+  2026-11-26 pulled its window on 2026-11-27 (UTC). A run that spans days gives the range.
+
+### Changed (version 1.0.0's record, 2026-11-26)
+- **Version 1.0.0 is not rebuilt from the current code.** Its data files were built from commit
+  `5619f03` at 15:47 UTC on 2026-11-26, three minutes after that commit was merged and before
+  the next merge, which changed only the card. The files at the tag `v1.0.0` and on Zenodo are
+  its record. Its manifest names no commit, because that field came later, so the release
+  check asks for one only from the next version on.
+
 ### Changed (the usage log, 2026-11-26)
 - **The harvest logs each page after the first with its cursor masked.** OpenAlex's cursors
   encode the last work id of the page before; rows logged before this change still hold them.
