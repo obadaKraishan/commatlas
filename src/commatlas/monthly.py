@@ -1287,7 +1287,16 @@ def run_stages(
 ) -> dict[str, Any]:
     """Every stage not yet done, in order, up to ``until``; each records its counts in
     ``run.json``. ``client(purpose)`` makes an OpenAlex client; ``tagger()`` the tagger (None:
-    nothing is tagged, every selected work waits)."""
+    nothing is tagged, every selected work waits). Each start records the commit it runs from,
+    and refuses to run when the tracked code differs from it (``pack.source_commit``)."""
+    try:
+        commit = pack.source_commit()
+    except pack.PackError as exc:
+        raise MonthlyStop(str(exc), 2) from exc
+    commits = run.record.setdefault("commits", [])
+    if not commits or commits[-1] != commit:
+        commits.append(commit)
+        run.save()
     known = list(known)
     checker = None
 
@@ -1338,6 +1347,12 @@ def report(record: Mapping[str, Any]) -> str:
         f"- **The window:** works published from {record['window']['from']} to "
         f"{record['window']['to']}, pulled again from OpenAlex.",
     ]
+    if record.get("commits"):
+        lines.append(
+            "- **The code:** commit "
+            + ", then ".join(c[:12] for c in record["commits"])
+            + " (no change to the tracked code against it)."
+        )
     if "estimate" in s:
         e = s["estimate"]
         lines.append(

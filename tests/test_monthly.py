@@ -20,7 +20,7 @@ from commatlas.codestore import CodeStore, StoreError, input_key, seed
 from commatlas.config import Paths
 from commatlas.journals import write_journals
 from commatlas.normalize import SCHEMA
-from conftest import FAKE_KEY, HEADERS_OK
+from conftest import FAKE_COMMIT, FAKE_KEY, HEADERS_OK
 from release_data import ROOT, _write_long, internal_work, journal, tag
 
 FREE = dict(HEADERS_OK, **{"X-RateLimit-Credits-Used": "0"})
@@ -375,6 +375,7 @@ def test_a_whole_run(world, mocked):
     assert all(r["version"] == "1.1.0" and r["previous_version"] == "1.0.0" for r in changes)
     manifest = json.loads((out / "manifest.json").read_text())
     assert "changes" in manifest["configs"] and manifest["previous_version"] == "1.0.0"
+    assert manifest["commit"] == FAKE_COMMIT and run.record["commits"] == [FAKE_COMMIT]
     card = (out / "README.md").read_text()
     assert "Version 1.1.0** updates version 1.0.0" in card
     assert "A new `updated_date` alone is not a change" in card
@@ -485,6 +486,19 @@ def test_an_estimate_above_the_ceiling_harvests_nothing(world, mocked):
     with pytest.raises(monthly.MonthlyStop, match="ceiling"):
         run_month(paths, store, codes, None)
     assert not list((paths.data / "raw").glob("works/*/*.jsonl.gz"))
+
+
+def test_a_run_from_uncommitted_code_stops_before_any_call(world, mocked, monkeypatch):
+    paths, store, codes = world
+
+    def dirty(root=None):
+        raise monthly.pack.PackError("the tracked code differs from HEAD")
+
+    monkeypatch.setattr(monthly.pack, "source_commit", dirty)
+    with pytest.raises(monthly.MonthlyStop, match="differs from HEAD") as stop:
+        run_month(paths, store, codes, None)
+    assert stop.value.code == 2 and len(mocked.calls) == 0
+    assert not paths.usage_log.exists() or "monthly" not in paths.usage_log.read_text()
 
 
 def test_the_commands(world, mocked, tmp_path, capsys, monkeypatch):
