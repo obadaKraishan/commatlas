@@ -26,7 +26,14 @@ All notable changes to this project are recorded here. The format follows
   change, the old codes of a retagged or untagged work beside it), in Parquet, as a gzipped
   CSV, in `fields.csv` and on the card; `record_status` and `merged_into` on works (a record
   OpenAlex no longer returns stays, flagged); the untagged reason `tags_pending`; a version
-  without a Zenodo record of its own is cited by the DOI of all versions.
+  without a Zenodo record of its own is cited by the DOI of all versions. A work counts as
+  changed only by its title, its abstract, a field that decides the tagging population, or its
+  status. A new `updated_date` alone is not a change (it moved for 198 of the 200 works of the
+  drift measurement in 15 days): it writes no row, and the diff report counts it in one line.
+- **A release is built only from committed code.** The build refuses to run when `src`,
+  `pyproject.toml` or `uv.lock` differ from HEAD, or `src` holds a file git does not track; the
+  manifest records the commit, and the release check requires it from the second version on.
+  A monthly run records the commit of each start and refuses to start from such code.
 - **`release check --pack-root` and `release kaggle --pack-root`** read a pack outside
   `data/release` (a monthly pack on the data drive), with its inputs file beside it.
 
