@@ -16,6 +16,8 @@ import pyarrow.parquet as pq
 import pytest
 
 from commatlas import access, card, fields, pack, pack_check
+from commatlas.pack import source_commit as git_source_commit  # before the fake replaces it
+from conftest import FAKE_COMMIT
 from release_data import internal_work, journal, tag
 
 # -- unit tests ---------------------------------------------------------------------------------
@@ -25,7 +27,9 @@ def test_untagged_reasons_are_every_reason_in_order():
     w = internal_work(
         "W1", type="editorial", journal_tag_scope="no", tag_language="fr", has_abstract=False
     )
-    assert pack.untagged_reasons(w) == [code for code, _ in fields.UNTAGGED_REASONS]
+    assert pack.untagged_reasons(w) == [
+        c for c, _ in fields.UNTAGGED_REASONS if c != "tags_pending"
+    ]
     assert pack.untagged_reasons(internal_work("W2")) == []
 
 
@@ -114,6 +118,55 @@ def test_sjr_values_in_cells_are_found():
 # -- end to end ---------------------------------------------------------------------------------
 
 
+def _git(root: Path, *args: str) -> str:
+    import subprocess
+
+    done = subprocess.run(
+        ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+         "-c", "commit.gpgsign=false", *args],
+        capture_output=True, text=True, check=True,
+    )  # fmt: skip
+    return done.stdout.strip()
+
+
+def test_a_build_runs_only_from_committed_code(tmp_path: Path):
+    repo = tmp_path / "repo"
+    (repo / "src").mkdir(parents=True)
+    with pytest.raises(pack.PackError, match="not a git checkout"):
+        git_source_commit(repo)
+    _git(repo, "init", "-q")
+    for name, text in (("src/a.py", "x = 1\n"), ("pyproject.toml", "[p]\n"), ("uv.lock", "")):
+        (repo / name).write_text(text)
+    (repo / "notes.md").write_text("free to change\n")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "one")
+    head = _git(repo, "rev-parse", "HEAD")
+    assert git_source_commit(repo) == head
+    (repo / "notes.md").write_text("changed, outside the code\n")
+    assert git_source_commit(repo) == head
+    for name in ("src/a.py", "pyproject.toml", "uv.lock"):
+        before = (repo / name).read_text()
+        (repo / name).write_text(before + "# changed\n")
+        with pytest.raises(pack.PackError, match="differs from HEAD"):
+            git_source_commit(repo)
+        (repo / name).write_text(before)
+    (repo / "src" / "b.py").write_text("y = 2\n")
+    with pytest.raises(pack.PackError, match="does not track"):
+        git_source_commit(repo)
+
+
+def test_a_build_refuses_uncommitted_code_before_it_writes(mini, monkeypatch):
+    paths, inputs = mini
+
+    def dirty(root=None):
+        raise pack.PackError("the tracked code differs from HEAD")
+
+    monkeypatch.setattr(pack, "source_commit", dirty)
+    with pytest.raises(pack.PackError, match="differs from HEAD"):
+        pack.build(paths, inputs=inputs, log=lambda *_: None)
+    assert not pack.release_dir(paths.data, pack.VERSION).exists()
+
+
 def test_build_then_check_passes_and_the_workbook_becomes_a_sample(mini, capsys):
     paths, inputs = mini
     manifest = pack.build(paths, inputs=inputs, xlsx_limit=10**9, log=lambda *_: None)
@@ -128,6 +181,7 @@ def test_build_then_check_passes_and_the_workbook_becomes_a_sample(mini, capsys)
     assert not (out / "gold.parquet").exists()
     assert (pack.gold_dir(paths.data) / "gold.parquet").exists()
     assert manifest["files"][0]["path"] == pack.START_HERE_CSV
+    assert manifest["commit"] == FAKE_COMMIT
     failures, measured = pack_check.check(out, inputs)
     assert failures == [], failures
     assert measured["tagged"] == 2
@@ -139,6 +193,21 @@ def test_build_then_check_passes_and_the_workbook_becomes_a_sample(mini, capsys)
     assert not manifest["xlsx"]["whole"] and (out / pack.START_HERE_SAMPLE).exists()
     assert not (out / pack.START_HERE_XLSX).exists()
     assert pack_check.check(out, inputs)[0] == []
+
+
+def test_every_version_after_the_first_names_its_commit(mini):
+    paths, inputs = mini
+    pack.build(paths, inputs=inputs, log=lambda *_: None)
+    out = pack.release_dir(paths.data)
+    path = out / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    no_commit = "the manifest names no commit the pack was built from"
+    del manifest["commit"]
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    assert no_commit not in pack_check.check(out, inputs)[0]  # 1.0.0's manifest has none
+    manifest["version"] = "1.1.0"
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    assert no_commit in pack_check.check(out, inputs)[0]
 
 
 def test_the_check_finds_what_breaks_the_rules(mini):

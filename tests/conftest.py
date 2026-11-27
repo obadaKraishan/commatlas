@@ -43,6 +43,19 @@ def _isolated_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("COMMATLAS_DATA_DIR", str(tmp_path / "data"))
 
 
+#: The commit every test's build runs from (a fake): tests never depend on the working tree.
+FAKE_COMMIT = "0123456789abcdef" * 2 + "01234567"
+
+
+@pytest.fixture(autouse=True)
+def _committed_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Builds run from a fake clean commit; tests/test_pack.py checks the real
+    ``source_commit`` on a git repository of its own."""
+    from commatlas import pack
+
+    monkeypatch.setattr(pack, "source_commit", lambda root=None: FAKE_COMMIT)
+
+
 @pytest.fixture
 def mocked() -> Any:
     with responses.RequestsMock(assert_all_requests_are_fired=False) as rsps:

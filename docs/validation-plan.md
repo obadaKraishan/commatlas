@@ -166,6 +166,43 @@ codes on the gold works (`results/population_v1_repeatability.json`).
 - if most changes are formatting, the rule hashes a normalized form of the abstract (and the
   title), so that a formatting change does not re-tag a work.
 
+**The rule for the decision, fixed before the lookups (the maintainer, 2026-11-26).** Each
+change of a title or an abstract is one of four kinds: (a) formatting only, equal after Unicode
+NFKC, lower case, punctuation removed and spacing collapsed; (b) the same words in another
+order; (c) different words; (d) a text added or removed. Over every change, title and abstract
+pooled: if (a) is more than half, the rule hashes the normalized form; if (b) is more than half,
+the measurement stops for the maintainer's decision; otherwise the plain hash stays.
+
+**The measurement (2026-11-26, `commatlas drift`, `results/abstract_drift_2026-11-26.json`).**
+- **The sample:** 200 works of the tagging population of version 1.0.0 (189,516), seeded (seed
+  20261126) and drawn in proportion to their publication years. Each was read again by one free
+  single-record lookup: 200 calls, 0 credits, every call logged with the work id masked. No
+  work was merged or gone.
+- **The works:** 44 of 200 had a changed title or abstract, 15 days after the harvest: 22%
+  (Wilson 95% interval 17% to 28%). By group of years: 4 of 37 from the 2000s, 19 of 81 from
+  the 2010s, 21 of 82 from 2020 on, and 7 of the 26 dated in the update's window (from
+  2024-11-26). OpenAlex's `updated_date` had changed for 198 of the 200.
+- **The fields:** 32 abstracts changed (16%, 12% to 22%) and 14 titles (7%, 4% to 11%); 2 works
+  had both.
+- **The kinds of the 46 changes:**
+
+  | Kind | Titles | Abstracts | All | Share [Wilson 95%] |
+  |---|---|---|---|---|
+  | (a) formatting only | 0 | 4 | 4 | 9% [3%, 20%] |
+  | (b) word order | 0 | 0 | 0 | 0% [0%, 8%] |
+  | (c) different words | 14 | 23 | 37 | 80% [67%, 89%] |
+  | (d) added or removed | 0 | 5 | 5 | 11% [5%, 23%] |
+
+- **The decision:** neither (a) nor (b) is more than half of the changes, so **the plain hash
+  stays**: a work is tagged again when the SHA-256 of its title or of its abstract changes. The
+  key the monthly update compares is the SHA-256 of the text the model reads
+  (`tagging.unit_text`: the title, then the abstract).
+- **What it means for the monthly update:** a fifth of the works changed text in 15 days, so a
+  month may change as many or more of the works in the 24-month window, and each is tagged
+  again. The monthly diff also
+  counts, for every change of kind (c), how many words it adds and removes, so the next look at
+  this rule can see whether the different words are small (markup, a subtitle) or large.
+
 ## 5. Prevalence
 Prevalence estimates are corrected later with reliacode's prediction-powered inference, its
 next module (from 2026-12-01). Version 1.0.0 does not wait for them (the maintainer,

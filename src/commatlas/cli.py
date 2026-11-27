@@ -808,10 +808,21 @@ def cmd_release_tags(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
-def _pack_inputs(paths: Paths) -> Any:
+def _pack_inputs(paths: Paths, inputs_file: Path | None = None) -> Any:
+    """The inputs of a pack: those a monthly build wrote beside it (VERSION-inputs.json), or
+    the first version's."""
     from commatlas import pack
 
+    if inputs_file is not None and inputs_file.exists():
+        return pack.Inputs.from_json(json.loads(inputs_file.read_text(encoding="utf-8")))
     return pack.Inputs.default(paths)
+
+
+def _release_root(args: argparse.Namespace, paths: Paths) -> Path:
+    """Where the packs are: --pack-root (a monthly update's, on the data drive), or
+    data/release."""
+    root = getattr(args, "pack_root", None)
+    return Path(root) if root else paths.data / "release"
 
 
 def cmd_release_build(args: argparse.Namespace, paths: Paths) -> int:
@@ -840,10 +851,14 @@ def cmd_release_build(args: argparse.Namespace, paths: Paths) -> int:
 
 def cmd_release_check(args: argparse.Namespace, paths: Paths) -> int:
     """Every rule the pack must pass (commatlas.pack_check); exit 1 on any failure."""
-    from commatlas import pack, pack_check
+    from commatlas import pack_check
 
-    pack_dir = Path(args.pack) if args.pack else pack.release_dir(paths.data, args.version)
-    failures, measured = pack_check.check(pack_dir, _pack_inputs(paths))
+    root = _release_root(args, paths)
+    pack_dir = Path(args.pack) if args.pack else root / args.version
+    inputs_file = (
+        Path(args.inputs) if args.inputs else pack_dir.parent / f"{pack_dir.name}-inputs.json"
+    )
+    failures, measured = pack_check.check(pack_dir, _pack_inputs(paths, inputs_file))
     print(
         f"{pack_dir.name}: {measured.get('works', 0):,} works, {measured.get('tagged', 0):,} "
         f"tagged, {measured.get('abstracts', 0):,} abstracts; start-here CSV "
@@ -860,10 +875,11 @@ def cmd_release_kaggle(args: argparse.Namespace, paths: Paths) -> int:
     """The Kaggle copy, prepared only: data/release/VERSION-kaggle/ with the pack's files but
     the card (hard links; each gzipped CSV unpacked, as Kaggle shows it), dataset-metadata.json
     and the cover; then its checks. No call to Kaggle."""
-    from commatlas import card, kaggle_meta, pack
+    from commatlas import card, kaggle_meta
 
-    pack_dir = pack.release_dir(paths.data, args.version)
-    out = pack.kaggle_dir(paths.data, args.version)
+    root = _release_root(args, paths)
+    pack_dir = root / args.version
+    out = root / f"{args.version}-kaggle"
     if args.check_only:
         meta = json.loads((out / kaggle_meta.METADATA_NAME).read_text(encoding="utf-8"))
     else:
@@ -928,6 +944,291 @@ def cmd_release_rebuild_check(args: argparse.Namespace, paths: Paths) -> int:
             "counts": dict(counts),
         },
     )
+    return 0
+
+
+class CountingLog(UsageLog):
+    """The usage log, counting the rows (calls, retries included) and credits this process
+    appends, so a command can stop before passing its own limit on calls."""
+
+    def __init__(self, path: Path):
+        super().__init__(path)
+        self.appended = 0
+        self.credits = 0
+
+    def append(self, record: Any) -> None:
+        super().append(record)
+        self.appended += 1
+        self.credits += int(record.credits_used or 0)
+
+
+#: The fields the drift lookups ask for (free single-record lookups).
+DRIFT_SELECT = "id,title,display_name,abstract_inverted_index,updated_date"
+#: The most lookups the drift measurement may make, retries included (the maintainer).
+DRIFT_MAX_CALLS = 220
+
+
+def cmd_drift(args: argparse.Namespace, paths: Paths) -> int:
+    """The drift measurement (``commatlas.drift``): a seeded sample of the works tagged in
+    1.0.0, each read again by one free single-record lookup (logged, the work id masked), and
+    every change of its title or abstract sorted into a kind; the rule over the pooled changes.
+    Counts only; the per-work records (ids and kinds, no text) go to data/interim/drift/. Exit 5
+    when (b) word order is more than half of the changes."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    from commatlas import drift
+    from commatlas.normalize import rebuild_abstract
+
+    if args.max_calls > DRIFT_MAX_CALLS:
+        print(f"error: the measurement makes at most {DRIFT_MAX_CALLS} calls", file=sys.stderr)
+        return EXIT_INPUT
+    table = Path(args.table) if args.table else paths.interim / "works.parquet"
+    tags = (
+        Path(args.tags)
+        if args.tags
+        else paths.interim / "tags" / "population-v1" / "population_v1_tags.parquet"
+    )
+    try:
+        tagged = set(pq.read_table(tags, columns=["id"])["id"].to_pylist())
+        rows = {}
+        columns = ["id", "publication_date", "publication_year", "title", "abstract"]
+        for batch in pq.ParquetFile(table).iter_batches(columns=[*columns, "updated_date"]):
+            for r in batch.to_pylist():
+                if r["id"] in tagged:
+                    rows[r["id"]] = r
+        chosen = drift.draw(
+            ((w, r["publication_year"]) for w, r in rows.items()), args.sample, args.seed
+        )
+        log = CountingLog(paths.usage_log)
+        client = OpenAlexClient(
+            load_api_key(), log, run_id=_run_id("drift"), cap_usd=args.cap, max_retries=2
+        )
+    except (OSError, ValueError, MissingKeyError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    records = []
+    stopped = None
+    for wid in chosen:
+        if log.appended + 3 > args.max_calls:  # one lookup can take three calls (two retries)
+            stopped = f"the limit of {args.max_calls} calls"
+            break
+        url = f"{client_base()}/works/{wid}?select={DRIFT_SELECT}"
+        masked = f"{client_base()}/works/W-masked?select={DRIFT_SELECT}"
+        try:
+            payload, _ = client.get_json(
+                url, purpose="drift: one work", expected_credits=0, log_url=masked
+            )
+        except HTTPStatusError as exc:
+            if exc.status != 404:
+                print(f"error: a lookup answered HTTP {exc.status}", file=sys.stderr)
+                return EXIT_ERROR
+            payload = None
+        except StopHarvest as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return EXIT_BUDGET
+        rebuilt = rebuild_abstract(payload.get("abstract_inverted_index")) if payload else None
+        records.append(drift.compare(wid, rows[wid], payload, rebuilt))
+    summary = drift.summarize(records, args.window_from)
+    out_dir = paths.interim / "drift"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    detail = out_dir / f"drift_{args.seed}.parquet"
+    pq.write_table(pa.Table.from_pylist(records), detail)
+    result = {
+        "what": (
+            "the drift measurement: works tagged in 1.0.0 read again by free single-record "
+            "lookups (logged, ids masked), each change of title or abstract sorted into a kind; "
+            "counts only"
+        ),
+        "sample": args.sample,
+        "seed": args.seed,
+        "draw": "the tagging population of 1.0.0, proportionally by publication year",
+        "population": len(rows),
+        "calls": log.appended,
+        "credits": log.credits,
+        "max_calls": args.max_calls,
+        "stopped": stopped,
+        "normalized_form": "Unicode NFKC, lower case, punctuation (category P) removed, "
+        "white space collapsed",
+        **summary,
+    }
+    r = summary["rule"]
+    print(
+        f"{len(records)} of {len(chosen)} drawn works read ({log.appended} calls, "
+        f"{log.credits} credits); by status {summary['by_status']}"
+    )
+    for field in drift.FIELDS:
+        c = summary[field]["changed"]
+        kinds = {k: v["count"] for k, v in summary[field]["by_kind"].items()}
+        print(f"  {field}: {c['count']} of {c['of']} changed; by kind {kinds}")
+    print(
+        f"  pooled: {r['changes']} changes, (a) formatting {r['formatting']}, (b) word order "
+        f"{r['word_order']}: {r['decision']} ({r['why']})"
+    )
+    if stopped:
+        print(f"  stopped at {stopped}")
+    print(f"  per-work records (ids and kinds, no text): {detail}")
+    _write_json(args.json, result)
+    return 5 if r["decision"] == drift.STOP else 0
+
+
+#: The store of the monthly update (default data/monthly, a symlink to the data drive).
+MONTHLY_DIR_ENV = "COMMATLAS_MONTHLY_DIR"
+#: The Mac's disk must keep at least this much free (the maintainer, 2026-11-26).
+MIN_FREE_BYTES = 5 * 1024**3
+
+
+def _monthly_store(args: argparse.Namespace, paths: Paths) -> Any:
+    import os
+
+    from commatlas import monthly
+
+    root = args.store or os.environ.get(MONTHLY_DIR_ENV) or paths.data / "monthly"
+    return monthly.Store(Path(root))
+
+
+def _codes(store: Any) -> Any:
+    from commatlas.codebook import DEFAULT_CODEBOOK, load
+    from commatlas.codestore import CodeStore
+
+    return CodeStore(store.codes_dir, [v.name for v in load(DEFAULT_CODEBOOK).variables])
+
+
+def _free_disk_problem(*folders: Path) -> str | None:
+    """A message when the home disk or a folder's disk has less than MIN_FREE_BYTES free."""
+    import shutil
+
+    for folder in (Path.home(), *folders):
+        probe = folder
+        while not probe.exists():
+            probe = probe.parent
+        free = shutil.disk_usage(probe).free
+        if free < MIN_FREE_BYTES:
+            return f"{probe} has {free / 1024**3:.1f} GB free, under the 5 GB floor"
+    return None
+
+
+def cmd_monthly_init(args: argparse.Namespace, paths: Paths) -> int:
+    """The monthly update's store: a copy of version 1.0.0's internal works table and
+    exclusions, the codes store seeded with its codes (keyed by the text each was made from),
+    and the state. No network call; counts only."""
+    from commatlas import monthly
+    from commatlas.codestore import StoreError
+
+    store = _monthly_store(args, paths)
+    problem = _free_disk_problem(store.root)
+    if problem:
+        print(f"error: {problem}", file=sys.stderr)
+        return EXIT_INPUT
+    tags = paths.interim / "tags" / "population-v1" / "population_v1_tags.parquet"
+    try:
+        out = monthly.init(
+            store,
+            _codes(store),
+            works=Path(args.works) if args.works else paths.interim / "works.parquet",
+            exclusions=paths.exclusions,
+            tags=Path(args.tags) if args.tags else tags,
+        )
+    except (monthly.MonthlyStop, StoreError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    print(
+        f"store {store.root}: version {out['version']} as the base; the codes store seeded with "
+        f"{out['added']:,} of {out['works']:,} works' codes"
+    )
+    return 0
+
+
+def cmd_monthly_run(args: argparse.Namespace, paths: Paths) -> int:
+    """One monthly run (``commatlas.monthly``): the estimate, the 24-month re-pull, the check,
+    normalize, the works not returned, the merge, the diff, the selection, the tagging under
+    the cap by the frozen set-up, the build and the release check. Each stage is recorded
+    once done, so the same command resumes. Counts only."""
+    import json as _json
+
+    from commatlas import language, monthly
+    from commatlas.usage import UsageLog
+
+    store = _monthly_store(args, paths)
+    run_date = date.fromisoformat(args.run_date) if args.run_date else utc_now().date()
+    run = monthly.Run(store, paths, run_date, log=lambda line: print(line, flush=True))
+    try:
+        problem = _free_disk_problem(store.root)
+        if problem:
+            raise monthly.MonthlyStop(problem, EXIT_INPUT)
+        run.load_or_start(args.version, args.tag_cap)
+        journals = load_journals(paths.journals)
+        known = _json.loads((paths.results / "language_names.json").read_text())["known_languages"]
+        freezes = sorted((paths.data / "gold").glob("freeze_*.json"))
+
+        def client(purpose: str) -> OpenAlexClient:
+            return OpenAlexClient(
+                load_api_key(),
+                UsageLog(paths.usage_log),
+                run_id=_run_id(f"monthly-{purpose}"),
+                cap_usd=args.cap,
+            )
+
+        def tagger() -> Any:
+            if not freezes:
+                raise monthly.MonthlyStop("no freeze file in data/gold", EXIT_INPUT)
+            return monthly.FrozenTagger(
+                paths,
+                run,
+                gold_run=paths.interim / "tags" / "gold-v2-claude-haiku-5-5",
+                freeze=freezes[-1],
+                server_json=paths.interim / "tags" / "population-v1" / "server.json",
+                plan_file=paths.results / "population_v1_plan.json",
+            )
+
+        print(
+            f"monthly run {run_date}: version {run.record['version']} after "
+            f"{run.record['base_version']}, window {run.record['window']['from']} to "
+            f"{run.record['window']['to']}, tagging cap ${run.record['tag_cap']:.2f}"
+        )
+        monthly.run_stages(
+            run,
+            journals=journals,
+            codes=_codes(store),
+            client=client,
+            method_b=language.MethodB,
+            known=known,
+            tagger=None if args.no_tag else tagger,
+            root=Path("."),
+            tag_cap=run.record["tag_cap"],
+            max_estimate=args.max_estimate,
+            with_gold=not args.without_gold,
+            until=args.until,
+        )
+        code = 0
+    except monthly.MonthlyStop as exc:
+        print(f"STOPPED: {exc}", file=sys.stderr)
+        code = exc.code
+    except (MissingKeyError, OpenAlexError, OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        code = EXIT_ERROR
+    if run.record:
+        text = monthly.report(run.record)
+        run.file("report.md").write_text(text, encoding="utf-8")
+        if args.report:
+            Path(args.report).write_text(text, encoding="utf-8")
+        print(text)
+    return code
+
+
+def cmd_monthly_report(args: argparse.Namespace, paths: Paths) -> int:
+    """The diff report of a run (counts only), for the pull request's description."""
+    from commatlas import monthly
+
+    store = _monthly_store(args, paths)
+    path = store.run_dir(date.fromisoformat(args.run_date)) / "run.json"
+    if not path.exists():
+        print(f"error: no run of {args.run_date} in {store.root}", file=sys.stderr)
+        return EXIT_INPUT
+    text = monthly.report(json.loads(path.read_text(encoding="utf-8")))
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+    print(text)
     return 0
 
 
@@ -3656,13 +3957,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_release_build)
     p = rsub.add_parser("check", help="every rule the pack must pass (exit 1 on a failure)")
     p.add_argument("--version", default="1.0.0", help="the release version (1.0.0)")
-    p.add_argument("--pack", help="the pack's folder (default data/release/VERSION)")
+    p.add_argument("--pack", help="the pack's folder (default PACK_ROOT/VERSION)")
+    p.add_argument("--pack-root", help="the folder of the packs (default data/release)")
+    p.add_argument("--inputs", help="the inputs file (default VERSION-inputs.json beside the pack)")
     p.set_defaults(func=cmd_release_check)
     p = rsub.add_parser("kaggle", help="the Kaggle copy's folder and metadata, prepared only")
     p.add_argument("--version", default="1.0.0", help="the release version (1.0.0)")
     p.add_argument(
         "--check-only", action="store_true", help="check the folder as it is; write nothing"
     )
+    p.add_argument("--pack-root", help="the folder of the packs (default data/release)")
     p.set_defaults(func=cmd_release_kaggle)
     p = rsub.add_parser(
         "rebuild-check", help="rebuild_abstracts.py live: at most 10 free lookups, logged"
@@ -3675,6 +3979,56 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--json", help="write the counts here")
     p.set_defaults(func=cmd_release_rebuild_check)
+
+    p = sub.add_parser(
+        "drift", help="the drift measurement: tagged works read again by free lookups (<= 220)"
+    )
+    p.add_argument("--sample", type=int, default=200, help="works drawn (200)")
+    p.add_argument("--seed", type=int, default=20261126, help="the draw's seed (20261126)")
+    p.add_argument(
+        "--max-calls",
+        type=int,
+        default=DRIFT_MAX_CALLS,
+        help=f"calls at most, retries included ({DRIFT_MAX_CALLS})",
+    )
+    p.add_argument(
+        "--window-from", default="2024-11-26", help="the window's first day, for its group"
+    )
+    p.add_argument("--table", help="the 1.0.0 works table (data/interim/works.parquet)")
+    p.add_argument("--tags", help="the 1.0.0 codes table (population_v1_tags.parquet)")
+    p.add_argument("--json", help="write the counts here")
+    p.set_defaults(func=cmd_drift)
+
+    mon = sub.add_parser("monthly", help="the monthly update: the store, a run, its report")
+    msub = mon.add_subparsers(dest="monthly_command", required=True)
+    p = msub.add_parser("init", help="the store: version 1.0.0's tables copied, the codes seeded")
+    p.add_argument("--store", help="the store (default data/monthly, or COMMATLAS_MONTHLY_DIR)")
+    p.add_argument("--works", help="the first version's internal works table")
+    p.add_argument("--tags", help="the first version's codes table")
+    p.set_defaults(func=cmd_monthly_init)
+    p = msub.add_parser("run", help="one monthly run; the same command resumes")
+    p.add_argument("--store", help="the store (default data/monthly, or COMMATLAS_MONTHLY_DIR)")
+    p.add_argument("--run-date", help="the run's date, YYYY-MM-DD (default today, UTC)")
+    p.add_argument("--version", help="the version to build (default: the next one)")
+    p.add_argument(
+        "--tag-cap", type=float, default=5.0, help="the cap on this run's tagging, USD (5)"
+    )
+    p.add_argument(
+        "--max-estimate",
+        type=float,
+        default=0.30,
+        help="refuse a window whose OpenAlex estimate is above this, USD (0.30)",
+    )
+    p.add_argument("--no-tag", action="store_true", help="tag nothing: every selected work waits")
+    p.add_argument("--without-gold", action="store_true", help="leave the gold table out")
+    p.add_argument("--until", help="stop after this stage")
+    p.add_argument("--report", help="also write the diff report here")
+    p.set_defaults(func=cmd_monthly_run)
+    p = msub.add_parser("report", help="the diff report of a run (counts only)")
+    p.add_argument("--store", help="the store (default data/monthly, or COMMATLAS_MONTHLY_DIR)")
+    p.add_argument("--run-date", required=True, help="the run's date, YYYY-MM-DD")
+    p.add_argument("--out", help="write it here")
+    p.set_defaults(func=cmd_monthly_report)
 
     p = sub.add_parser("page", help="checks of the dataset page on Hugging Face (signed out)")
     psub = p.add_subparsers(dest="page_command", required=True)

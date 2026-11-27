@@ -282,3 +282,12 @@ def test_plain_jsonl_runs_from_s1_can_be_read(tmp_path):
     path = tmp_path / "old.jsonl"
     path.write_text('{"id": "W1"}\n\n{"id": "W2"}\n')
     assert [w["id"] for w in iter_works(path)] == ["W1", "W2"]
+
+
+def test_the_logged_url_masks_every_cursor_after_the_first():
+    from commatlas.harvest import MASKED_CURSOR, logged_url
+
+    first = "https://api.openalex.org/works?filter=x&per_page=100&cursor=*"
+    assert logged_url(first, "*") == first
+    later = "https://api.openalex.org/works?filter=x&per_page=100&cursor=IlsnLUluZ"
+    assert logged_url(later, "IlsnLUluZ").endswith(f"cursor={MASKED_CURSOR}")
