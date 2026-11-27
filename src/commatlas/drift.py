@@ -17,7 +17,7 @@ each, and every change is sorted into one kind, without printing any text:
 **The rule** (``rule``), fixed before the lookups (the maintainer, 2026-11-26): over every change
 (title and abstract changes pooled), if (a) is more than half, the rule hashes the normalized
 form; if (b) is more than half, the measurement stops and reports, since a word-order hash is
-the planner's decision; otherwise the plain hash stays.
+the maintainer's decision; otherwise the plain hash stays.
 
 Everything returned is counts. The per-work records (ids and kinds, never text) stay in
 ``data/interim/`` (gitignored).
@@ -170,7 +170,7 @@ def rule(pooled: Mapping[str, int]) -> dict[str, Any]:
     if total and a > total / 2:
         decision, why = NORMALIZED, "(a) formatting is more than half of the changes"
     elif total and b > total / 2:
-        decision, why = STOP, "(b) word order is more than half: the planner decides"
+        decision, why = STOP, "(b) word order is more than half: the maintainer decides"
     else:
         decision, why = PLAIN, "neither (a) nor (b) is more than half of the changes"
     return {"changes": total, "formatting": a, "word_order": b, "decision": decision, "why": why}

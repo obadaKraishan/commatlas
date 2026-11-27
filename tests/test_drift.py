@@ -49,7 +49,7 @@ def test_kind(old, new, expected):
 
 def test_wilson_known_values():
     low, high = drift.wilson(2, 10)
-    assert round(low, 4) == 0.0567 and round(high, 4) == 0.5098  # R103's 6% to 51%
+    assert round(low, 4) == 0.0567 and round(high, 4) == 0.5098  # 2 of 10: 6% to 51%
     assert drift.wilson(0, 0) == (None, None)
     low, high = drift.wilson(0, 200)
     assert low == 0.0 and 0 < high < 0.02

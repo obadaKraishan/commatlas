@@ -171,7 +171,7 @@ change of a title or an abstract is one of four kinds: (a) formatting only, equa
 NFKC, lower case, punctuation removed and spacing collapsed; (b) the same words in another
 order; (c) different words; (d) a text added or removed. Over every change, title and abstract
 pooled: if (a) is more than half, the rule hashes the normalized form; if (b) is more than half,
-the measurement stops for the planner's decision; otherwise the plain hash stays.
+the measurement stops for the maintainer's decision; otherwise the plain hash stays.
 
 **The measurement (2026-11-26, `commatlas drift`, `results/abstract_drift_2026-11-26.json`).**
 - **The sample:** 200 works of the tagging population of version 1.0.0 (189,516), seeded (seed
