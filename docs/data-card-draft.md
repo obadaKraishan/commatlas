@@ -1,6 +1,6 @@
 # CommAtlas data card (draft)
 
-**DRAFT, 2026-11-11 (S1; updated in S2, S3, S4, S5a, S5b and S5c).** Version 1.0.0 was
+**DRAFT, 2026-11-11 (S1; updated in S2, S3, S4, S5a, S5b, S5c and S6a).** Version 1.0.0 was
 released on 2026-11-26. It is public on Hugging Face (`obadakr/commatlas`, tag `v1.0.0`) and
 archived on Zenodo (DOI `10.5281/zenodo.24564818`; all versions `10.5281/zenodo.24564817`), with
 a copy on Kaggle (`obadakraishan/commatlas`). The code repository stays private. This draft
@@ -305,8 +305,44 @@ abstract.
   - Hugging Face: 0 downloads and 0 likes, at creation and after.
   - Kaggle: 1 view, 0 downloads.
   - Zenodo: 0 views, 0 downloads.
-- **Next, S6, the monthly update:** it starts with the measurement of how often abstracts
-  change.
+
+## The monthly update, tried once (S6a, 2026-11-26; nothing published)
+The update was built and run once against 1.0.0, on the data drive, with delivery off: no
+upload, no pull request on the dataset, no tag, no Kaggle and no Zenodo.
+- **What a monthly version adds:**
+  - **The `changes` table:** one row per work and kind of change (new, title, abstract, a field
+    of the tagging population, not returned, retagged, untagged), with the old codes of a work
+    tagged again or no longer tagged.
+  - **Two columns on works:** `record_status` (`current`, `merged`, `deleted`, `moved` or
+    `not_checked`) and `merged_into`. A record OpenAlex no longer returns stays in the release, flagged.
+  - **The reason `tags_pending`,** for a work the update's cost cap left without tags.
+  - **The citation:** a version with no Zenodo record of its own is cited by the DOI of all
+    versions.
+- **What counts as a change:** the title, the abstract, a field that decides the tagging
+  population, or the record's status. A new `updated_date` alone is not a change; it moved
+  for 37,576 works of the window, 28,489 of them with nothing else changed.
+- **The re-tagging rule** (validation plan, section 4b): a work is tagged again only when the
+  SHA-256 of the text the model reads (the title, then the abstract) changes; the drift
+  measurement kept the plain hash.
+- **The trial run,** against 1.0.0 (348,931 works, 189,516 tagged):
+  - the window (works published from 2024-11-26) pulled again: 39,943 works, 667 OpenAlex
+    credits ($0.0667);
+  - the diff: 1,296 new works, 1,866 titles and 7,505 abstracts changed, 347 works with a
+    changed field of the population, and 188 works not returned (47 found, 95 merged, 46
+    moved, none deleted);
+  - tagged: 5,804 works (707 new, 184 that entered the population, 4,913 whose text changed)
+    for $1.50 by Message Batches, with the frozen set-up; none left waiting;
+  - the version built: **1.1.0**, a minor version because it adds a file (the `changes`
+    table) and two columns. It has 350,227 works, 189,843 of them tagged, 49,647 open-license
+    abstracts and 16,790 rows of changes, in 22 files (508.8 MB). The release check passes,
+    and the Hub's validator passes the card.
+- **Version numbers:** a monthly version that changes only the data is a patch (1.1.1, 1.1.2
+  …); a new column, a new file or a new tag version is a minor version.
+- **Where:** Hugging Face takes each monthly version as a pull request that the maintainer
+  merges. Zenodo gets a version only for a minor release or a version a paper cites. Kaggle's
+  copy is refreshed by hand and leaves `works.csv` out while the start-here CSV is the whole
+  works table.
+- **Next, S6b:** the first delivered monthly version.
 
 ## What each record holds
 
@@ -350,6 +386,7 @@ so later releases can add fields without a new download:
 | `method_tags` | Same structure: for example survey, experiment, content analysis, interviews, computational |
 | `in_gold_set` | Whether the work is in the human-coded gold set (S3) |
 | `harvest` | Harvest run id, harvest date, and the CommAtlas version |
+| `record_status`, `merged_into` | From the second version on: whether OpenAlex still returns the record (`current`), merged it into another work (`merged`, with that work's id), deleted it, gave it another source or a date before 2000 (`moved`), or has not been looked up yet (`not_checked`); such a record stays, flagged |
 
 A separate **reliability table** gives, for each tag, Krippendorff's alpha against the gold
 set and the PPI-corrected prevalence (via reliacode). A tag below alpha 0.70 is not released.
