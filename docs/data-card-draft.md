@@ -48,7 +48,11 @@ These are the local, unreleased numbers. They cover works published from 2000-01
 attributes to the source of the Journal of Media Literacy Education but that are other items
 of a university repository (P15 D2). They stay in the raw data and in the table, flagged, and
 every count below leaves them out. The problem was reported to OpenAlex on 2026-11-25
-([openalex-report.md](openalex-report.md)); no answer yet.
+([openalex-report.md](openalex-report.md)), and OpenAlex answered on 2026-11-27 that the
+records reported are fixed. The exclusions stay as they are. In the first delivered monthly run
+(2026-12-01), none of the 157 excluded works dated in its window came back from the journal's
+source, and 29 of the 96 kept ones were found moved to another source. The yearly full
+re-pull catches the older works.
 
 | | Works |
 |---|---|
@@ -344,6 +348,38 @@ upload, no pull request on the dataset, no tag, no Kaggle and no Zenodo.
   works table.
 - **Next, S6b:** the first delivered monthly version.
 
+## The first delivered monthly version, 1.1.0 (S6b, 2026-12-01)
+- **Before it, the maintainer's answers to the trial (2026-12-01):**
+  - **The re-tagging key is the normalized text:** the SHA-256 of the text the model reads
+    after Unicode NFKC, lower case, punctuation removed, spacing collapsed and a leading
+    heading word of the abstract ("abstract", "summary") dropped. A formatting change, or a
+    heading word removed, keeps the codes.
+  - **Codes kept:** a work that leaves the tagging population only because its abstract is gone
+    or no longer English keeps its last codes, marked by `codes_kept_reasons` and
+    `codes_from_version`.
+  - **Codes dropped:** merged, moved and deleted records leave the population
+    (`record_not_current`).
+  - **Every hash column says exactly what it hashes** (the text, the normalization, the
+    encoding), in `fields.csv` and on the card.
+- **The run:**
+  - Against 1.0.0, the window 2024-12-01 to 2026-12-01: 39,657 works, 663 OpenAlex credits.
+  - The diff: 1,577 new works, 1,877 titles and 8,748 abstracts changed, 458 works with a
+    changed field, 190 not returned (46 found, 97 merged, 47 moved).
+  - 221 works tagged (171 new, 46 changed in substance, 4 entered) for $0.0652.
+- **The version:**
+  - 350,508 works, 190,479 tagged (593 of them with codes kept), 49,745 open-license abstracts.
+  - 14,346 rows of changes: 1,283 retagged, 101 untagged (96 merged or moved records, 5 whose
+    type changed).
+  - 22 files, 510.8 MB.
+- **Where it is:**
+  - **Hugging Face:** the draft pull request #1, merged by the maintainer; the tag `v1.1.0`.
+  - **Zenodo:** version 1.1.0 of the record, `10.5281/zenodo.24723625`, with 21 files and no
+    abstracts. The card names it.
+  - **Kaggle:** version 2, by hand, with 21 files and no `works.csv`.
+- **What the upload sent:** 12 changed or new files (510.6 MB). The other 12 (0.2 MB:
+  journals, exclusions, reliability, gold, `codebook.csv`, the scripts and `.gitattributes`)
+  were byte-identical to 1.0.0's and were not sent again. No Parquet file names its version.
+
 ## What each record holds
 
 ### From OpenAlex (CC0)
@@ -386,6 +422,7 @@ so later releases can add fields without a new download:
 | `method_tags` | Same structure: for example survey, experiment, content analysis, interviews, computational |
 | `in_gold_set` | Whether the work is in the human-coded gold set (S3) |
 | `harvest` | Harvest run id, harvest date, and the CommAtlas version |
+| `codes_from_version`, `codes_kept_reasons` | From 1.1.0: the version whose release first carried a work's codes; for a work that left the tagging population only because its abstract is gone or no longer English, why its codes are kept |
 | `record_status`, `merged_into` | From the second version on: whether OpenAlex still returns the record (`current`), merged it into another work (`merged`, with that work's id), deleted it, gave it another source or a date before 2000 (`moved`), or has not been looked up yet (`not_checked`); such a record stays, flagged |
 
 A separate **reliability table** gives, for each tag, Krippendorff's alpha against the gold
