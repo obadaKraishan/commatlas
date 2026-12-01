@@ -150,3 +150,14 @@ def test_after_the_first_version_works_csv_is_left_out_while_the_start_here_csv_
 def test_the_changes_table_has_its_words():
     assert kaggle_meta.file_description("changes.parquet").startswith("changes (Parquet): what")
     assert kaggle_meta.file_description("changes.csv").startswith("changes (CSV)")
+
+
+def test_the_sources_name_the_versions_harvest():
+    first = kaggle_meta.sources()
+    assert "harvested through its API on 2026-11-11 (two journals on 2026-11-12, UTC).\n" in first
+    monthly = kaggle_meta.sources(
+        "2026-11-11 (two journals on 2026-11-12, UTC); the works dated 2024-12-01 to 2026-12-01 "
+        "again on 2026-12-01 (UTC)"
+    )
+    assert "to 2026-12-01 again on 2026-12-01 (UTC).\n" in monthly
+    assert "scimagojr.com" in monthly and kaggle_meta.UPDATE_FREQUENCY == "monthly"
