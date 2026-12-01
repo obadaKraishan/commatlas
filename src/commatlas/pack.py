@@ -986,6 +986,29 @@ def build(
     return manifest
 
 
+def recard(pack_dir: Path) -> dict[str, Any]:
+    """A card-only change to a built pack: ``README.md`` rendered again from the manifest by the
+    committed code (for example once a version's own DOI is known), and the manifest's entry for
+    it updated, with the commit and time of the change. No other file is touched. Returns the
+    old and new SHA-256 of the card."""
+    from commatlas import card
+
+    pack_dir = Path(pack_dir)
+    path = pack_dir / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    commit = source_commit()
+    before = sha256_file(pack_dir / "README.md")
+    others = {f["path"]: f for f in manifest["files"] if f["path"] != "README.md"}
+    card.write_card(pack_dir, manifest)
+    files = file_list(pack_dir, manifest["configs"], manifest["xlsx"]["file"])
+    if {f["path"]: f for f in files if f["path"] != "README.md"} != others:
+        raise PackError("a file other than the card differs from the manifest")
+    manifest["files"] = files
+    manifest.setdefault("card_changes", []).append({"commit": commit, "utc": utc_now()})
+    path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    return {"before": before, "after": sha256_file(pack_dir / "README.md"), "commit": commit}
+
+
 def pack_order(configs: Sequence[str], xlsx_file: str) -> list[str]:
     """The pack's files in their order: the start-here files first."""
     names = [START_HERE_CSV, xlsx_file, "fields.csv", "codebook.csv", "LICENSES.md", "README.md"]

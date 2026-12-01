@@ -871,6 +871,30 @@ def cmd_release_check(args: argparse.Namespace, paths: Paths) -> int:
     return 1 if failures else 0
 
 
+def cmd_release_card(args: argparse.Namespace, paths: Paths) -> int:
+    """A card-only change: the pack's README.md rendered again by the committed code (for
+    example once the version's own DOI is in ``citation.py``), the manifest's entry for it
+    updated, then the release check. No other file changes; no network call."""
+    from commatlas import pack
+
+    root = _release_root(args, paths)
+    pack_dir = Path(args.pack) if args.pack else root / args.version
+    try:
+        out = pack.recard(pack_dir)
+    except (pack.PackError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    same = out["before"] == out["after"]
+    print(
+        f"{pack_dir.name}: README.md {'unchanged' if same else 'rendered again'} "
+        f"({out['before'][:12]} -> {out['after'][:12]}), by commit {out['commit'][:12]}"
+    )
+    return cmd_release_check(
+        argparse.Namespace(version=args.version, pack=str(pack_dir), pack_root=None, inputs=None),
+        paths,
+    )
+
+
 def cmd_release_kaggle(args: argparse.Namespace, paths: Paths) -> int:
     """The Kaggle copy, prepared only: data/release/VERSION-kaggle/ with the pack's files but
     the card (hard links; each gzipped CSV unpacked, as Kaggle shows it), dataset-metadata.json
@@ -3988,6 +4012,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--pack-root", help="the folder of the packs (default data/release)")
     p.add_argument("--inputs", help="the inputs file (default VERSION-inputs.json beside the pack)")
     p.set_defaults(func=cmd_release_check)
+    p = rsub.add_parser("card", help="a card-only change: README.md rendered again, then checked")
+    p.add_argument("--version", required=True, help="the release version")
+    p.add_argument("--pack", help="the pack's folder (default PACK_ROOT/VERSION)")
+    p.add_argument("--pack-root", help="the folder of the packs (default data/release)")
+    p.set_defaults(func=cmd_release_card)
     p = rsub.add_parser("kaggle", help="the Kaggle copy's folder and metadata, prepared only")
     p.add_argument("--version", default="1.0.0", help="the release version (1.0.0)")
     p.add_argument(

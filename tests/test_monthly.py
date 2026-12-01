@@ -591,6 +591,13 @@ def test_kept_codes_are_carried_to_the_next_version(world, mocked):
     assert u["codes_by_run"] == {"2026-12-12": 2, "population": 3}
     assert [r["run_date"] for r in u["runs"]] == ["2026-12-12"]
     assert store.state()["versions"][-1]["codes"].endswith("2027-01-12/codes.parquet")
+    card = (store.releases / "1.1.1" / "README.md").read_text()
+    assert "Of the 5 tagged works, 3 have codes from version 1.0.0's population run and 2 " in card
+    assert "| The works tagged by the monthly run of 2026-12-12, 2, once |" in card
+    assert "**Codes kept:** 1 works tagged in version 1.1.0" in card
+    assert "**What each hash holds," in card and "for a `retagged` row, the text key" in card
+    assert "not English / no abstract (`codes_kept_reasons`) | 0 / 1 |" in card
+    assert "OpenAlex wrote on 2026-11-27 that the records reported are fixed" in card
 
 
 def test_the_plan_comes_before_any_model_call(world, mocked):
@@ -651,3 +658,29 @@ def test_a_store_keyed_by_the_plain_key_is_rekeyed_before_a_run(world, mocked):
     assert run.record["stages"]["build"]["release_check"] == "passes"
     assert main(["--data-dir", str(paths.data), "monthly", "rekey", "--store", str(store.root),
                  "--dry-run"]) == 2  # fmt: skip
+
+
+def test_a_card_only_change_names_the_versions_doi(world, mocked, monkeypatch):
+    from commatlas import citation
+
+    paths, store, codes = world
+    mocked.add_callback(
+        responses.GET, re.compile(r"https://api\.openalex\.org/.*"), callback=answer
+    )
+    run_month(paths, store, codes, FakeTagger())
+    out = store.releases / "1.1.0"
+    before = json.loads((out / "manifest.json").read_text())
+    assert "has no Zenodo record of its own" in (out / "README.md").read_text()
+    monkeypatch.setitem(citation.VERSION_DOIS, "1.1.0", "10.5281/zenodo.99999999")
+    code = main(["--data-dir", str(paths.data), "release", "card", "--version", "1.1.0",
+                 "--pack-root", str(store.releases)])  # fmt: skip
+    assert code == 0
+    card = (out / "README.md").read_text()
+    assert "https://doi.org/10.5281/zenodo.99999999" in card
+    after = json.loads((out / "manifest.json").read_text())
+    changed = [f["path"] for f, g in zip(before["files"], after["files"], strict=True) if f != g]
+    assert changed == ["README.md"]
+    assert after["card_changes"][0]["commit"] == FAKE_COMMIT
+    assert {k: v for k, v in after.items() if k not in ("files", "card_changes")} == {
+        k: v for k, v in before.items() if k != "files"
+    }
