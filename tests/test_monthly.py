@@ -346,7 +346,11 @@ def run_month(
     return run
 
 
-def test_a_whole_run(world, mocked):
+def test_a_whole_run(world, mocked, monkeypatch):
+    from commatlas import citation
+
+    # a version without a Zenodo record of its own (the invented 1.1.0 is not the real one)
+    monkeypatch.delitem(citation.VERSION_DOIS, "1.1.0", raising=False)
     paths, store, codes = world
     mocked.add_callback(
         responses.GET, re.compile(r"https://api\.openalex\.org/.*"), callback=answer
@@ -664,6 +668,7 @@ def test_a_card_only_change_names_the_versions_doi(world, mocked, monkeypatch):
     from commatlas import citation
 
     paths, store, codes = world
+    monkeypatch.delitem(citation.VERSION_DOIS, "1.1.0", raising=False)
     mocked.add_callback(
         responses.GET, re.compile(r"https://api\.openalex\.org/.*"), callback=answer
     )

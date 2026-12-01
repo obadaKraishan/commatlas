@@ -26,6 +26,9 @@ All notable changes to this project are recorded here. The format follows
   run in "Where the texts went", the re-tagging rule's new key and OpenAlex's JMLE fix of
   2026-11-27. The release check checks `codes_from_version` and the kept codes.
 
+- **Version 1.1.0's own DOI,** `10.5281/zenodo.24723625`, reserved on its Zenodo draft: the
+  card cites it, beside the DOI of all versions.
+
 ### Added (2026-12-01)
 - `commatlas monthly run --plan-only`: the tagging's slices and projection (the earlier runs'
   mean cost a work, and the worst case) before any model call.
