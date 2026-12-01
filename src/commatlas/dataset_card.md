@@ -45,8 +45,10 @@ which R, Python and most data tools read directly; a CSV file holds the same row
 `in_gold_set`, `is_oa` and `has_abstract`, **1** means present or yes and **0** means absent
 or no. **An empty cell means there is no value.** For every tag column an empty cell means the
 work is not tagged (`tagged` is 0, and `untagged_reasons` says why); it never means the tag
-is absent. In the CSV files a list (authors, author ids, countries, reasons) is joined with
-"; ".
+is absent. A work tagged in an earlier version that has since lost its abstract, or whose
+abstract is no longer English, keeps its codes: `codes_kept_reasons` says why, and
+`codes_from_version` names the version they come from. In the CSV files a list (authors,
+author ids, countries, reasons) is joined with "; ".
 
 **Opening the files.**
 - **Excel:** open `{{xlsx_file}}`, or `00_start_here_works.csv` through Data, From Text/CSV,
@@ -108,7 +110,7 @@ On Hugging Face, `datasets.load_dataset("{{dataset}}", "works")` loads the works
 |---|---|
 | **works** (the default table): every work of the included journals, the excluded ones left out | {{works}} |
 | of them tagged | {{tagged}} |
-| not tagged: type not article or review / journal out of the tagging scope / not English / no abstract / tags pending (a work can have several reasons) | {{untagged_by_reason}} |
+{{codes_kept_row}}| not tagged: type not article or review / journal out of the tagging scope / not English / no abstract / record merged, moved or deleted / tags pending (a work can have several reasons) | {{untagged_by_reason}} |
 | **abstracts**: works whose abstract carries an open license ({{abstracts_by_license}}) | {{abstracts}} |
 | **journals**: every row of the journal list, included or not ({{journals_included}} included) | {{journals}} |
 | **exclusions**: works that OpenAlex attributes to a listed journal but that are not its items | {{exclusions}} |
@@ -119,7 +121,10 @@ The works by type: {{by_type}}.
 **The exclusions.** OpenAlex attributes to the source of the *Journal of Media Literacy
 Education* other items of a university repository (honors projects, theses and the like) and
 works from before the journal began. The {{exclusions}} works are listed in the exclusions
-table and are in no other table. The problem was reported to OpenAlex on 2026-11-25.
+table and are in no other table. The problem was reported to OpenAlex on 2026-11-25, and
+OpenAlex wrote on 2026-11-27 that the records reported are fixed. The excluded works stay in
+the exclusions table, as every exclusion does; the monthly update re-reads only the last 24
+months, and the yearly full pull catches the older records.
 
 ## Files and fields
 
@@ -129,6 +134,8 @@ Every column of every table, with its type, meaning, allowed values and license,
 `fields.csv`. The works table's columns:
 - **From OpenAlex (CC0 1.0), or the harvest's bookkeeping (CC0 1.0):** {{works_cc0}}.
 - **Added by CommAtlas (CC BY 4.0):** {{works_ccby}}.
+
+{{hash_definitions}}
 
 OpenAlex's own primary topic, subfield and field are named `openalex_topic`,
 `openalex_subfield` and `openalex_field` here, so that `primary_topic` is always CommAtlas's
@@ -218,10 +225,22 @@ Anthropic does not use API data for training without permission (its data-retent
 read 2026-11-24), and its Message Batches page says: "Batch results are available for 29 days
 after creation." The texts are abstracts from published journals, not participant data.
 
-**The re-tagging rule** (fixed on 2026-11-25, for this version and the monthly updates):
+**The re-tagging rule** (fixed on 2026-11-25, for this version and the monthly updates; its
+key changed on 2026-12-01, after the first monthly run, by the maintainer's decision):
 - a work's codes come from one run, and later versions keep them;
-- a work is tagged again only when its tagged input changes (the hash of its title or of its
-  abstract), by the frozen set-up, and its old codes go into the changes table;
+- a work is tagged again, by the frozen set-up, only when the text the model reads changes in
+  substance: when its text key changes (the changes table's `retagged` rows define it). A
+  change of formatting alone, or a heading word ("Abstract", "Summary") removed from the start
+  of the abstract, keeps the codes: the first monthly run found 3,131 abstracts whose only
+  change was a leading "Abstract" taken away, and a second run of the frozen set-up on the same
+  text changes about 7% of `primary_topic` and 10% of `primary_method` codes (see
+  Repeatability), so tagging such works again would only move codes. Until 2026-12-01 the key
+  was the hash of the text as it is. The old codes of a work tagged again go into the changes
+  table;
+- a work that leaves the tagging population only because its abstract is gone, or is no
+  longer English, keeps its codes (`codes_kept_reasons`); a work that leaves it for any other
+  reason (its type, its journal's scope, its record merged, moved or deleted) loses them, and
+  its old codes go into the changes table;
 - new works are tagged by the same frozen set-up;
 - re-tagging the whole population would be a new tag version, scored on the gold set first.
 

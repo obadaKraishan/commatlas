@@ -209,6 +209,8 @@ def values(manifest: Mapping[str, Any], reliability: Sequence[Mapping[str, Any]]
         "works": _n(w["works"]),
         "tagged": _n(w["tagged"]),
         "untagged_by_reason": " / ".join(_n(by_reason[c]) for c, _ in fields.UNTAGGED_REASONS),
+        "codes_kept_row": codes_kept_row(w) if manifest.get("update") else "",
+        "hash_definitions": hash_definitions(manifest["configs"]),
         "by_type": _join(w["by_type"]),
         "abstracts": _n(facts["abstracts"]["rows"]),
         "abstracts_by_license": _join(facts["abstracts"]["by_license"]),
@@ -250,6 +252,40 @@ def values(manifest: Mapping[str, Any], reliability: Sequence[Mapping[str, Any]]
     }
 
 
+def codes_kept_row(w: Mapping[str, Any]) -> str:
+    """The counts row of the works whose codes are kept outside the tagging population."""
+    by = w.get("codes_kept_by_reason") or {}
+    return (
+        "| of the tagged, codes kept from an earlier version after the work left the tagging "
+        "population: not English / no abstract (`codes_kept_reasons`) | "
+        + " / ".join(_n(by.get(c, 0)) for c in fields.KEPT_REASONS)
+        + " |\n"
+    )
+
+
+def _lower(text: str) -> str:
+    return text[:1].lower() + text[1:]
+
+
+def hash_definitions(configs: Sequence[str]) -> str:
+    """What each hash column holds, exactly: the text, the normalization, the encoding."""
+    lines = [
+        "**What each hash holds,** so that you can compute it yourself:",
+        f"- `abstract_sha256` (works and abstracts): {_lower(fields.ABSTRACT_HASH)}.",
+    ]
+    if CHANGES in configs:
+        lines.append(
+            f"- The changes table's `old_value` and `new_value`: for a `title` row, "
+            f"{fields.TITLE_HASH}; for an `abstract` row, the `abstract_sha256` of each; for a "
+            f"`retagged` row, {fields.TEXT_KEY}."
+        )
+    lines += [
+        f"- `codebook_hash`: {fields.CODEBOOK_HASH}.",
+        f"- `unit_prompt_hash`: {fields.PROMPT_HASH}.",
+    ]
+    return "\n".join(lines)
+
+
 def _date(text: str | None) -> str:
     return (text or "")[:16].replace("T", " ")
 
@@ -263,9 +299,9 @@ def update_values(manifest: Mapping[str, Any]) -> dict[str, str]:
     monthly = (
         "- **Monthly:** the last 24 months are pulled again by publication date and compared "
         "with the previous version: new, changed and removed records, each a row of the "
-        "changes table, with new works and works whose title or abstract changed tagged by the "
-        "frozen set-up under the re-tagging rule. A record OpenAlex no longer returns stays, "
-        "flagged by `record_status`."
+        "changes table, with new works and works whose title or abstract changed in substance "
+        "tagged by the frozen set-up under the re-tagging rule. A record OpenAlex no longer "
+        "returns stays, flagged by `record_status`."
     )
     yearly = (
         "- **Yearly** (planned): a full pull from 2000-01-01, which catches changes to older "
@@ -323,8 +359,10 @@ def update_values(manifest: Mapping[str, Any]) -> dict[str, str]:
         "OpenAlex moves it for nearly every record each month, so it has no row; the works "
         "table holds each work's current one.",
         f"- **Tagged by this update:** {_n(t['works'])} works, {when}: {_n(t['new'])} new, "
-        f"{_n(t['changed'])} whose title or abstract changed (their old codes are in the "
-        f"changes table) and {_n(t['entered'])} that joined the tagging population{waiting}.",
+        f"{_n(t['changed'])} whose title or abstract changed in substance (their old codes "
+        f"are in the changes table) and {_n(t['entered'])} that joined the tagging "
+        f"population{waiting}.",
+        *kept_lines(u),
         monthly,
         yearly,
     ]
@@ -335,12 +373,13 @@ def update_values(manifest: Mapping[str, Any]) -> dict[str, str]:
             f"{FIRST_RUN[0]}, for {FIRST_RUN[1]}; every work had every code. This version's "
             f"update tagged {_n(t['works'])} works {when}, in {t['slices']} slices, for "
             f"${t['cost']:.2f}, by the same frozen set-up{waiting}."
+            + codes_by_run_sentence(u, manifest["facts"]["works"]["tagged"])
         ),
-        "update_texts_row": (
-            f"| The works tagged by this version's update, {_n(t['works'])}, once | the same, "
-            f"in {t['slices']} slices | {_date(t['first_utc'])} to {_date(t['last_utc'])} UTC |\n"
-            if t["works"]
-            else ""
+        "update_texts_row": "".join(
+            f"| The works tagged by the monthly run of {r['run_date']}, {_n(r['works'])}, once "
+            f"| the same, in {r['slices']} slices | {_date(r['first_utc'])} to "
+            f"{_date(r['last_utc'])} UTC |\n"
+            for r in update_runs(u)
         ),
         "changes_contents_row": (
             f"| **changes**: what changed since version {prev}, one row per work and kind of "
@@ -349,6 +388,50 @@ def update_values(manifest: Mapping[str, Any]) -> dict[str, str]:
         "updates": "\n".join(updates),
         "zenodo_deposit": deposit,
     }
+
+
+def update_runs(u: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """The monthly runs that sent works to the model, up to this version's (a record made
+    before the runs were listed names this run only)."""
+    if u.get("runs") is not None:
+        return list(u["runs"])
+    t = u["tagging"]
+    if not t["works"]:
+        return []
+    return [{"run_date": u["run_date"], "works": t["works"], "slices": t["slices"],
+             "first_utc": t["first_utc"], "last_utc": t["last_utc"]}]  # fmt: skip
+
+
+def kept_lines(u: Mapping[str, Any]) -> list[str]:
+    """The Updates bullet on the codes kept outside the tagging population."""
+    kept = u.get("codes_kept")
+    if kept is None:
+        return []
+    return [
+        f"- **Codes kept:** {_n(kept['works'])} works tagged in version "
+        f"{u['previous_version']} left the tagging population only because their abstract is "
+        "gone or no longer English; they keep their codes (`codes_kept_reasons`, "
+        "`codes_from_version`), and the changes table records what changed. A work that left it "
+        "for another reason (its type, its journal's scope, its record merged, moved or deleted) "
+        "lost its codes, which the changes table keeps (`untagged`)."
+    ]
+
+
+def codes_by_run_sentence(u: Mapping[str, Any], tagged: int) -> str:
+    """Which runs made the version's codes: 1.0.0's population run and the monthly runs."""
+    by = u.get("codes_by_run")
+    if not by:
+        return ""
+    parts = [
+        f"{_n(n)} from version 1.0.0's population run"
+        if run == "population"
+        else f"{_n(n)} from the monthly run of {run}"
+        for run, n in sorted(by.items(), key=lambda kv: (kv[0] != "population", kv[0]))
+    ]
+    first, _, rest = parts[0].partition(" ")
+    parts[0] = f"{first} have codes {rest}"
+    listed = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+    return f" Of the {_n(tagged)} tagged works, {listed}."
 
 
 def doi_note(version: str) -> str:
