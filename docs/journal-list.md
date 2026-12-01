@@ -343,7 +343,10 @@ and yes to the other three if an identity check passes. Both answers are recorde
     neither JMLE's DOI prefix 10.23860 nor a page on the journal's own site. These are other
     items of the University of Rhode Island's DigitalCommons repository, in 186 collections
     (honors projects, dissertations…). The other 557 are kept.
-  - A report for OpenAlex is drafted in [openalex-report.md](openalex-report.md).
+  - A report for OpenAlex is in [openalex-report.md](openalex-report.md). The maintainer sent
+    it on 2026-11-25, and OpenAlex answered on 2026-11-27 that the records reported are fixed.
+    `data/exclusions.csv` stays as it is: the excluded works stay in the release, flagged, and
+    the yearly full re-pull catches the older works.
 - **The review signals.** `results/quality_review.csv` gives four signals per journal, for
   review only:
   - works before the SJR coverage start that lack the journal's main DOI prefix (46 journals)

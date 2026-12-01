@@ -25,7 +25,12 @@ from release_data import internal_work, journal, tag
 
 def test_untagged_reasons_are_every_reason_in_order():
     w = internal_work(
-        "W1", type="editorial", journal_tag_scope="no", tag_language="fr", has_abstract=False
+        "W1",
+        type="editorial",
+        journal_tag_scope="no",
+        tag_language="fr",
+        has_abstract=False,
+        record_status="merged",
     )
     assert pack.untagged_reasons(w) == [
         c for c, _ in fields.UNTAGGED_REASONS if c != "tags_pending"
@@ -61,6 +66,79 @@ def test_tags_and_the_population_must_agree():
         pack.work_row(internal_work("W1"), tag("W1", missing_variables=["empirical"]), set())
     with pytest.raises(pack.PackError, match="not present or absent"):
         pack.flag("maybe")
+
+
+def test_a_work_that_lost_only_its_abstract_or_english_keeps_its_codes():
+    kept = tag("W1", codes_kept_reasons=["no_abstract"], codes_from_version="1.0.0")
+    gone = internal_work("W1", abstract=None)
+    row = pack.work_row(gone, kept, set(), version="1.1.0")
+    assert row["tagged"] == 1 and row["untagged_reasons"] == []
+    assert row["codes_kept_reasons"] == ["no_abstract"] and row["codes_from_version"] == "1.0.0"
+    assert row["primary_topic"] == "political"
+    both = tag("W2", codes_kept_reasons=["not_english", "no_abstract"], codes_from_version="1.0.0")
+    row = pack.work_row(internal_work("W2", abstract=None, tag_language="fr"), both, set())
+    assert row["codes_kept_reasons"] == ["not_english", "no_abstract"]
+    # the reasons must be the work's own, and only those two
+    with pytest.raises(pack.PackError, match="reasons it does not have"):
+        pack.work_row(internal_work("W1", tag_language="fr"), kept, set())
+    other = tag("W3", codes_kept_reasons=["type_not_article_or_review"])
+    with pytest.raises(pack.PackError, match="reasons it does not have"):
+        pack.work_row(internal_work("W3", type="erratum"), other, set())
+    with pytest.raises(pack.PackError, match="kept codes"):
+        pack.work_row(internal_work("W1"), kept, set())
+    # a merged, moved or deleted record has no codes
+    for status in pack.NOT_CURRENT:
+        with pytest.raises(pack.PackError, match="outside"):
+            pack.work_row(internal_work("W4", record_status=status), tag("W4"), set())
+    assert pack.untagged_reasons(internal_work("W4", record_status="not_checked")) == []
+
+
+def test_codes_from_version_is_the_tag_rows_or_the_version_built():
+    assert pack.work_row(internal_work("W1"), tag("W1"), set())["codes_from_version"] == "1.0.0"
+    row = pack.work_row(
+        internal_work("W1"), tag("W1", codes_from_version="1.0.0"), set(), version="1.1.0"
+    )
+    assert row["codes_from_version"] == "1.0.0"
+    assert (
+        pack.work_row(internal_work("W1"), tag("W1"), set(), version="1.1.0")["codes_from_version"]
+        == "1.1.0"
+    )
+    assert (
+        pack.work_row(internal_work("W2", type="erratum"), None, set())["codes_from_version"]
+        is None
+    )
+
+
+def test_the_check_of_kept_codes():
+    base = {name: None for name in ("codes_from_version",)}
+    good = [
+        {**pack.work_row(internal_work("W1"), tag("W1"), set(), version="1.1.0"), **base,
+         "codes_from_version": "1.1.0"},
+        pack.work_row(internal_work("W2", abstract=None),
+                      tag("W2", codes_kept_reasons=["no_abstract"], codes_from_version="1.0.0"),
+                      set(), version="1.1.0"),
+        pack.work_row(internal_work("W3", type="erratum"), None, set()),
+    ]  # fmt: skip
+
+    def problems(rows, version="1.1.0"):
+        measured = {}
+        table = pa.Table.from_pylist(rows, schema=fields.schema("works"))
+        return pack_check.kept_codes_problems(table, version, measured), measured
+
+    out, measured = problems(good)
+    assert out == [] and measured["codes_kept"] == 1
+    later = [dict(good[0], codes_from_version="1.2.0"), *good[1:]]
+    assert "later than this version" in problems(later)[0][0]
+    same = [good[0], dict(good[1], codes_from_version="1.1.0"), good[2]]
+    assert "earlier version" in problems(same)[0][0]
+    empty = [dict(good[0], codes_from_version=None), *good[1:]]
+    assert "filled exactly" in problems(empty)[0][0]
+    merged = [dict(good[0], record_status="merged"), *good[1:]]
+    assert "not its own reasons" in problems(merged)[0][0]
+    wrong = [good[0], dict(good[1], codes_kept_reasons=["not_english"]), good[2]]
+    assert "not its own reasons" in problems(wrong)[0][0]
+    untagged = [*good[:2], dict(good[2], codes_kept_reasons=["no_abstract"])]
+    assert "untagged work has codes_kept_reasons" in problems(untagged)[0][0]
 
 
 def test_the_journal_reasons_carry_no_internal_number_and_cite_scimago():

@@ -1,9 +1,15 @@
 # Ticket for OpenAlex: repository items attached to a journal source
 
-**Status: filed on 2026-11-25 by the maintainer through openalex.org/contact, in the shorter
-form below.** No answer yet. The CSV of the 3,509 work ids
-(`results/openalex_report_jmle_works.csv`) is offered in the ticket, not attached. The full
-report below stays as the record of the evidence.
+**Status: sent, then fixed by OpenAlex.** The maintainer filed it on 2026-11-25 through
+openalex.org/contact, in the shorter form below. OpenAlex answered on 2026-11-27 that the
+records reported are fixed, adding that its changes can take a day or two to show. The CSV of
+the 3,509 work ids (`results/openalex_report_jmle_works.csv`) was offered in the ticket, not
+attached. The full report below stays as the record of the evidence.
+
+**What CommAtlas does with the fix.** `data/exclusions.csv` stays as it is: the excluded works
+stay in the release's exclusions table, flagged, as every exclusion does. The monthly update
+re-reads only the last 24 months, so the works OpenAlex moved out of the journal's source
+simply stop coming back in that window; the yearly full re-pull catches the older ones.
 
 ## The ticket as filed (2026-11-25)
 **Subject:** Repository items attached to the source S2764761010 (Journal of Media Literacy

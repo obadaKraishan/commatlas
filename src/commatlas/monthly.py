@@ -24,11 +24,14 @@ the changed and new works tagged under the re-tagging rule, and the next version
    read again; past the limit, not checked. They stay, flagged, and are never deleted;
 6. ``merge``: the next internal works table;
 7. ``diff``: each change, by kind, as a row of the changes table;
-8. ``select``: the works of the tagging population whose input key has no codes;
+8. ``select``: the works of the tagging population whose input key (the normalized text key,
+   ``codestore.input_key``) has no codes; a merged, moved or deleted record is outside it;
 9. ``tag``: the selection in slices, each a ``commatlas tag`` run under the frozen set-up,
-   with the stop rule of the population run before each slice and a cap on the run;
-10. ``build``: the version's codes, the changes rows of retagged and untagged works, the
-    pack, and the release check.
+   with the stop rule of the population run before each slice and a cap on the run; with
+   ``plan_only``, the plan and its projection only, before any call;
+10. ``build``: the version's codes (each with the version that first released it; a work
+    that lost only its abstract or its English keeps its codes), the changes rows of retagged
+    and untagged works, the pack, and the release check.
 
 Nothing is printed or written to a tracked file but counts, names and paths; the files with
 ids stay in the store.
@@ -38,6 +41,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import shutil
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -50,8 +54,8 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
-from commatlas import drift, fields, normalize, pack
-from commatlas.codestore import CodeStore, input_key
+from commatlas import codestore, drift, fields, normalize, pack
+from commatlas.codestore import CodeStore, input_key, plain_key
 from commatlas.journals import Journal
 
 FIRST_VERSION = "1.0.0"
@@ -195,12 +199,13 @@ def init(
     seeded = seed(codes, tags, base / "works.parquet")
     state = {
         "what": "the monthly update's state: every version, its tables, whether it was delivered",
-        "key_rule": "plain",
+        "key_rule": codestore.KEY_RULE,
         "versions": [
             {
                 "version": version,
                 "works": str((base / "works.parquet").relative_to(store.root)),
                 "exclusions": str((base / "exclusions.csv").relative_to(store.root)),
+                "codes": str((codes.folder / codestore.SEED).relative_to(store.root)),
                 "changes": False,
                 "delivered": True,
                 "added_utc": _now(),
@@ -246,6 +251,13 @@ class Run:
                 )
             return
         base = self.store.base()
+        rule = self.store.state().get("key_rule", codestore.PLAIN_RULE)
+        if rule != codestore.KEY_RULE:
+            raise MonthlyStop(
+                f"the codes store is keyed by the {rule} key, not the {codestore.KEY_RULE} one: "
+                "run `commatlas monthly rekey` first",
+                2,
+            )
         start, end = window(self.run_date)
         self.folder.mkdir(parents=True, exist_ok=True)
         self.record = {
@@ -255,7 +267,7 @@ class Run:
             "base_version": base["version"],
             "version": version or next_version(base["version"], not base.get("changes")),
             "tag_cap": tag_cap,
-            "key_rule": self.store.state().get("key_rule", "plain"),
+            "key_rule": rule,
             "started_utc": _now(),
             "stages": {},
         }
@@ -830,24 +842,42 @@ POPULATION_COLUMNS = [
     "tag_language",
     "has_abstract",
     "excluded",
+    "record_status",
 ]
 
 
-def population_keys(path: Path, ids: Iterable[str] | None = None) -> dict[str, str]:
-    """work id -> input key, for the works of the tagging population in a works table."""
-    out: dict[str, str] = {}
+def population_columns(path: Path) -> list[str]:
+    """The population columns a works table has (a first version's has no record_status)."""
+    names = set(pq.read_schema(path).names)
+    return [c for c in POPULATION_COLUMNS if c in names]
+
+
+def population_rows(path: Path, ids: Iterable[str] | None = None) -> Iterable[dict[str, Any]]:
     wanted = None if ids is None else set(ids)
-    for batch in pq.ParquetFile(path).iter_batches(columns=POPULATION_COLUMNS, batch_size=50_000):
+    f = pq.ParquetFile(path)
+    for batch in f.iter_batches(columns=population_columns(path), batch_size=50_000):
         for r in batch.to_pylist():
-            if wanted is not None and r["id"] not in wanted:
-                continue
-            if not untagged_reasons(r):
-                out[r["id"]] = input_key(r["title"], r["abstract"])
-    return out
+            if wanted is None or r["id"] in wanted:
+                yield r
+
+
+def population_keys(path: Path, ids: Iterable[str] | None = None) -> dict[str, str]:
+    """work id -> input key (the normalized text key), for the works of the tagging population
+    in a works table."""
+    return {
+        r["id"]: input_key(r["title"], r["abstract"])
+        for r in population_rows(path, ids)
+        if not untagged_reasons(r)
+    }
 
 
 def stage_select(run: Run, codes: CodeStore) -> dict:
-    keys = population_keys(run.file("works.parquet"))
+    pairs = {
+        r["id"]: (input_key(r["title"], r["abstract"]), plain_key(r["title"], r["abstract"]))
+        for r in population_rows(run.file("works.parquet"))
+        if not untagged_reasons(r)
+    }
+    keys = {w: k for w, (k, _) in pairs.items()}
     held = codes.keys()
     selected = sorted(w for w, k in keys.items() if (w, k) not in held)
     base = run.store.base()
@@ -860,10 +890,13 @@ def stage_select(run: Run, codes: CodeStore) -> dict:
         pa.Table.from_pylist([{"id": w, "kind": k} for w, k in kinds.items()], schema=kind_schema),
         run.file("selection.parquet"),
     )
-    key_schema = pa.schema([("id", pa.string()), ("input_key", pa.string())])
+    key_schema = pa.schema(
+        [("id", pa.string()), ("input_key", pa.string()), ("plain_key", pa.string())]
+    )
     pq.write_table(
         pa.Table.from_pylist(
-            [{"id": w, "input_key": k} for w, k in sorted(keys.items())], schema=key_schema
+            [{"id": w, "input_key": k, "plain_key": p} for w, (k, p) in sorted(pairs.items())],
+            schema=key_schema,
         ),
         run.file("keys.parquet"),
     )
@@ -878,14 +911,70 @@ def stage_select(run: Run, codes: CodeStore) -> dict:
     }
 
 
-def read_keys(run: Run) -> dict[str, str]:
-    t = pq.read_table(run.file("keys.parquet"))
-    return dict(zip(t["id"].to_pylist(), t["input_key"].to_pylist(), strict=True))
+def read_keys(run: Run, column: str = "input_key") -> dict[str, str]:
+    """work id -> its key (``input_key``) or its plain key (``plain_key``), for the run's
+    tagging population."""
+    t = pq.read_table(run.file("keys.parquet"), columns=["id", column])
+    return dict(zip(t["id"].to_pylist(), t[column].to_pylist(), strict=True))
 
 
 def read_ids(path: Path) -> list[str]:
     lines = path.read_text(encoding="utf-8").splitlines()
     return [s.strip() for s in lines if s.strip() and not s.startswith("#")]
+
+
+def earlier_mean_cost(run: Run) -> dict[str, Any]:
+    """The mean cost a work (warm-ups included) of the store's earlier runs that tagged works:
+    the basis of the projection before any call. None when no run has tagged yet."""
+    spent = works = 0.0
+    used = []
+    for path in sorted(run.store.root.glob("runs/*/run.json")):
+        if path.parent.name >= run.record["run_date"]:
+            continue
+        tag = json.loads(path.read_text(encoding="utf-8")).get("stages", {}).get("tag") or {}
+        if tag.get("works"):
+            spent += float(tag["spent"])
+            works += int(tag["works"])
+            used.append(path.parent.name)
+    return {"runs": used, "mean_cost_per_work": spent / works if works else None}
+
+
+def tag_plan(run: Run, tagger: Any, cap: float, selection: Sequence[str]) -> dict[str, Any]:
+    """The run's slices, planned before any call (``plan.json``, written once), with the
+    projection: the selection at the earlier runs' mean cost a work, and the worst case, every
+    slice's cost limit."""
+    plan_path = run.file("plan.json")
+    if plan_path.exists():
+        return json.loads(plan_path.read_text(encoding="utf-8"))
+    per_work, warm_ups = tagger.reserve(selection)
+    size = slice_size(cap, per_work, warm_ups)
+    chunks = [selection[i : i + size] for i in range(0, len(selection), size)]
+    slices = []
+    for k, ids in enumerate(chunks, 1):
+        rid = RUN_ID.format(day=run.run_date.strftime("%Y%m%d"), number=k)
+        ids_file = run.file(f"tags/{rid}.ids.txt")
+        ids_file.parent.mkdir(parents=True, exist_ok=True)
+        ids_file.write_text("".join(f"{w}\n" for w in ids), encoding="utf-8")
+        slices.append({**tagger.plan(k, rid, ids), "run_id": rid, "ids_file": str(ids_file)})
+    basis = earlier_mean_cost(run)
+    mean = basis["mean_cost_per_work"]
+    plan = {
+        "what": "the run's slices, planned before any call: counts and limits only",
+        "population_works": len(selection),
+        "slice_size": size,
+        "reserve_per_work": per_work,
+        "warm_ups_per_slice": warm_ups,
+        "cap": cap,
+        "projection": {
+            "basis_runs": basis["runs"],
+            "mean_cost_per_work": mean,
+            "projected": None if mean is None else round(mean * len(selection), 4),
+            "worst_case": round(sum(s["cost_limit"] for s in slices), 4),
+        },
+        "slices": slices,
+    }
+    write_json(plan_path, plan)
+    return plan
 
 
 def stage_tag(run: Run, codes: CodeStore, tagger: Any, cap: float) -> dict:
@@ -904,30 +993,8 @@ def stage_tag(run: Run, codes: CodeStore, tagger: Any, cap: float) -> dict:
             "pending": len(selection),
         }
     keys = read_keys(run)
-    plan_path = run.file("plan.json")
-    if plan_path.exists():
-        plan = json.loads(plan_path.read_text(encoding="utf-8"))
-    else:
-        per_work, warm_ups = tagger.reserve(selection)
-        size = slice_size(cap, per_work, warm_ups)
-        chunks = [selection[i : i + size] for i in range(0, len(selection), size)]
-        slices = []
-        for k, ids in enumerate(chunks, 1):
-            rid = RUN_ID.format(day=run.run_date.strftime("%Y%m%d"), number=k)
-            ids_file = run.file(f"tags/{rid}.ids.txt")
-            ids_file.parent.mkdir(parents=True, exist_ok=True)
-            ids_file.write_text("".join(f"{w}\n" for w in ids), encoding="utf-8")
-            slices.append({**tagger.plan(k, rid, ids), "run_id": rid, "ids_file": str(ids_file)})
-        plan = {
-            "what": "the run's slices, planned before any call: counts and limits only",
-            "population_works": len(selection),
-            "slice_size": size,
-            "reserve_per_work": per_work,
-            "warm_ups_per_slice": warm_ups,
-            "cap": cap,
-            "slices": slices,
-        }
-        write_json(plan_path, plan)
+    plain = read_keys(run, "plain_key")
+    plan = tag_plan(run, tagger, cap, selection)
     stored = set(run.record.get("stored") or [])
     reported = list(run.record.get("reported") or [])
     stopped = None
@@ -962,7 +1029,7 @@ def stage_tag(run: Run, codes: CodeStore, tagger: Any, cap: float) -> dict:
                 raise MonthlyStop(f"slice {k} did not finish: run the same command to resume it")
         if row["run_id"] not in stored:
             rows = [r for r in tagger.rows(k, row["run_id"]) if not r["missing_variables"]]
-            codes.add(row["run_id"], rows, keys)
+            codes.add(row["run_id"], rows, keys, plain)
             stored.add(row["run_id"])
             run.record["stored"] = sorted(stored)
             run.save()
@@ -994,6 +1061,141 @@ def tag_rows_schema(names: Sequence[str]) -> pa.Schema:
     return population.table_schema(names)
 
 
+def codes_schema(names: Sequence[str]) -> pa.Schema:
+    """A version's codes table: the population table's columns, the version that first
+    released each work's codes, and for codes kept outside the tagging population, why."""
+    return pa.schema(
+        [
+            *tag_rows_schema(names),
+            ("codes_from_version", pa.string()),
+            ("codes_kept_reasons", pa.list_(pa.string())),
+        ]
+    )
+
+
+def base_codes(store: Store, base: Mapping[str, Any], names: Sequence[str]) -> dict[str, dict]:
+    """work id -> the base version's codes row: its codes table (``codes`` in the state; the
+    first version's is the store's seed part), with ``codes_from_version`` (the base version
+    when the table has none) and ``codes_kept_reasons``."""
+    path = store.path(base.get("codes") or f"codes/{codestore.SEED}")
+    t = pq.read_table(path)
+    out = {}
+    for r in t.to_pylist():
+        r.setdefault("codes_from_version", None)
+        r["codes_from_version"] = r["codes_from_version"] or base["version"]
+        r["codes_kept_reasons"] = list(r.get("codes_kept_reasons") or [])
+        out[r["id"]] = r
+    return out
+
+
+def same_codes(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
+    """Two rows of codes are the same answer: the same work, run and time."""
+    return (a["id"], a["run_id"], a["answered_utc"]) == (b["id"], b["run_id"], b["answered_utc"])
+
+
+def version_codes(
+    run: Run,
+    stored: Mapping[str, Mapping[str, Any]],
+    base: Mapping[str, Mapping[str, Any]],
+    names: Sequence[str],
+) -> tuple[list[dict], list[dict], dict[str, Any]]:
+    """The version's codes rows, the changes rows of the works tagged in the base that were
+    tagged again or lost their codes, and the counts of the codes kept.
+
+    - A work of the tagging population with codes for its current key (``stored``): those
+      codes; ``codes_from_version`` is the base's when they are the base's own answer, else
+      this version. A base work whose codes changed is ``retagged``, its old codes beside.
+    - A work tagged in the base that is now outside the population only for the reasons of
+      ``fields.KEPT_REASONS`` keeps the base's codes and ``codes_from_version``, with
+      ``codes_kept_reasons`` (the maintainer, 2026-12-01). Any other base work without codes
+      now is ``untagged`` (its reasons, or ``tags_pending``), its old codes beside."""
+    version, previous = run.record["version"], run.record["base_version"]
+    columns = tag_rows_schema(names).names
+    rows: list[dict] = []
+    extra: list[dict] = []
+    retagged = []
+    for wid in sorted(stored):
+        r, b = stored[wid], base.get(wid)
+        if b is not None and same_codes(r, b):
+            since = b["codes_from_version"]
+        else:
+            since = version
+            if b is not None:
+                retagged.append(wid)
+        rows.append({**{c: r.get(c) for c in columns}, "codes_from_version": since,
+                     "codes_kept_reasons": []})  # fmt: skip
+    gone = sorted(set(base) - set(stored))
+    now = read_rows(
+        run.file("works.parquet"), ids=gone, columns=population_columns(run.file("works.parquet"))
+    )
+    kept_by: Counter[str] = Counter()
+    for wid in gone:
+        b, r = base[wid], now.get(wid)
+        reasons = untagged_reasons(r) if r is not None else []
+        if reasons and set(reasons) <= set(fields.KEPT_REASONS):
+            rows.append({**{c: b.get(c) for c in columns},
+                         "codes_from_version": b["codes_from_version"],
+                         "codes_kept_reasons": reasons})  # fmt: skip
+            kept_by["; ".join(reasons)] += 1
+            continue
+        detail = "; ".join(reasons or ["tags_pending"])
+        extra.append(
+            change_row(version, previous, wid, "untagged", detail=detail, **old_code_values(b))
+        )
+    if retagged:
+        state = {v["version"]: v for v in run.store.state()["versions"]}
+        old_keys = codestore.text_keys(run.store.path(state[previous]["works"]), retagged)
+        new_keys = read_keys(run)
+        for wid in retagged:
+            extra.append(
+                change_row(
+                    version,
+                    previous,
+                    wid,
+                    "retagged",
+                    old_value=old_keys[wid][0],
+                    new_value=new_keys[wid],
+                    **old_code_values(base[wid]),
+                )
+            )
+    rows.sort(key=lambda r: r["id"])
+    kept = {"works": sum(kept_by.values()), "by_reasons": dict(sorted(kept_by.items()))}
+    return rows, extra, kept
+
+
+def codes_by_run(rows: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+    """The version's codes by the run that made them: version 1.0.0's population run, or a
+    monthly run by its date (counts only)."""
+    out: Counter[str] = Counter()
+    for r in rows:
+        m = re.match(r"^monthly-(\d{4})(\d{2})(\d{2})-", r["run_id"] or "")
+        out[f"{m[1]}-{m[2]}-{m[3]}" if m else "population"] += 1
+    return dict(sorted(out.items()))
+
+
+def tagging_runs(run: Run) -> list[dict[str, Any]]:
+    """Every monthly run of the store, up to this one, that sent works to the model: its date,
+    works, slices, cost and times (from its record). Counts only."""
+    out = []
+    for path in sorted(run.store.root.glob("runs/*/run.json")):
+        if path.parent.name > run.record["run_date"]:
+            continue
+        record = run.record if path == run.record_path else json.loads(path.read_text("utf-8"))
+        tag = record.get("stages", {}).get("tag") or {}
+        if tag.get("works"):
+            out.append(
+                {
+                    "run_date": path.parent.name,
+                    "works": tag["works"],
+                    "slices": tag.get("slices"),
+                    "cost": tag.get("spent"),
+                    "first_utc": tag.get("first_utc"),
+                    "last_utc": tag.get("last_utc"),
+                }
+            )
+    return out
+
+
 def stage_build(
     run: Run,
     codes: CodeStore,
@@ -1013,10 +1215,10 @@ def stage_build(
     stored = codes.lookup(keys)
     pending = sorted(set(keys) - set(stored))
     names = codes.names
-    columns = tag_rows_schema(names).names
-    rows = [{c: stored[w].get(c) for c in columns} for w in sorted(stored)]
+    base = run.store.base()
+    rows, extra, kept = version_codes(run, stored, base_codes(run.store, base, names), names)
     pq.write_table(
-        pa.Table.from_pylist(rows, schema=tag_rows_schema(names)), run.file("codes.parquet")
+        pa.Table.from_pylist(rows, schema=codes_schema(names)), run.file("codes.parquet")
     )
     summary = population.table_summary(rows, names)
     write_json(run.file("codes_summary.json"), {"table": "codes.parquet", **summary})
@@ -1025,39 +1227,15 @@ def stage_build(
         + "".join(f"{w}\n" for w in pending),
         encoding="utf-8",
     )
-    # the works tagged in the base: retagged, or untagged now
-    base = run.store.base()
-    ids = touched(run)
-    base_keys = population_keys(run.store.path(base["works"]), ids=ids)
-    base_stored = codes.lookup(base_keys)
-    now = read_rows(run.file("works.parquet"), ids=base_stored, columns=POPULATION_COLUMNS)
-    extra = []
-    for wid in sorted(base_stored):
-        old = old_code_values(base_stored[wid])
-        if wid in stored:
-            if keys[wid] != base_keys[wid]:
-                extra.append(
-                    change_row(
-                        version,
-                        previous,
-                        wid,
-                        "retagged",
-                        old_value=base_keys[wid],
-                        new_value=keys[wid],
-                        **old,
-                    )
-                )
-            continue
-        r = now.get(wid)
-        reasons = ["excluded"] if r and r["excluded"] else (pack.untagged_reasons(r) if r else [])
-        detail = "; ".join(reasons or ["tags_pending"])
-        extra.append(change_row(version, previous, wid, "untagged", detail=detail, **old))
     diff = pq.read_table(run.file("diff.parquet")).to_pylist()
     changes = pa.Table.from_pylist(diff + extra, schema=fields.schema("changes"))
     pq.write_table(changes, run.file("changes.parquet"))
     chosen = pq.read_table(run.file("selection.parquet")).to_pylist()
     tagged_by_kind = Counter(r["kind"] for r in chosen if r["id"] in stored)
     run.record["update"] = update_record(run, diff + extra, len(pending), tagged_by_kind)
+    run.record["update"]["codes_kept"] = kept
+    run.record["update"]["codes_by_run"] = codes_by_run(rows)
+    run.record["update"]["runs"] = tagging_runs(run)
     run.save()
     write_json(run.file("update.json"), run.record["update"])
     harvest = harvest_sentence(run)
@@ -1091,6 +1269,7 @@ def stage_build(
             "version": version,
             "works": str(run.file("works.parquet").relative_to(run.store.root)),
             "exclusions": str(run.file("exclusions.csv").relative_to(run.store.root)),
+            "codes": str(run.file("codes.parquet").relative_to(run.store.root)),
             "changes": True,
             "delivered": False,
             "run": run.record["run_date"],
@@ -1310,10 +1489,13 @@ def run_stages(
     lookup_limit: int = LOOKUP_LIMIT,
     with_gold: bool = True,
     until: str | None = None,
+    plan_only: bool = False,
 ) -> dict[str, Any]:
     """Every stage not yet done, in order, up to ``until``; each records its counts in
     ``run.json``. ``client(purpose)`` makes an OpenAlex client; ``tagger()`` the tagger (None:
-    nothing is tagged, every selected work waits). Each start records the commit it runs from,
+    nothing is tagged, every selected work waits). With ``plan_only``, the tagging's plan and
+    its projection are written (``plan.json``) and the run stops before any model call; the
+    same command without it goes on from that plan. Each start records the commit it runs from,
     and refuses to run when the tracked code differs from it (``pack.source_commit``)."""
     try:
         commit = pack.source_commit()
@@ -1353,6 +1535,20 @@ def run_stages(
     for stage in STAGES:
         if run.done(stage):
             continue
+        if stage == "tag" and plan_only:
+            selection = read_ids(run.file("selection.txt"))
+            if selection and tagger:
+                plan = tag_plan(run, tagger(), tag_cap, selection)
+                run.record["tag_plan"] = {
+                    "works": plan["population_works"],
+                    "slices": len(plan["slices"]),
+                    "slice_size": plan["slice_size"],
+                    "cap": plan["cap"],
+                    **plan["projection"],
+                }
+                run.save()
+                run.log(f"tag plan: {json.dumps(run.record['tag_plan'], default=str)}")
+            break
         run.log(f"{stage} ...")
         counts = steps[stage]()
         run.mark(stage, counts)
@@ -1360,6 +1556,43 @@ def run_stages(
         if stage == until:
             break
     return run.record
+
+
+def rekey(store: Store, codes: CodeStore, *, dry_run: bool = False) -> dict[str, Any]:
+    """The codes store re-keyed by the normalized text key (``codestore.rekey``): each part read
+    with the works table its codes were made from (the seed with the first version's, a
+    monthly run's part with that run's), the old folder kept beside as ``codes-plain``. The
+    state then records the rule, the time and the counts. Refused when the store is re-keyed."""
+    state = store.state()
+    if state.get("key_rule", codestore.PLAIN_RULE) == codestore.KEY_RULE:
+        raise MonthlyStop(f"the codes store is keyed by the {codestore.KEY_RULE} key already", 2)
+    first = store.path(state["versions"][0]["works"])
+
+    def source(part: Path) -> Path:
+        day = codestore.part_run_date(part)
+        if part.name == codestore.SEED:
+            return first
+        if day is None:
+            raise MonthlyStop(f"{part.name}: no works table is known for this part", 2)
+        return store.run_dir(date.fromisoformat(day)) / "works.parquet"
+
+    try:
+        counts = codestore.rekey(
+            codes, source, aside=store.root / f"{codes.folder.name}-plain", dry_run=dry_run
+        )
+    except codestore.StoreError as exc:
+        raise MonthlyStop(str(exc), 2) from exc
+    if not dry_run:
+        state["key_rule"] = codestore.KEY_RULE
+        state["rekeyed"] = {
+            "utc": _now(),
+            "from": codestore.PLAIN_RULE,
+            "to": codestore.KEY_RULE,
+            "kept_aside": f"{codes.folder.name}-plain",
+            **{k: v for k, v in counts.items() if k != "by_part"},
+        }
+        store.save(state)
+    return counts
 
 
 def report(record: Mapping[str, Any]) -> str:
@@ -1429,6 +1662,18 @@ def report(record: Mapping[str, Any]) -> str:
             f"{c['with_codes']:,} with codes for their text; {c['selected']:,} to tag "
             f"({c['selected_by_kind']})."
         )
+    if record.get("tag_plan"):
+        p = record["tag_plan"]
+        projected = (
+            f"${p['projected']:.2f} at the earlier runs' ${p['mean_cost_per_work']:.6f} a work"
+            if p.get("projected") is not None
+            else "no earlier run to project from"
+        )
+        lines.append(
+            f"- **The plan, before any call:** {p['works']:,} works in {p['slices']} slices; "
+            f"projected {projected}; worst case ${p['worst_case']:.2f} (every slice's cost "
+            f"limit); the cap ${p['cap']:.2f}."
+        )
     if "tag" in s:
         t = s["tag"]
         lines.append(
@@ -1449,6 +1694,15 @@ def report(record: Mapping[str, Any]) -> str:
             f"- **Retagged:** {u['retagged']:,} works (old codes in the changes table); "
             f"**untagged:** {u['untagged']:,}."
         )
+        if "codes_kept" in u:
+            k = u["codes_kept"]
+            lines.append(
+                f"- **Codes kept:** {k['works']:,} works left the tagging population only "
+                f"because their abstract is gone or no longer English, and keep their codes "
+                f"({k['by_reasons']})."
+            )
+        if u.get("codes_by_run"):
+            lines.append(f"- **The codes, by the run that made them:** {u['codes_by_run']}.")
     lines += [
         "",
         "Counts only: no title, abstract or work id here. The checks before this pull request: "
