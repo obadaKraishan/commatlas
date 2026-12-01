@@ -1139,6 +1139,32 @@ def cmd_monthly_init(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def cmd_monthly_rekey(args: argparse.Namespace, paths: Paths) -> int:
+    """The codes store re-keyed by the normalized text key (``monthly.rekey``): every row kept,
+    every stored plain key checked against its text first, the old folder kept beside. With
+    ``--dry-run``, the counts only. No network call; counts only."""
+    from commatlas import monthly
+
+    store = _monthly_store(args, paths)
+    problem = _free_disk_problem(store.root)
+    if problem:
+        print(f"error: {problem}", file=sys.stderr)
+        return EXIT_INPUT
+    try:
+        counts = monthly.rekey(store, _codes(store), dry_run=args.dry_run)
+    except (monthly.MonthlyStop, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
+    print(json.dumps(counts, indent=1))
+    print(
+        f"{'would re-key' if args.dry_run else 're-keyed'} {counts['parts']} parts: "
+        f"{counts['rows_before']:,} rows before, {counts['rows_after']:,} after; "
+        f"{counts['rows_whose_key_changed']:,} keys changed; "
+        f"{counts['rows_repeating_an_earlier_part']:,} rows repeat an earlier part's work and key"
+    )
+    return 0
+
+
 def cmd_monthly_run(args: argparse.Namespace, paths: Paths) -> int:
     """One monthly run (``commatlas.monthly``): the estimate, the 24-month re-pull, the check,
     normalize, the works not returned, the merge, the diff, the selection, the tagging under
@@ -1199,6 +1225,7 @@ def cmd_monthly_run(args: argparse.Namespace, paths: Paths) -> int:
             max_estimate=args.max_estimate,
             with_gold=not args.without_gold,
             until=args.until,
+            plan_only=args.plan_only,
         )
         code = 0
     except monthly.MonthlyStop as exc:
@@ -4022,8 +4049,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-tag", action="store_true", help="tag nothing: every selected work waits")
     p.add_argument("--without-gold", action="store_true", help="leave the gold table out")
     p.add_argument("--until", help="stop after this stage")
+    p.add_argument(
+        "--plan-only",
+        action="store_true",
+        help="write the tagging's plan and projection, and stop before any model call",
+    )
     p.add_argument("--report", help="also write the diff report here")
     p.set_defaults(func=cmd_monthly_run)
+    p = msub.add_parser("rekey", help="the codes store re-keyed by the normalized text key")
+    p.add_argument("--store", help="the store (default data/monthly, or COMMATLAS_MONTHLY_DIR)")
+    p.add_argument("--dry-run", action="store_true", help="the counts only; nothing is written")
+    p.set_defaults(func=cmd_monthly_rekey)
     p = msub.add_parser("report", help="the diff report of a run (counts only)")
     p.add_argument("--store", help="the store (default data/monthly, or COMMATLAS_MONTHLY_DIR)")
     p.add_argument("--run-date", required=True, help="the run's date, YYYY-MM-DD")

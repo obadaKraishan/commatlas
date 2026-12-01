@@ -128,10 +128,11 @@ def test_the_store_keeps_one_row_per_work_and_key(tmp_path):
     key = input_key(rows[0]["title"], rows[0]["abstract"])
     held = store.keys()
     assert ("W1", key) in held
-    assert store.add("again", [tag("W1")], {"W1": key}) == 0  # the same work and text
-    assert store.add("new-text", [tag("W1")], {"W1": "f" * 64}) == 1
+    plain = {"W1": "p" * 64}
+    assert store.add("again", [tag("W1")], {"W1": key}, plain) == 0  # the same work and text
+    assert store.add("new-text", [tag("W1")], {"W1": "f" * 64}, plain) == 1
     with pytest.raises(StoreError):
-        store.add("new-text", [tag("W1")], {"W1": "e" * 64})
+        store.add("new-text", [tag("W1")], {"W1": "e" * 64}, plain)
     assert set(store.lookup({"W1": key, "W2": "0" * 64})) == {"W1"}
 
 
@@ -313,16 +314,18 @@ class FakeLanguage:
         return "en", 1.0
 
 
-def run_month(paths, store, codes, tagger, *, cap=3.0, until=None, mocked=None):
+def run_month(
+    paths, store, codes, tagger, *, cap=3.0, until=None, mocked=None, day=RUN_DATE, plan_only=False
+):
     from commatlas.client import OpenAlexClient
     from commatlas.usage import UsageLog
 
-    run = monthly.Run(store, paths, RUN_DATE, log=lambda line: None)
+    run = monthly.Run(store, paths, day, log=lambda line: None)
     run.load_or_start(tag_cap=cap)
 
     def client(purpose):
         return OpenAlexClient(
-            FAKE_KEY, UsageLog(paths.usage_log), run_id=f"20261212T100000Z-monthly-{purpose}"
+            FAKE_KEY, UsageLog(paths.usage_log), run_id=f"{day:%Y%m%d}T100000Z-monthly-{purpose}"
         )
 
     monthly.run_stages(
@@ -338,6 +341,7 @@ def run_month(paths, store, codes, tagger, *, cap=3.0, until=None, mocked=None):
         root=ROOT,
         tag_cap=cap,
         until=until,
+        plan_only=plan_only,
     )
     return run
 
@@ -370,18 +374,36 @@ def test_a_whole_run(world, mocked):
     assert s["select"]["selected_by_kind"] == {"changed": 1, "new": 1}
     assert s["tag"]["works"] == 2 and s["tag"]["pending"] == 0
     b = s["build"]
-    assert b["release_check"] == "passes" and b["works"] == 8 and b["tagged"] == 6
+    assert b["release_check"] == "passes" and b["works"] == 8 and b["tagged"] == 5
     # the pack
     out = store.releases / "1.1.0"
     works = {r["id"]: r for r in pq.read_table(out / "works.parquet").to_pylist()}
-    assert works["W3"]["record_status"] == "deleted" and works["W3"]["tagged"] == 1
+    # merged, moved and deleted records leave the tagging population, their codes dropped
+    assert works["W3"]["record_status"] == "deleted" and works["W3"]["tagged"] == 0
+    assert works["W3"]["untagged_reasons"] == ["record_not_current"]
     assert works["W4"]["record_status"] == "merged" and works["W4"]["merged_into"] == "W40"
-    assert works["W6"]["tagged"] == 0 and works["W6"]["untagged_reasons"] == ["no_abstract"]
+    assert works["W4"]["tagged"] == 0
+    # a work that lost only its abstract keeps its codes, marked
+    w6 = works["W6"]
+    assert w6["tagged"] == 1 and w6["untagged_reasons"] == [] and w6["has_abstract"] == 0
+    assert w6["codes_kept_reasons"] == ["no_abstract"] and w6["codes_from_version"] == "1.0.0"
+    assert w6["primary_topic"] == "political"
     assert works["W11"]["tagged"] == 1 and works["W1"]["tag_run_id"].startswith("monthly-20261212")
     assert works["W2"]["tag_run_id"] == "population-v1-claude-haiku-5-5-s01"
+    assert [works[w]["codes_from_version"] for w in ("W1", "W2", "W5", "W11")] == [
+        "1.1.0",
+        "1.0.0",
+        "1.0.0",
+        "1.1.0",
+    ]
+    assert all(works[w]["codes_kept_reasons"] == [] for w in ("W1", "W2", "W5", "W11"))
     changes = pq.read_table(out / "changes.parquet").to_pylist()
     by = {(r["id"], r["kind"]) for r in changes}
-    assert ("W1", "retagged") in by and ("W6", "untagged") in by and ("W11", "new") in by
+    assert ("W1", "retagged") in by and ("W11", "new") in by
+    assert ("W6", "untagged") not in by and ("W6", "abstract") in by  # the removal is recorded
+    untagged = {r["id"]: r["detail"] for r in changes if r["kind"] == "untagged"}
+    assert untagged == {"W3": "record_not_current", "W4": "record_not_current"}
+    assert s["build"]["measured"]["tagged"] == 5
     retag = next(r for r in changes if r["kind"] == "retagged")
     assert retag["old_primary_topic"] == "political" and retag["old_method_survey"] == 1
     assert all(r["version"] == "1.1.0" and r["previous_version"] == "1.0.0" for r in changes)
@@ -536,3 +558,96 @@ def test_the_commands(world, mocked, tmp_path, capsys, monkeypatch):
     assert main(["--data-dir", str(paths.data), "monthly", "report", "--store", str(store.root),
                  "--run-date", "2026-12-12"]) == 0  # fmt: skip
     assert main(["--data-dir", str(paths.data), "monthly", "init", "--store", str(store.root)]) == 2
+
+
+def test_kept_codes_are_carried_to_the_next_version(world, mocked):
+    paths, store, codes = world
+    mocked.add_callback(
+        responses.GET, re.compile(r"https://api\.openalex\.org/.*"), callback=answer
+    )
+    run_month(paths, store, codes, FakeTagger())
+    state = store.state()
+    state["versions"][-1]["delivered"] = True  # as the job marks it once delivered
+    store.save(state)
+    later = date(2027, 1, 12)
+    run = run_month(paths, store, codes, FakeTagger(), day=later)
+    assert run.record["version"] == "1.1.1" and run.record["base_version"] == "1.1.0"
+    assert run.record["stages"]["select"]["selected"] == 0
+    works = {
+        r["id"]: r for r in pq.read_table(store.releases / "1.1.1" / "works.parquet").to_pylist()
+    }
+    assert works["W6"]["codes_kept_reasons"] == ["no_abstract"]
+    assert works["W6"]["codes_from_version"] == "1.0.0"  # the version it was last tagged in
+    assert {w: works[w]["codes_from_version"] for w in ("W1", "W2", "W11")} == {
+        "W1": "1.1.0",
+        "W2": "1.0.0",
+        "W11": "1.1.0",
+    }
+    assert works["W3"]["tagged"] == 0 and works["W4"]["tagged"] == 0
+    changes = pq.read_table(store.releases / "1.1.1" / "changes.parquet").to_pylist()
+    assert not [r for r in changes if r["kind"] in ("retagged", "untagged")]
+    u = run.record["update"]
+    assert u["codes_kept"] == {"works": 1, "by_reasons": {"no_abstract": 1}}
+    assert u["codes_by_run"] == {"2026-12-12": 2, "population": 3}
+    assert [r["run_date"] for r in u["runs"]] == ["2026-12-12"]
+    assert store.state()["versions"][-1]["codes"].endswith("2027-01-12/codes.parquet")
+
+
+def test_the_plan_comes_before_any_model_call(world, mocked):
+    paths, store, codes = world
+    mocked.add_callback(
+        responses.GET, re.compile(r"https://api\.openalex\.org/.*"), callback=answer
+    )
+    tagger = FakeTagger()
+    run = run_month(paths, store, codes, tagger, plan_only=True)
+    assert "tag" not in run.record["stages"] and not tagger.done
+    p = run.record["tag_plan"]
+    assert p["works"] == 2 and p["slices"] == 1 and p["projected"] is None
+    assert p["worst_case"] == pytest.approx(0.0035 * 2 + 0.021)
+    assert "The plan, before any call" in monthly.report(run.record)
+    # the same run without the flag goes on from that plan
+    run = run_month(paths, store, codes, tagger)
+    assert run.record["stages"]["tag"]["works"] == 2
+    # a later run projects from this one's mean cost a work
+    state = store.state()
+    state["versions"][-1]["delivered"] = True
+    store.save(state)
+    basis = monthly.earlier_mean_cost(
+        SimpleNamespace(store=store, record={"run_date": "2027-01-12"})
+    )
+    assert basis["runs"] == ["2026-12-12"]
+    assert basis["mean_cost_per_work"] == pytest.approx(0.0003)
+
+
+def test_a_store_keyed_by_the_plain_key_is_rekeyed_before_a_run(world, mocked):
+    paths, store, codes = world
+    # make the store as S6a left it: plain keys, no plain_key column, the rule "plain"
+    part = codes.parts()[0]
+    t = pq.read_table(part)
+    plain = t["plain_key"]
+    t = t.drop(["plain_key"])
+    t = t.set_column(t.schema.get_field_index("input_key"), "input_key", plain)
+    pq.write_table(t, part)
+    state = store.state()
+    state["key_rule"] = "plain"
+    state["versions"][0].pop("codes")
+    store.save(state)
+    with pytest.raises(monthly.MonthlyStop, match="rekey"):
+        run_month(paths, store, codes, None)
+    assert len(mocked.calls) == 0
+    counts = monthly.rekey(store, codes, dry_run=True)
+    assert counts["written"] is False and store.state()["key_rule"] == "plain"
+    counts = monthly.rekey(store, codes)
+    assert counts["rows_before"] == counts["rows_after"] == 6
+    state = store.state()
+    assert state["key_rule"] == "normalized" and state["rekeyed"]["rows_after"] == 6
+    assert (store.root / "codes-plain" / part.name).exists()
+    with pytest.raises(monthly.MonthlyStop, match="already"):
+        monthly.rekey(store, codes)
+    mocked.add_callback(
+        responses.GET, re.compile(r"https://api\.openalex\.org/.*"), callback=answer
+    )
+    run = run_month(paths, store, codes, FakeTagger())
+    assert run.record["stages"]["build"]["release_check"] == "passes"
+    assert main(["--data-dir", str(paths.data), "monthly", "rekey", "--store", str(store.root),
+                 "--dry-run"]) == 2  # fmt: skip
