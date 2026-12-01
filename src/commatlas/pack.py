@@ -141,7 +141,15 @@ def untagged_reasons(w: Mapping[str, Any]) -> list[str]:
         out.append("not_english")
     if not w.get("has_abstract"):
         out.append("no_abstract")
+    if w.get("record_status") in NOT_CURRENT:
+        out.append("record_not_current")
     return out
+
+
+#: The record statuses that take a work out of the tagging population (the maintainer,
+#: 2026-12-01): merged into another record, moved to another source, or deleted. A record not
+#: looked up yet (not_checked) stays in it.
+NOT_CURRENT = ("merged", "moved", "deleted")
 
 
 def flag(code: str | None) -> int | None:
@@ -221,6 +229,9 @@ TAG_COLUMNS = [
     *fields.RELEASED_FLAGS,
     "missing_variables",
 ]
+#: Columns of a monthly version's codes table: the version that first released the codes, and
+#: for codes kept outside the tagging population, why the work left it.
+OPTIONAL_TAG_COLUMNS = ["codes_from_version", "codes_kept_reasons"]
 
 
 def work_row(
@@ -228,13 +239,18 @@ def work_row(
     tag: Mapping[str, Any] | None,
     gold_ids: set[str],
     pending: bool = False,
+    version: str = VERSION,
 ) -> dict[str, Any]:
     """One release row of the works table, from an internal works row and its tags (or None).
 
     A work is tagged exactly when it is in the tagging population, unless its tags are
-    ``pending`` (a monthly update's cap was reached before it was tagged); a tag row for a work
-    outside it, or a population work without one that is not pending, is an error."""
+    ``pending`` (a monthly update's cap was reached before it was tagged), or its codes are
+    kept: it was tagged before and left the population only for the reasons of
+    ``fields.KEPT_REASONS``, which its tag row names (``codes_kept_reasons``). A tag row for
+    another work outside it, or a population work without one that is not pending, is an error.
+    ``codes_from_version`` is the tag row's, else ``version`` (the first version's codes)."""
     reasons = untagged_reasons(w)
+    kept = list(tag.get("codes_kept_reasons") or []) if tag is not None else []
     if tag is None and not reasons:
         if not pending:
             raise PackError("a work of the tagging population has no tags")
@@ -242,7 +258,13 @@ def work_row(
     elif pending:
         raise PackError("a work marked pending is tagged, or outside the tagging population")
     if tag is not None and reasons:
-        raise PackError("a work outside the tagging population has tags")
+        if not kept:
+            raise PackError("a work outside the tagging population has tags")
+        if kept != reasons or not set(kept) <= set(fields.KEPT_REASONS):
+            raise PackError("a work's codes are kept for reasons it does not have")
+        reasons = []
+    elif kept:
+        raise PackError("a work of the tagging population has kept codes")
     row: dict[str, Any] = {}
     for f in fields.CATALOGUE["works"]:
         name = f.name
@@ -260,6 +282,10 @@ def work_row(
             row[name] = w[name]
     row["tagged"] = 0 if tag is None else 1
     row["untagged_reasons"] = reasons
+    row["codes_kept_reasons"] = kept
+    row["codes_from_version"] = None if tag is None else (tag.get("codes_from_version") or version)
+    if tag is not None and row["codes_from_version"] is None:
+        raise PackError("a tagged work has no version its codes come from")
     row["in_gold_set"] = int(w["id"] in gold_ids)
     if tag is None:
         for name in fields.RELEASED_TAGS:
@@ -309,11 +335,17 @@ def read_gold_ids(path: Path) -> set[str]:
 
 
 def build_works(
-    works_path: Path, tags_path: Path, gold_ids: set[str], pending: Iterable[str] = ()
+    works_path: Path,
+    tags_path: Path,
+    gold_ids: set[str],
+    pending: Iterable[str] = (),
+    version: str = VERSION,
 ) -> pa.Table:
     """The works table, sorted by id: every not-excluded work, its tags if it is tagged, and
     the reason ``tags_pending`` for a population work in ``pending``."""
-    tags = {r["id"]: r for r in pq.read_table(tags_path, columns=TAG_COLUMNS).to_pylist()}
+    names = pq.read_schema(tags_path).names
+    columns = TAG_COLUMNS + [c for c in OPTIONAL_TAG_COLUMNS if c in names]
+    tags = {r["id"]: r for r in pq.read_table(tags_path, columns=columns).to_pylist()}
     waiting = set(pending)
     seen: set[str] = set()
     rows = []
@@ -328,7 +360,7 @@ def build_works(
             if w["id"] in seen:
                 raise PackError("a work id appears twice in the works table")
             seen.add(w["id"])
-            rows.append(work_row(w, tags.get(w["id"]), gold_ids, w["id"] in waiting))
+            rows.append(work_row(w, tags.get(w["id"]), gold_ids, w["id"] in waiting, version))
     missing = set(tags) - seen
     if missing:
         raise PackError(f"{len(missing):,} tagged works are not in the works table")
@@ -640,11 +672,16 @@ def counts(table: pa.Table, column: str) -> dict[str, int]:
 def works_facts(works: pa.Table) -> dict[str, Any]:
     reasons = Counter(r for rs in works.column("untagged_reasons").to_pylist() for r in rs)
     tagged = works.filter(pc.equal(works["tagged"], 1))
+    kept = [rs for rs in tagged.column("codes_kept_reasons").to_pylist() if rs]
+    kept_by = Counter(r for rs in kept for r in rs)
     return {
         "works": works.num_rows,
         "tagged": tagged.num_rows,
         "untagged": works.num_rows - tagged.num_rows,
         "untagged_by_reason": {code: reasons.get(code, 0) for code, _ in fields.UNTAGGED_REASONS},
+        "codes_kept": len(kept),
+        "codes_kept_by_reason": {code: kept_by.get(code, 0) for code in fields.KEPT_REASONS},
+        "codes_from_version": counts(tagged, "codes_from_version"),
         "by_type": counts(works, "type"),
         "by_origin": counts(works, "journal_origin"),
         "in_gold_set": int(pc.sum(works["in_gold_set"]).as_py()),
@@ -849,7 +886,9 @@ def build(
     log("building the tables")
     abstracts, withheld = build_abstracts(inputs.works)
     tables = {
-        "works": build_works(inputs.works, inputs.tags, gold_ids, inputs.pending_ids()),
+        "works": build_works(
+            inputs.works, inputs.tags, gold_ids, inputs.pending_ids(), version=version
+        ),
         "abstracts": abstracts,
         "journals": build_journals(inputs.journals),
         "exclusions": build_exclusions(inputs.exclusions),

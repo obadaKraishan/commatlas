@@ -90,6 +90,7 @@ UNTAGGED_REASONS = (
     ("journal_out_of_tagging_scope", "its journal is harvested but out of the tagging scope"),
     ("not_english", "its tag_language is not English"),
     ("no_abstract", "OpenAlex has no abstract for it"),
+    ("record_not_current", "OpenAlex merged, moved or deleted the record (record_status)"),
     (
         "tags_pending",
         "it is in the tagging population, but its tags (it is new, or its title or abstract "
@@ -103,6 +104,56 @@ RECORD_STATUSES = (
     ("deleted", "OpenAlex no longer has the record"),
     ("moved", "OpenAlex now gives it another source, or a date before 2000"),
     ("not_checked", "not returned by the latest harvest of its months, and not looked up yet"),
+)
+
+#: The reasons for leaving the tagging population that keep a work's codes (the maintainer,
+#: 2026-12-01): its abstract is gone, or its tag_language is no longer English.
+KEPT_REASONS = ("not_english", "no_abstract")
+
+#: What each hash column hashes, exactly (the card says the same).
+HEX = "64 lower-case hexadecimal characters"
+ABSTRACT_HASH = (
+    "The SHA-256 of the abstract as rebuilt from OpenAlex's inverted index on the harvest date "
+    "(each word at its position, the words joined by single spaces, the ends trimmed), encoded "
+    f"in UTF-8, with no other normalization, as {HEX}. For an open-license work it is the "
+    "hash of the abstracts table's abstract; rebuild_abstracts.py checks a fresh rebuild "
+    "against it"
+)
+TITLE_HASH = (
+    f"the SHA-256 of the title exactly as the works table's title holds it, in UTF-8, with no "
+    f"normalization, as {HEX}"
+)
+NORMALIZATION = (
+    "Unicode NFKC, then lower case, then every punctuation character (Unicode category P) "
+    "replaced by a space, then runs of white space collapsed to one space and the ends trimmed"
+)
+TEXT_KEY = (
+    "the text key: the SHA-256, as "
+    + HEX
+    + ", of the UTF-8 bytes of the work's normalized text, made in four steps: (1) the "
+    "abstract (empty when there is none) is normalized: "
+    + NORMALIZATION
+    + "; (2) if its first word is abstract or summary, that word is dropped; (3) the text is "
+    "'Title: ' + the title with its ends trimmed + two line breaks + 'Abstract: ' + that "
+    "abstract, or 'Abstract: ' + that abstract alone when the title is empty; (4) the text is "
+    "normalized as in (1)"
+)
+RELIACODE_JSON = (
+    "written as JSON with sorted keys, no spaces, non-ASCII characters kept, and encoded in "
+    "UTF-8. The same on every tagged work: equal values mean the same {what}"
+)
+CODEBOOK_HASH = (
+    f"'sha256:' followed by the SHA-256, as {HEX}, of the object "
+    '{"codebook": codebook 1.0 as JSON without its default values, '
+    '"reliacode_codebook_hash": 1} (reliacode\'s Codebook.canonical_json()), '
+    + RELIACODE_JSON.format(what="codebook")
+)
+PROMPT_HASH = (
+    f"'sha256:' followed by the SHA-256, as {HEX}, of the object "
+    '{"reliacode_prompt": the recipe version, "recipe": "per_unit", "system": the system '
+    'text, "user": the user template, "retry": the retry template, "json_schema": the '
+    "answer's JSON schema, \"rules\": [[each rule's text, [its variables]], …]} "
+    "(reliacode's build_unit_prompt), " + RELIACODE_JSON.format(what="prompt")
 )
 
 FLAG = "1 = present, 0 = absent"
@@ -273,15 +324,7 @@ _WORK_SOURCE = [
     ),
     _f("landing_page_url", S, CC0, "The primary location's landing page", empty="none given"),
     _f("has_abstract", I8, CC0, "OpenAlex has an abstract for it", "1 = yes, 0 = no"),
-    _f(
-        "abstract_sha256",
-        S,
-        CC0,
-        "The SHA-256 of the abstract as rebuilt from OpenAlex's inverted index on the harvest "
-        "date (UTF-8). rebuild_abstracts.py checks a fresh rebuild against it",
-        "64 hexadecimal characters",
-        "no abstract",
-    ),
+    _f("abstract_sha256", S, CC0, ABSTRACT_HASH, HEX, "no abstract"),
     _f("updated_date", S, CC0, "When OpenAlex last changed the record"),
     _f("harvest_run_id", S, CC0, "The harvest run the record came from"),
     _f(
@@ -314,7 +357,9 @@ _WORK_TAGS = [
         I8,
         CC_BY,
         "The work has CommAtlas tags: an article or review, in a journal in the tagging scope, "
-        "English by tag_language, with an abstract",
+        "English by tag_language, with an abstract, whose record is current; or a work tagged "
+        "in an earlier version that has since lost only its abstract or its English "
+        "tag_language, which keeps its codes (codes_kept_reasons)",
         "1 = tagged, 0 = not tagged",
     ),
     _f(
@@ -325,6 +370,26 @@ _WORK_TAGS = [
         + "; ".join(f"{code} ({text})" for code, text in UNTAGGED_REASONS),
         ", ".join(code for code, _ in UNTAGGED_REASONS),
         "the work is tagged",
+    ),
+    _f(
+        "codes_from_version",
+        S,
+        CC_BY,
+        "The version whose release first carried the work's codes. For a work whose codes are "
+        "kept (codes_kept_reasons), the last version in which it was in the tagging population",
+        "1.0.0 or a later version",
+        EMPTY_UNTAGGED,
+    ),
+    _f(
+        "codes_kept_reasons",
+        LIST,
+        CC_BY,
+        "For a work tagged in an earlier version that has since left the tagging population "
+        "only because OpenAlex no longer has its abstract, or its tag_language is no longer "
+        "English: those reasons. It keeps the codes it had, made from the title and abstract it "
+        "had then (codes_from_version); the changes table records the change",
+        ", ".join(KEPT_REASONS),
+        "the codes were made for the work's current title and abstract, or it is not tagged",
     ),
     _f(
         "primary_topic",
@@ -383,12 +448,19 @@ _WORK_TAGS = [
         "llm_generated_unreviewed",
         EMPTY_UNTAGGED,
     ),
-    _f("codebook_hash", S, CC_BY, "The content hash of codebook 1.0", empty=EMPTY_UNTAGGED),
+    _f(
+        "codebook_hash",
+        S,
+        CC_BY,
+        "The content hash of codebook 1.0: " + CODEBOOK_HASH,
+        empty=EMPTY_UNTAGGED,
+    ),
     _f(
         "unit_prompt_hash",
         S,
         CC_BY,
-        "The hash of the frozen prompt (one call per work, with the codebook's rules)",
+        "The hash of the frozen prompt (one call per work, with the codebook's rules): "
+        + PROMPT_HASH,
         empty=EMPTY_UNTAGGED,
     ),
     _f(
@@ -431,7 +503,15 @@ _ABSTRACTS = [
         "The abstract, rebuilt from OpenAlex's inverted index (words at their positions, "
         "joined by single spaces): the spacing and formatting may differ from the original",
     ),
-    _f("abstract_sha256", S, CC0, "Its SHA-256 (UTF-8); equals works.abstract_sha256"),
+    _f(
+        "abstract_sha256",
+        S,
+        CC0,
+        "The SHA-256 of this row's abstract, encoded in UTF-8, with no normalization, as "
+        + HEX
+        + "; equals works.abstract_sha256",
+        HEX,
+    ),
 ]
 
 _JOURNALS = [
@@ -567,7 +647,7 @@ CHANGE_KINDS = (
     (
         "title",
         "the title changed (detail: formatting, word_order, different_words, added or removed; "
-        "old_value and new_value: the SHA-256 of each title)",
+        f"old_value and new_value: {TITLE_HASH})",
     ),
     (
         "abstract",
@@ -581,13 +661,15 @@ CHANGE_KINDS = (
     ),
     (
         "retagged",
-        "the text the model reads changed, so the work was tagged again (old_value and new_value: "
-        "the SHA-256 of the title and abstract as the model reads them; the old codes beside)",
+        "the text the model reads changed in substance (more than formatting or a heading word "
+        "at the start of the abstract), so the work was tagged again (old_value and new_value: "
+        f"{TEXT_KEY}; the old codes beside)",
     ),
     (
         "untagged",
         "a work tagged in the previous version has no tags in this one (detail: its "
-        "untagged_reasons; the old codes beside)",
+        "untagged_reasons; the old codes beside). A work that lost only its abstract or its "
+        "English tag_language keeps its codes instead, and has no such row",
     ),
 )
 _OLD = "The previous version's code, for a retagged or untagged row"
