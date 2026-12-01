@@ -6,6 +6,32 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed (the maintainer's answers after the first monthly run, 2026-12-01)
+- **The re-tagging key is the normalized text:** the SHA-256 of the text the model reads after
+  Unicode NFKC, lower case, punctuation removed, spacing collapsed and a leading heading word
+  of the abstract (`abstract`, `summary`) dropped. A work whose text changed only in
+  formatting, or lost a leading "Abstract", keeps its codes from the earliest version that has
+  them. `commatlas monthly rekey` re-keys the codes store, every row kept and every stored
+  plain key checked against its text first; the old store is kept beside it.
+- **Codes kept outside the tagging population:** a work tagged before that loses only its
+  abstract, or whose abstract is no longer English, keeps its codes, marked by the new works
+  columns `codes_kept_reasons` and `codes_from_version` (the version whose release first
+  carried a work's codes, on every tagged work).
+- **Merged, moved and deleted records leave the tagging population** under the new untagged
+  reason `record_not_current`, and lose their codes (kept in the changes table).
+- **Every hash column says exactly what it hashes** (the text, the normalization, the
+  encoding), in `fields.csv` and on the card, with a test that recomputes each from its
+  description.
+- **The card** gains the kept codes, the codes by the run that made them, one row per monthly
+  run in "Where the texts went", the re-tagging rule's new key and OpenAlex's JMLE fix of
+  2026-11-27. The release check checks `codes_from_version` and the kept codes.
+
+### Added (2026-12-01)
+- `commatlas monthly run --plan-only`: the tagging's slices and projection (the earlier runs'
+  mean cost a work, and the worst case) before any model call.
+- `commatlas release card`: a card-only change to a built pack, by committed code, for a
+  version's own DOI.
+
 ### Added (the monthly update, 2026-11-26)
 - **`commatlas drift`:** the drift measurement. A seeded sample of the works tagged in 1.0.0,
   read again by free single-record lookups (at most 220 calls, each logged with the work id
