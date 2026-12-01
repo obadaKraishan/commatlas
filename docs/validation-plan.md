@@ -149,7 +149,8 @@ Added on 2026-11-24, before any gold run.
 Fixed for version 1.0.0 and the monthly updates, before any update runs:
 - **A work's codes come from one run,** and later versions keep them.
 - **A work is tagged again only when its tagged input changes** (the hash of its title or of
-  its abstract), by the frozen set-up, and its old codes go into the changes table.
+  its abstract; since 2026-12-01 the normalized text key, below), by the frozen set-up, and its
+  old codes go into the changes table.
 - **New works are tagged by the same frozen set-up.**
 - **Re-tagging the whole population would be a new tag version,** scored on the gold set first.
 
@@ -229,6 +230,46 @@ against version 1.0.0, 15 days after 1.0.0's harvest. Counts only; the rule is u
   - Another 2,051 changed only by a heading word removed from the abstract.
 - **The cost:** $1.50 by Message Batches, in 14 slices, with the frozen set-up; none was left
   waiting.
+
+**The rule changed after the first run (the maintainer, 2026-12-01).** The rule above was
+fixed before the first monthly run; this change was made after it, on its evidence, and
+applies from the first delivered monthly version (1.1.0) on. No other drift look was made: the
+first run's 4,913 re-tags, sorted by kind, are 25 times the 200-work sample.
+- **The key is the normalized text.** A work is tagged again when its **text key** changes:
+  the SHA-256 of the text the model reads (`tagging.unit_text`) after the abstract is
+  normalized as for kind (a) (Unicode NFKC, lower case, punctuation removed, spacing
+  collapsed), its first word dropped if it is a heading word, and the whole text normalized the
+  same way (`codestore.input_key`). The heading words are `abstract`, the only leading word
+  the first run found removed (3,131 abstracts), and `summary`, named by the maintainer. Only
+  one word is dropped, and only at the start of the abstract; a heading word elsewhere stays.
+- **A work whose text key is unchanged keeps its codes** from the earliest version that has
+  them. The codes store was re-keyed by this key, every set of codes in it kept; when a work
+  has two sets for one key (the first run's re-tags of formatting-only changes), the earlier
+  set is used, and the later one stays in the store, unreleased.
+- **The counts behind it.** Of the first run's 4,913 re-tags, 3,639 changed only in
+  formatting (1,588) or only by a heading word removed from the start of the abstract (2,051),
+  74%. Under the key as built, 3,663 keep their codes: those 3,639, and 24 works whose abstract
+  lost its leading "Abstract" while the title changed in formatting only. A second run of the
+  frozen set-up on the same text changes about 7% of `primary_topic` codes and 10% of
+  `primary_method` codes (`results/population_v1_repeatability.json`), so re-tagging those
+  works would have changed roughly 250 to 370 codes with no change in their text.
+- **The reason:** the rule keeps codes stable when the text has not changed in substance.
+- **What the sample had missed.** The 200-work sample counted a heading word removed from the
+  start of an abstract as "different words", kind (c), so its (a) share (9%) understated the
+  changes that do not touch the substance.
+
+**A work that leaves the tagging population (the maintainer, 2026-12-01).**
+- **If only because its abstract is gone, or its abstract is no longer English**
+  (`no_abstract`, `not_english`), it keeps its last codes, with `codes_kept_reasons` and
+  `codes_from_version` (the last version in which it was in the population). It counts as
+  tagged, and the changes table records the change (the abstract removed, or the language).
+- **For any other reason** (its type, its journal's scope, or its record merged, moved or
+  deleted: the untagged reason `record_not_current`), its codes are dropped, and the changes
+  table keeps them in an `untagged` row. Until 2026-12-01 a merged or moved record stayed in
+  the population with its codes.
+- **In the first run's terms:** of its 564 untagged works, 563 would keep their codes (529 no
+  abstract, 32 not English, 2 both) and 1 would not (its type changed). Its 95 merged and 46
+  moved records would leave the population; 63 merged and 31 moved of them were tagged.
 
 ## 5. Prevalence
 Prevalence estimates are corrected later with reliacode's prediction-powered inference, its
