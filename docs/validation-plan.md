@@ -271,6 +271,27 @@ first run's 4,913 re-tags, sorted by kind, are 25 times the 200-work sample.
   abstract, 32 not English, 2 both) and 1 would not (its type changed). Its 95 merged and 46
   moved records would leave the population; 63 merged and 31 moved of them were tagged.
 
+**The first delivered monthly run (2026-12-01, version 1.1.0).** Against version 1.0.0, from
+`main` after the change, with the codes store re-keyed first (195,320 rows before and after,
+every stored plain key checked against its text). Counts only.
+- **The window:** 2024-12-01 to 2026-12-01, 39,657 works. Titles changed for 1,877 works (407
+  formatting, 1,468 different words, 2 added) and abstracts for 8,748 (2,678 formatting, 4,039
+  different words, 203 added, 1,828 removed).
+- **Under the normalized key:** of 1.0.0's tagging population, 5,356 works have a changed
+  text as the model reads it. 4,073 of them changed only in formatting or by a leading heading
+  word, and keep 1.0.0's codes. 1,283 changed in substance and carry new codes: the first run
+  had already coded 1,237 of them, and this run tagged 46.
+- **The selection:** 221 of the 189,886 works of the population: 171 new, 46 changed in
+  substance and 4 that entered it. The plan before any call projected $0.06 (the first run's
+  mean cost a work), with a worst case of $0.82. The tagging cost $0.0652, in one slice, with
+  no failed request.
+- **The codes released:** 190,479 works. 188,132 of their codes come from version 1.0.0's
+  population run, 2,126 from the first run and 221 from this one.
+- **Codes kept outside the population:** 593 works (528 without an abstract now, 33 no longer
+  English, 32 both).
+- **Codes dropped:** 101 works: 96 merged or moved records (`record_not_current`) and 5
+  whose type changed.
+
 ## 5. Prevalence
 Prevalence estimates are corrected later with reliacode's prediction-powered inference, its
 next module (from 2026-12-01). Version 1.0.0 does not wait for them (the maintainer,

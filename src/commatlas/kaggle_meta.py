@@ -37,7 +37,9 @@ SUBTITLE = "Works in 491 communication journals since 2000, from OpenAlex, with 
 KAGGLE_TITLE = (6, 50)
 KAGGLE_SUBTITLE = (20, 80)
 DESCRIPTION_MAX = 20_000
-UPDATE_FREQUENCY = "not specified"
+#: Monthly since the first monthly version (1.1.0, Kaggle version 2, set on the page on
+#: 2026-12-01).
+UPDATE_FREQUENCY = "monthly"
 #: Each one of Kaggle's own tags, as its dataset listing showed on 2026-11-26 ("text data" is
 #: not one; Kaggle refuses a whole update over one unknown tag).
 KAGGLE_TAGS = ("social science", "tabular", "text")
@@ -187,10 +189,14 @@ def description(manifest: Mapping[str, Any], card: str, left: Sequence[str] = LE
     return "\n\n".join(parts) + "\n"
 
 
-def sources() -> str:
+def sources(harvest: str | None = None) -> str:
+    """The page's sources: OpenAlex with the version's harvest sentence (the manifest's
+    ``harvest``: 1.0.0's harvest, then a monthly version's re-pull), and SCImago."""
+    from commatlas.pack import HARVEST
+
     return (
         "- **The works:** OpenAlex (https://openalex.org), CC0 1.0, harvested through its API on "
-        "2026-11-11 (two journals on 2026-11-12, UTC).\n"
+        f"{harvest or HARVEST}.\n"
         "- **The journal list's SJR category:** SCImago, (n.d.). SJR - SCImago Journal & Country "
         "Rank [Portal]. Retrieved November 11, 2026, from https://www.scimagojr.com. No SJR "
         "quartile, rank or value is in this dataset."
@@ -223,7 +229,7 @@ def metadata(
         "licenses": [{"name": "other"}],
         "keywords": list(KAGGLE_TAGS),
         "expectedUpdateFrequency": UPDATE_FREQUENCY,
-        "userSpecifiedSources": sources(),
+        "userSpecifiedSources": sources(manifest.get("harvest")),
         "resources": [
             {"path": f["path"], "description": file_description(f["path"])}
             for f in kaggle_files(manifest, left)

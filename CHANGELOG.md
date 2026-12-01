@@ -29,6 +29,9 @@ All notable changes to this project are recorded here. The format follows
 - **Version 1.1.0's own DOI,** `10.5281/zenodo.24723625`, reserved on its Zenodo draft: the
   card cites it, beside the DOI of all versions.
 
+- **Kaggle:** the page's sources name the version's own harvest sentence (a monthly
+  version's re-pull too), and the update frequency is monthly.
+
 ### Added (2026-12-01)
 - `commatlas monthly run --plan-only`: the tagging's slices and projection (the earlier runs'
   mean cost a work, and the worst case) before any model call.
