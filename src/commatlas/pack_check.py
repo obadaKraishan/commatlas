@@ -10,7 +10,10 @@
   the release list;
 - **the tags:** every released code count equals the population summary's, the topic columns
   equal the topic sets of the internal table, an untagged work has every tag cell empty, and a
-  tagged one none;
+  tagged one none; ``codes_from_version`` is filled exactly for a tagged work and is no later
+  than the version; a tagged work is in the tagging population, or keeps codes of an earlier
+  version for exactly its own reasons among ``fields.KEPT_REASONS`` (so no merged, moved or
+  deleted record is tagged);
 - **no SJR value:** no SJR column in any table, no quartile written out (Q1 to Q4) and no rank
   written out in any text the release writes (cells and files), and no "SJR" beside a quartile
   or a rank in the third-party texts (titles, abstracts, names);
@@ -53,6 +56,7 @@ from commatlas.pack import (
     read_gold_ids,
     sha256_file,
     sha256_text,
+    untagged_reasons,
     writes_out_sjr,
 )
 
@@ -142,6 +146,50 @@ def text_file_problems(path: Path) -> list[str]:
     if path.suffix == ".csv" or path.suffix == ".json":
         text = text.replace(SCIMAGO_CITATION, "")
     return card.text_problems(path.name, text)
+
+
+def _version(text: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in text.split("."))
+
+
+def kept_codes_problems(works: Any, version: str, measured: dict[str, Any]) -> list[str]:
+    """The rules of ``codes_from_version`` and ``codes_kept_reasons``: the version is filled
+    exactly for a tagged work, and is this one or an earlier one; a work whose codes are kept
+    has exactly the reasons of ``fields.KEPT_REASONS`` that its own fields give, and codes of an
+    earlier version; every other tagged work is in the tagging population (so no merged, moved
+    or deleted record is tagged)."""
+    out: list[str] = []
+    columns = ["tagged", "codes_from_version", "codes_kept_reasons", "type",
+               "journal_tag_scope", "tag_language", "has_abstract", "record_status"]  # fmt: skip
+    allowed = set(fields.KEPT_REASONS)
+    kept = 0
+    for r in works.select(columns).to_pylist():
+        since, reasons = r["codes_from_version"], r["codes_kept_reasons"] or []
+        if (r["tagged"] == 1) != (since is not None):
+            out.append("works: codes_from_version is not filled exactly for the tagged works")
+            break
+        if since is not None and _version(since) > _version(version):
+            out.append("works: a codes_from_version later than this version")
+            break
+        if reasons and r["tagged"] != 1:
+            out.append("works: an untagged work has codes_kept_reasons")
+            break
+        if r["tagged"] != 1:
+            continue
+        own = untagged_reasons(r)
+        if own != reasons:
+            out.append("works: a tagged work's codes_kept_reasons are not its own reasons")
+            break
+        if reasons:
+            kept += 1
+            if not set(reasons) <= allowed:
+                out.append("works: codes kept for a reason other than " + ", ".join(allowed))
+                break
+            if _version(since) >= _version(version):
+                out.append("works: kept codes that do not come from an earlier version")
+                break
+    measured["codes_kept"] = kept
+    return out
 
 
 def check(pack_dir: Path, inputs: Inputs) -> tuple[list[str], dict[str, Any]]:
@@ -291,6 +339,7 @@ def check(pack_dir: Path, inputs: Inputs) -> tuple[list[str], dict[str, Any]]:
     marks = works.column("tagged").to_pylist()
     if any((m == 1) == bool(r) for m, r in zip(marks, reasons, strict=True)):
         fail.append("works: tagged and untagged_reasons disagree")
+    fail += kept_codes_problems(works, manifest["version"], measured)
     measured["works"] = works.num_rows
     measured["tagged"] = tagged.num_rows
     measured["topics_present"] = {t: topics[t] for t in fields.RELEASED_TOPICS}
