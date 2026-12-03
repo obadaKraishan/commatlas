@@ -1,13 +1,17 @@
 # The permission request to SCImago (sent 2026-11-25)
 
-**Status: sent on 2026-11-25 by the maintainer, to contact@scimago.es.** One sentence was
-changed before sending (the paragraph on SCImago's website, below), and the rest was sent as
-drafted. No answer yet.
+**Status: answered on 2026-12-03.** Sent on 2026-11-25 by the maintainer, to
+contact@scimago.es. One sentence was changed before sending (the paragraph on SCImago's
+website, below), and the rest was sent as drafted.
 - **To:** contact@scimago.es
 - **From:** the maintainer's university address
 - **Why:** SCImago's legal notice requires prior written authorisation for any distribution
-  of its content ([licenses.md](../licenses.md)). Until SCImago answers, CommAtlas releases
-  carry no quartiles, ranks or SJR values.
+  of its content ([licenses.md](../licenses.md)).
+- **The answer (2026-12-03):** yes to the two fields (membership in the Communication
+  category and the quartile in it, for 2025), for non-commercial use with SCImago cited,
+  under CC BY-NC 4.0; the citation is confirmed. Not CC BY 4.0, and nothing beyond the two
+  fields. Its key sentences, and the rule that follows from them, are in
+  [licenses.md](../licenses.md).
 
 ---
 

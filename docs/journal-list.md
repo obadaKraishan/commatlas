@@ -45,8 +45,9 @@ it), 136 excluded, 0 pending.**
   **All three stop in 2021 in OpenAlex**, which attaches no later work to them.
 - **The low-share review is fully decided.** Its last row, *Visual Ethnography*, which joined
   the list once it was included, is `keep` (the maintainer, 2026-11-19; section 4).
-- **Internal tables.** SJR quartiles and ranks are internal until SCImago's terms are checked
-  (P15 D6); the quartile tables below are for internal use.
+- **Internal tables.** The quartile and rank tables below are for internal use, and the
+  repository is private. SCImago's answer of 2026-12-03 covers the Communication quartiles
+  and the counts by quartile, not the ranks ([licenses.md](licenses.md)).
 
 | origin | yes | no | What it is |
 |---|---|---|---|

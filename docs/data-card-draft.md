@@ -172,14 +172,20 @@ abstract.
   commercialisation, requires in any case the prior written authorisation from the
   CONTROLLER."
 - **The permission request** was sent to SCImago (contact@scimago.es) on 2026-11-25. It asks
-  to redistribute category membership and the Communication quartile; there is no answer yet.
-- **So the public release carries** each journal's identifiers and its inclusion reason (in
+  to redistribute category membership and the Communication quartile.
+- **SCImago's answer (2026-12-03):** both fields may be redistributed in CommAtlas for
+  non-commercial purposes, with SCImago cited, under CC BY-NC 4.0; the citation is confirmed.
+  It does not cover ranks, SJR values, quartiles in other categories, commercial use or CC BY
+  4.0 ([licenses.md](licenses.md)).
+- **So versions 1.0.0 and 1.1.0 carry** each journal's identifiers and its inclusion reason (in
   the SJR 2025 Communication category), with the citation SCImago asks for: SCImago, (n.d.).
   SJR - SCImago Journal & Country Rank [Portal]. Retrieved November 11, 2026, from
   https://www.scimagojr.com.
-- **It carries no quartiles, ranks or SJR values** until SCImago agrees in writing. A rebuild
-  script, checked against the export's SHA-256, lets users regenerate those columns from
-  their own SCImago export ([licenses.md](licenses.md)).
+- **They carry no quartiles, ranks or SJR values.** A later version may carry the membership
+  and the Communication quartile, only in a separate table under CC BY-NC 4.0 with the
+  citation; never ranks or SJR values. A rebuild script, checked against the export's SHA-256,
+  lets users regenerate the edition, quartile and rank columns from their own SCImago export
+  ([licenses.md](licenses.md)).
 - **Licenses stay per record.** Each record keeps its own license, and a `cc-by-sa` abstract
   keeps its share-alike terms.
 

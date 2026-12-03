@@ -6,6 +6,12 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed (SCImago's answer, 2026-12-03)
+- **SCImago's answer is recorded** in `docs/licenses.md`. Each journal's membership in the SJR
+  2025 Communication category and its quartile in that category may be redistributed, for
+  non-commercial use with SCImago cited, under CC BY-NC 4.0, only in a separate table and never
+  with ranks or SJR values. No release or pack changes yet.
+
 ### Changed (the maintainer's answers after the first monthly run, 2026-12-01)
 - **The re-tagging key is the normalized text:** the SHA-256 of the text the model reads after
   Unicode NFKC, lower case, punctuation removed, spacing collapsed and a leading heading word
