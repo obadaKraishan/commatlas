@@ -8,7 +8,8 @@ still open. Nothing has been released yet.
 |---|---|---|
 | Software (`src/`, `tests/`) | Apache-2.0 | [LICENSE](../LICENSE) and [NOTICE](../NOTICE) |
 | OpenAlex metadata in each record | CC0 1.0 | OpenAlex releases all of its data under CC0 |
-| The journal list, `data/journals.csv` | CC0 1.0 for CommAtlas's own columns | The SJR quartile and rank come from SCImago, and public releases leave them out until SCImago agrees in writing (see below) |
+| The journal list, `data/journals.csv` | CC0 1.0 for CommAtlas's own columns | The SJR quartile and rank come from SCImago. Public releases carry neither in this table (see below) |
+| Each journal's membership in the SJR 2025 Communication category and its quartile in that category | CC BY-NC 4.0, with SCImago's citation | SCImago agreed in writing on 2026-12-03 (see below). Only in a table of their own; no release carries that table yet |
 | Abstract text | Not CommAtlas's | It belongs to the publisher or the authors. A shipped abstract keeps its own license; the release follows the abstract policy below |
 | CommAtlas tags, the codebook, the reliability table and the data card | CC BY 4.0 | Tags start at S4 |
 | The rebuild scripts, `scripts/rebuild_abstracts.py` and `scripts/rebuild_sjr.py` | Apache-2.0 | They ship in the dataset too, so they work while the code repository is private |
@@ -167,12 +168,16 @@ came from a search capture and is on none of SCImago's pages now.
   bars any commercial use of them without its written permission
   (<https://dev.elsevier.com/journal_metrics.html>). CommAtlas is non-commercial.
 
-**The rule for CommAtlas (P18).**
-- **Until SCImago agrees in writing,** public releases carry no quartiles, ranks or SJR
-  values.
-- **What public releases carry.** Only each journal's identifiers (name, ISSNs, OpenAlex
-  source id) and its inclusion reason, for example "in the SJR 2025 Communication category",
-  with the SCImago citation above.
+**The rule for CommAtlas (since SCImago's answer of 2026-12-03, below).**
+- **Two fields, in a table of their own.** A public release may carry each journal's
+  membership in the SJR 2025 Communication category and its quartile in that category, only
+  in a separate table under CC BY-NC 4.0, with the SCImago citation above. The other tables
+  keep their own licenses.
+- **Never ranks or SJR values,** in any table, nor any other column of the export.
+- **What versions 1.0.0 and 1.1.0 carry.** Only each journal's identifiers (name, ISSNs,
+  OpenAlex source id) and its inclusion reason, for example "in the SJR 2025 Communication
+  category", with the SCImago citation above. No release carries the separate table yet; the
+  release code and the packs are unchanged.
 - **Regenerating the SJR fields.** `scripts/rebuild_sjr.py`, which also ships in the dataset,
   adds the edition, quartile and rank columns to the released journals table from the user's
   own SCImago export.
@@ -187,28 +192,57 @@ came from a search capture and is on none of SCImago's pages now.
 - **The permission request.** The maintainer sent it to contact@scimago.es on 2026-11-25
   ([drafts/scimago-permission.md](drafts/scimago-permission.md), with the one sentence changed
   before sending). It asks to redistribute category membership and quartiles under CC BY 4.0,
-  or else under a non-commercial license. No answer yet; **the rule stays:** no quartiles,
-  ranks or SJR values in anything public until SCImago agrees in writing.
+  or else under a non-commercial license.
+
+**SCImago's answer (received 2026-12-03).** The SCImago Team answered by email; the
+maintainer keeps the email. Its key sentences:
+- **What it allows:** "We are pleased to confirm that you may incorporate and redistribute the
+  two requested fields (journal membership in the Communication subject category and its
+  corresponding quartile for 2025) as part of the CommAtlas dataset, provided that the
+  information is used exclusively for non-commercial purposes and SCImago is properly cited."
+- **The license:** "Accordingly, redistribution under the Creative Commons
+  Attribution-NonCommercial 4.0 International (CC BY-NC 4.0) license is acceptable for the
+  requested information."
+- **The citation:** "The proposed citation is correct", that is, the citation above, as the
+  request gave it.
+
+So CommAtlas may redistribute, for non-commercial purposes and with SCImago cited, each
+journal's membership in the SJR 2025 Communication category and its quartile in that
+category, under CC BY-NC 4.0.
+
+**What the answer does not cover:**
+- the ranks, which the request did not ask for;
+- SJR values, or any other column of the export;
+- quartiles in other SJR categories;
+- any commercial use;
+- CC BY 4.0, which the request asked for first: the answer accepts CC BY-NC 4.0 only.
 
 ### Tracked files with SJR-derived values
 Found on 2026-11-11 with `git grep` over the tracked files and `git log -G` over the history,
 for quartiles, ranks, SJR values and the gold set's cell labels; refreshed on 2026-11-25 by a
-scan of every commit of every ref (14 refs, 206 commits). The repository is private. Before it
-is made public, each file below needs SCImago's permission or a decision: remove the values,
-aggregate them, or rewrite the history.
+scan of every commit of every ref (14 refs, 206 commits). The repository is private.
 
-| File | What it holds | Where |
-|---|---|---|
-| `data/journals.csv` | `sjr_quartile` and `sjr_rank` for each SJR journal. The `reason` of an SJR row repeats them (a quartile and "rank N of 499") | now and in history |
-| `docs/journal-list.md` | The quartile and rank of the seeds and of the 17 unmatched journals, and the included journals by quartile | now and in history |
-| `results/low_share_review.csv` | `sjr_quartile` for each journal, and `sjr_categories`, which gives the quartile in every SJR category | now and in history |
-| `data/gold/samples_v0.csv`, `data/gold/samples_v1.csv`, `data/gold/samples_v2.csv` | `quartile_group`, the gold-set cell label of each sampled work (v2: the 330 works of the gold set and the pilot) | now and in history |
-| `docs/backfill-estimate.md` | Journals, works and credits by quartile (aggregates) | now and in history |
-| `reports/2026-11-11_R12_…md` | The export's journals by quartile, and the included journals and works by quartile (aggregates) | now and in history |
-| `reports/2026-11-11_R15_…md`, `reports/2026-11-11_R21_…md` | The gold-set allocation by quartile group and decade: the cell labels and sizes. R21 also gives the included journals by quartile | now and in history |
-| `reports/2026-11-19_R74_…md`, `reports/2026-11-21_R77_…md` | The gold set's cells by quartile group and decade, with their sizes and weights | now and in history |
-| `docs/licenses.md` (this file) | One real journal's quartile and rank, quoted as an example of a `reason` | history only; replaced by a generic example on 2026-11-25 |
-| `docs/data-card-draft.md` | Works by quartile, in its S2 version (aggregates) | history only; removed in `f1f3cac` |
+**What SCImago's answer covers (2026-12-03).** The quartiles in the Communication category,
+the quartile groups and the counts by quartile are covered. Two kinds of values are not:
+- the ranks: in `data/journals.csv`, in `docs/journal-list.md` and in the history of this file;
+- the quartiles in other SJR categories: in `results/low_share_review.csv` (`sjr_categories`).
+
+The maintainer has asked SCImago about both, and the repository stays private until SCImago
+agrees. Without that, the files that hold them need a decision before the repository is made
+public: remove the values, aggregate them, or rewrite the history.
+
+| File | What it holds | Where | Covered by the answer |
+|---|---|---|---|
+| `data/journals.csv` | `sjr_quartile` and `sjr_rank` for each SJR journal. The `reason` of an SJR row repeats them (a quartile and "rank N of 499") | now and in history | The quartiles; **not the ranks** |
+| `docs/journal-list.md` | The quartile and rank of the seeds and of the 17 unmatched journals, and the included journals by quartile | now and in history | The quartiles and the counts by quartile; **not the ranks** |
+| `results/low_share_review.csv` | `sjr_quartile` for each journal, and `sjr_categories`, which gives the quartile in every SJR category | now and in history | `sjr_quartile`; **not the other categories' quartiles** in `sjr_categories` |
+| `data/gold/samples_v0.csv`, `data/gold/samples_v1.csv`, `data/gold/samples_v2.csv` | `quartile_group`, the gold-set cell label of each sampled work (v2: the 330 works of the gold set and the pilot) | now and in history | Yes |
+| `docs/backfill-estimate.md` | Journals, works and credits by quartile (aggregates) | now and in history | Yes |
+| `reports/2026-11-11_R12_…md` | The export's journals by quartile, and the included journals and works by quartile (aggregates) | now and in history | Yes |
+| `reports/2026-11-11_R15_…md`, `reports/2026-11-11_R21_…md` | The gold-set allocation by quartile group and decade: the cell labels and sizes. R21 also gives the included journals by quartile | now and in history | Yes |
+| `reports/2026-11-19_R74_…md`, `reports/2026-11-21_R77_…md` | The gold set's cells by quartile group and decade, with their sizes and weights | now and in history | Yes |
+| `docs/licenses.md` (this file) | One real journal's quartile and rank, quoted as an example of a `reason` | history only; replaced by a generic example on 2026-11-25 | The quartile; **not the rank** |
+| `docs/data-card-draft.md` | Works by quartile, in its S2 version (aggregates) | history only; removed in `f1f3cac` | Yes |
 
 - **Names only, no values:** `CHANGELOG.md` (the check "Q1 to Q4"), the P12 and P15 prompts
   (column names and the design's quartile by decade) and R18 (a file list). `src/` names the
