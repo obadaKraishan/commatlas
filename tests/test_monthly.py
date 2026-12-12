@@ -689,3 +689,78 @@ def test_a_card_only_change_names_the_versions_doi(world, mocked, monkeypatch):
     assert {k: v for k, v in after.items() if k not in ("files", "card_changes")} == {
         k: v for k, v in before.items() if k != "files"
     }
+
+
+def test_a_version_that_carries_the_last_ones_data(world, mocked, monkeypatch, capsys):
+    """1.2.0 after 1.1.0: no pull, no tagging; the tables byte-equal, the SJR table added, the
+    card's Updates naming both, the state recording it; the next run builds 1.2.1."""
+    from commatlas import citation, kaggle_meta, pack, pack_check
+
+    paths, store, codes = world
+    monkeypatch.delitem(citation.VERSION_DOIS, "1.1.0", raising=False)
+    mocked.add_callback(
+        responses.GET, re.compile(r"https://api\.openalex\.org/.*"), callback=answer
+    )
+    run_month(paths, store, codes, FakeTagger())
+    state = store.state()
+    state["versions"][-1]["delivered"] = True
+    store.save(state)
+    assert monthly.next_run(store) == {"base": "1.1.0", "next": "1.1.1"}
+    calls = len(mocked.calls)
+    with pytest.raises(monthly.MonthlyStop, match="not after"):
+        monthly.carry(store, paths, version="1.1.0", root=ROOT, log=lambda *_: None)
+    out = monthly.carry(store, paths, version="1.2.0", root=ROOT, log=lambda *_: None)
+    assert out["release_check"] == "passes" and len(mocked.calls) == calls  # no request
+    new, old = store.releases / "1.2.0", store.releases / "1.1.0"
+    m = json.loads((new / "manifest.json").read_text())
+    assert m["carries"] == "1.1.0" and m["previous_version"] == "1.0.0"
+    assert m["configs"] == [*json.loads((old / "manifest.json").read_text())["configs"][:-1],
+                            "sjr", "gold"]  # fmt: skip
+    for name in ("works.parquet", "changes.csv.gz", "gold.parquet", "00_start_here_works.csv"):
+        assert pack.sha256_file(new / name) == pack.sha256_file(old / name), name
+    card = (new / "README.md").read_text()
+    assert "**Version 1.2.0** holds version 1.1.0's data unchanged" in card
+    assert "**Version 1.1.0** updates version 1.0.0" in card
+    assert "since version 1.0.0, the last version on Zenodo and on Kaggle" in card
+    assert "(version 1.1.0's update, carried)" in card and "## The SJR table" in card
+    assert "is a minor release: its own Zenodo record follows" in card
+    report = (store.releases / "1.2.0-report.md").read_text()
+    assert report.splitlines()[0].startswith("CommAtlas 1.2.0: version 1.1.0's data")
+    assert not re.search(r"\bW\d+\b", report)
+    v = store.state()["versions"][-1]
+    assert (v["version"], v["carries"], v["delivered"], v["changes"]) == (
+        "1.2.0",
+        "1.1.0",
+        False,
+        True,
+    )
+    assert v["works"] == state["versions"][-1]["works"]
+    # a table that is not the carried version's fails the check
+    broken = dict(m, files=[dict(f, sha256="0" * 64) if f["path"] == "works.parquet" else f
+                            for f in m["files"]])  # fmt: skip
+    assert "works.parquet: differs from version 1.1.0's" in pack_check.carried_problems(new, broken)
+    # once delivered, the next run builds 1.2.1; the command says so and writes nothing
+    state = store.state()
+    state["versions"][-1]["delivered"] = True
+    store.save(state)
+    capsys.readouterr()
+    assert main(["--data-dir", str(paths.data), "monthly", "next", "--store", str(store.root)]) == 0
+    assert "the next run builds 1.2.1" in capsys.readouterr().out
+    # the Kaggle copy leaves the SJR table out and says where it is
+    assert main(["--data-dir", str(paths.data), "release", "kaggle", "--version", "1.2.0",
+                 "--pack-root", str(store.releases)]) == 0  # fmt: skip
+    folder = store.releases / "1.2.0-kaggle"
+    assert not any(p.name.startswith("sjr.") for p in folder.iterdir())
+    meta = json.loads((folder / kaggle_meta.METADATA_NAME).read_text())
+    assert kaggle_meta.KAGGLE_SJR_NOTE in meta["description"]
+    assert "sjr.parquet" not in meta["description"] and "on Zenodo" in meta["userSpecifiedSources"]
+    # the Zenodo description: the SJR table, CC BY-NC 4.0, the citation escaped as HTML
+    capsys.readouterr()
+    assert main(["--data-dir", str(paths.data), "release", "zenodo-description", "--version",
+                 "1.2.0", "--pack-root", str(store.releases)]) == 0  # fmt: skip
+    html = capsys.readouterr().out
+    assert (
+        "holds version 1.1.0's data, the monthly update of 2026-12-12, and adds the SJR table"
+        in html
+    )
+    assert "the SJR table under CC BY-NC 4.0" in html and "Journal &amp; Country Rank" in html

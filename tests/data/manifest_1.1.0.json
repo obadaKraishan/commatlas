@@ -1,0 +1,546 @@
+{
+  "name": "CommAtlas",
+  "version": "1.1.0",
+  "tag_version": "v1",
+  "harvest": "2026-11-11 (two journals on 2026-11-12, UTC); the works dated 2024-12-01 to 2026-12-01 again on 2026-12-01 (UTC)",
+  "previous_version": "1.0.0",
+  "built_utc": "2026-12-01T15:24:53Z",
+  "commit": "fadc42eee81e97aed0768921725a870650b2b5b4",
+  "configs": [
+    "works",
+    "abstracts",
+    "journals",
+    "exclusions",
+    "reliability",
+    "changes",
+    "gold"
+  ],
+  "gold": "on",
+  "codebook_hash": "sha256:3741e213cb94bebaced3a1645ce1cd10626b82058862e31282195b6e08616d8a",
+  "facts": {
+    "works": {
+      "works": 350508,
+      "tagged": 190479,
+      "untagged": 160029,
+      "untagged_by_reason": {
+        "type_not_article_or_review": 58794,
+        "journal_out_of_tagging_scope": 56508,
+        "not_english": 45276,
+        "no_abstract": 71175,
+        "record_not_current": 144,
+        "tags_pending": 0
+      },
+      "codes_kept": 593,
+      "codes_kept_by_reason": {
+        "not_english": 65,
+        "no_abstract": 560
+      },
+      "codes_from_version": {
+        "1.0.0": 188132,
+        "1.1.0": 2347
+      },
+      "by_type": {
+        "article": 290120,
+        "book-review": 33339,
+        "paratext": 10167,
+        "editorial": 9278,
+        "conference-paper": 3150,
+        "review": 1594,
+        "erratum": 1163,
+        "peer-review": 638,
+        "supplementary-materials": 337,
+        "other": 288,
+        "letter": 148,
+        "conference-abstract": 143,
+        "retraction": 52,
+        "book-chapter": 38,
+        "report": 35,
+        "dissertation": 6,
+        "book": 4,
+        "preprint": 3,
+        "dataset": 2,
+        "data-paper": 1,
+        "reference-entry": 1,
+        "software-paper": 1
+      },
+      "by_origin": {
+        "sjr": 322621,
+        "seed": 19605,
+        "aejmc_division": 7941,
+        "former_title": 341
+      },
+      "in_gold_set": 294,
+      "with_abstract": 278773,
+      "license_group": {
+        "not_open": 295377,
+        "open": 55131
+      },
+      "tag_codes": {
+        "primary_topic": {
+          "journalism": 15592,
+          "political": 15294,
+          "visual_film": 13646,
+          "technology": 12295,
+          "language_discourse": 12012,
+          "identity": 11417,
+          "health": 11016,
+          "theory_critique": 9951,
+          "strategic": 9816,
+          "education": 9725,
+          "industries_policy": 9166,
+          "history": 7526,
+          "not_communication": 6743,
+          "interpersonal": 6393,
+          "media_effects": 5480,
+          "popular_culture": 5478,
+          "methods": 5228,
+          "rhetoric": 4458,
+          "environment_science": 4338,
+          "intercultural_intergroup": 4139,
+          "organizational": 3981,
+          "children_youth": 2669,
+          "global": 2301,
+          "other": 1815
+        },
+        "empirical": {
+          "empirical": 142582,
+          "not_empirical": 47897
+        },
+        "primary_method": {
+          "theoretical": 47897,
+          "rhetorical_critical_textual": 29881,
+          "survey": 24725,
+          "manual_content_analysis": 14551,
+          "interviews_focus_groups": 14535,
+          "experiment": 12828,
+          "case_study": 12100,
+          "secondary_archival": 9594,
+          "mixed_methods": 7633,
+          "computational": 5614,
+          "ethnography_observation": 4777,
+          "other": 4050,
+          "meta_analysis_review": 2294
+        },
+        "method_survey": {
+          "0": 159196,
+          "1": 31283
+        },
+        "method_experiment": {
+          "0": 176876,
+          "1": 13603
+        },
+        "method_manual_content_analysis": {
+          "0": 170193,
+          "1": 20286
+        },
+        "method_interviews_focus_groups": {
+          "0": 168737,
+          "1": 21742
+        },
+        "method_ethnography_observation": {
+          "0": 182822,
+          "1": 7657
+        },
+        "method_rhetorical_critical_textual": {
+          "0": 154350,
+          "1": 36129
+        },
+        "method_meta_analysis_review": {
+          "0": 187950,
+          "1": 2529
+        },
+        "method_existing_data": {
+          "0": 167429,
+          "1": 23050
+        },
+        "topic_political": {
+          "0": 151339,
+          "1": 39140
+        },
+        "topic_journalism": {
+          "0": 160907,
+          "1": 29572
+        },
+        "topic_health": {
+          "0": 171239,
+          "1": 19240
+        },
+        "topic_interpersonal": {
+          "0": 173963,
+          "1": 16516
+        },
+        "topic_organizational": {
+          "0": 180156,
+          "1": 10323
+        },
+        "topic_strategic": {
+          "0": 173554,
+          "1": 16925
+        },
+        "topic_technology": {
+          "0": 137202,
+          "1": 53277
+        },
+        "topic_intercultural_intergroup": {
+          "0": 175573,
+          "1": 14906
+        },
+        "topic_identity": {
+          "0": 160889,
+          "1": 29590
+        },
+        "topic_language_discourse": {
+          "0": 169543,
+          "1": 20936
+        },
+        "topic_rhetoric": {
+          "0": 182380,
+          "1": 8099
+        },
+        "topic_education": {
+          "0": 172408,
+          "1": 18071
+        },
+        "topic_children_youth": {
+          "0": 183321,
+          "1": 7158
+        },
+        "topic_popular_culture": {
+          "0": 171034,
+          "1": 19445
+        },
+        "topic_visual_film": {
+          "0": 166980,
+          "1": 23499
+        },
+        "topic_industries_policy": {
+          "0": 169115,
+          "1": 21364
+        },
+        "topic_history": {
+          "0": 172154,
+          "1": 18325
+        },
+        "topic_environment_science": {
+          "0": 181606,
+          "1": 8873
+        },
+        "topic_methods": {
+          "0": 182567,
+          "1": 7912
+        }
+      }
+    },
+    "abstracts": {
+      "rows": 49745,
+      "by_license": {
+        "cc-by": 46944,
+        "cc-by-sa": 1907,
+        "public-domain": 894
+      }
+    },
+    "journals": {
+      "rows": 627,
+      "included": 491,
+      "in_scope": 405,
+      "by_origin": {
+        "sjr": 454,
+        "seed": 22,
+        "aejmc_division": 13,
+        "former_title": 2
+      }
+    },
+    "exclusions": {
+      "rows": 3509,
+      "by_rule": {
+        "jmle_not_journal_item": 2922,
+        "jmle_before_2009": 587
+      }
+    },
+    "reliability": {
+      "rows": 41,
+      "released": 30
+    },
+    "gold": {
+      "rows": 294
+    },
+    "abstracts_left_out_for_sjr": 8,
+    "changes": {
+      "rows": 14346,
+      "by_kind": {
+        "abstract": 8748,
+        "title": 1877,
+        "new": 1577,
+        "retagged": 1283,
+        "field": 570,
+        "not_returned": 190,
+        "untagged": 101
+      }
+    }
+  },
+  "update": {
+    "previous_version": "1.0.0",
+    "run_date": "2026-12-01",
+    "window": {
+      "from": "2024-12-01",
+      "to": "2026-12-01"
+    },
+    "pulled": "on 2026-12-01 (UTC)",
+    "harvest": {
+      "journals": 491,
+      "works": 39657,
+      "credits": 663
+    },
+    "diff": {
+      "new": 1577,
+      "title": 1877,
+      "abstract": 8748,
+      "field": 458,
+      "not_returned": {
+        "found": 46,
+        "merged": 97,
+        "deleted": 0,
+        "moved": 47,
+        "not_checked": 0
+      }
+    },
+    "rows_by_kind": {
+      "abstract": 8748,
+      "field": 570,
+      "new": 1577,
+      "not_returned": 190,
+      "retagged": 1283,
+      "title": 1877,
+      "untagged": 101
+    },
+    "tagging": {
+      "works": 221,
+      "new": 171,
+      "changed": 46,
+      "entered": 4,
+      "slices": 1,
+      "cost": 0.0652,
+      "first_utc": "2026-12-01T15:15:02Z",
+      "last_utc": "2026-12-01T15:22:14Z"
+    },
+    "pending": 0,
+    "retagged": 1283,
+    "untagged": 101,
+    "first_run": {
+      "works": 189516
+    },
+    "codes_kept": {
+      "works": 593,
+      "by_reasons": {
+        "no_abstract": 528,
+        "not_english": 33,
+        "not_english; no_abstract": 32
+      }
+    },
+    "codes_by_run": {
+      "2026-11-26": 2126,
+      "2026-12-01": 221,
+      "population": 188132
+    },
+    "runs": [
+      {
+        "run_date": "2026-11-26",
+        "works": 5804,
+        "slices": 14,
+        "cost": 1.5045,
+        "first_utc": "2026-11-27T00:55:14Z",
+        "last_utc": "2026-11-27T03:21:12Z"
+      },
+      {
+        "run_date": "2026-12-01",
+        "works": 221,
+        "slices": 1,
+        "cost": 0.0652,
+        "first_utc": "2026-12-01T15:15:02Z",
+        "last_utc": "2026-12-01T15:22:14Z"
+      }
+    ]
+  },
+  "excel": {
+    "rows": 350508,
+    "longest_cell": 1825,
+    "problems": []
+  },
+  "xlsx": {
+    "whole_bytes": 167122916,
+    "limit_bytes": 100000000,
+    "file": "00_start_here_works_sample_1000.xlsx",
+    "whole": false,
+    "rows": 1000,
+    "seed": 20261125
+  },
+  "inputs_sha256": {
+    "works": "f26b92034c2331745cfa5cfdbbf73788fdf26b9b64f5566f7969fb30862cd528",
+    "tags": "c02797dd437a9be4cbc5fa552bcccf6c0567ce36adcf1d0290600724e81e1a76",
+    "journals": "28a1776c6d07d6d851221064b25e042e5e2cbb5d76412a2acd1e061688a8b45d",
+    "exclusions": "0990a40fc2d8b81cf291a0bda1cdee2d85968520b302538a17234562d9b40fb5",
+    "release_tags": "879af6014cd1616a275b0cb22508b22a6da0677cdeade3c2088cac2fe61c32f4",
+    "repeatability": "de3fa545fe7e9fdba9de4524af3fdaca9c18315c0727272ad9366aadf118ab4e",
+    "summary": "ca0ca06653bfebcf1b875716df1b510c1dde29fccc9fb570a1f5546724470d5e",
+    "codebook": "371cef2907746cffba8bfd133e3fe957d95ced5904692fa20c9cff19b1bdd5f6",
+    "changes": "a3b1d39dbe8e100b20c9c92bbc0f931e2ae07b2bcd8d0d4e4b27614a2c9679ea",
+    "pending": "e708e85bf11fd4298b60da6b1aa9877edae023d857e8952348a2d1e6a795f9f8",
+    "update": "289262f052f5cd3cf6e3d5dabc494c99e0b460b4b0a051643eee97f10697fdc6"
+  },
+  "files": [
+    {
+      "path": "00_start_here_works.csv",
+      "bytes": 289356394,
+      "sha256": "8d42657dcad3ea77a92af519e9e7e32a1bad69d66c0ae00fe337a33e16b81817",
+      "blob_id": null,
+      "rows": null
+    },
+    {
+      "path": "00_start_here_works_sample_1000.xlsx",
+      "bytes": 492234,
+      "sha256": "c64396914102dfc1c7cad6643ac4cb3895da656a99a9278c94230eb466f18675",
+      "blob_id": "e3f6e742e3bcf8ad2b7cf9d1a7e8d26c7ed64ed4",
+      "rows": null
+    },
+    {
+      "path": "fields.csv",
+      "bytes": 33289,
+      "sha256": "359da8e5eb9882abbbb08e56032657fad43f0b9137874e0d847af41e3b8bb84c",
+      "blob_id": "115d9ebde8a656187c390c185114744ea0c8f877",
+      "rows": null
+    },
+    {
+      "path": "codebook.csv",
+      "bytes": 25789,
+      "sha256": "c6baa1a2a0a4008f4f1acf714cae5806db46866b82c91828a391e8b6c513f695",
+      "blob_id": "748f3f8a90d03720744247b646a373647ce974e4",
+      "rows": null
+    },
+    {
+      "path": "LICENSES.md",
+      "bytes": 3470,
+      "sha256": "f13d4949a66533a07d692153c7416d79d23d00271fffd1d634fe594db11aaa75",
+      "blob_id": "bc7fb9c371ce537ece2006045a49ddf21b4ef506",
+      "rows": null
+    },
+    {
+      "path": "README.md",
+      "bytes": 38483,
+      "sha256": "529596af56c80725efb8811cd210976f83b368a10dd8af9de8f4e2a06f54fd3c",
+      "blob_id": "2890a53871f6be88db446300d60e23c8b49520f6",
+      "rows": null
+    },
+    {
+      "path": "works.parquet",
+      "bytes": 74385332,
+      "sha256": "8e517aff8dd009599d161a64e40cc0504d7cb9bacdbe0a29bd0a42f2b59585f8",
+      "blob_id": null,
+      "rows": 350508
+    },
+    {
+      "path": "works.csv.gz",
+      "bytes": 68803150,
+      "sha256": "d00d57e18a1819fac86822ca2be87ab459248eefcd5198487ccc02a5961b6649",
+      "blob_id": null,
+      "rows": null
+    },
+    {
+      "path": "abstracts.parquet",
+      "bytes": 45267942,
+      "sha256": "928ed512ffe828ce32b822ced2379080c1d2da04598fe01b0cf73106ccb8a88e",
+      "blob_id": "97310f74c5d4a306bd56d2b78c258e94343eb8b9",
+      "rows": 49745
+    },
+    {
+      "path": "abstracts.csv.gz",
+      "bytes": 29602814,
+      "sha256": "4f93bfe7c05d5d3305bb64ba33c806a0126a829eb7cda732b155b54af3723d8d",
+      "blob_id": "6f8b48375d46a3229c47dc63ff086ff7e7599049",
+      "rows": null
+    },
+    {
+      "path": "journals.parquet",
+      "bytes": 50834,
+      "sha256": "314d186074823962ffca93f1d3392ac01432edcbbe599d366dfaf8615d967e88",
+      "blob_id": "7deb71ff93dd582a556b65f2b885bc1537485dc2",
+      "rows": 627
+    },
+    {
+      "path": "journals.csv.gz",
+      "bytes": 24728,
+      "sha256": "14bab60cb076cd76ddb9b8e5257c9825dade79460eaaa1c79fb908cad29a7962",
+      "blob_id": "131dc5a55c68dabcf3649768b47a1c4a1fe7ad32",
+      "rows": null
+    },
+    {
+      "path": "exclusions.parquet",
+      "bytes": 35633,
+      "sha256": "08e35ec90d74d70199d310f761f85eade1ee2112c2f57c00c887cee73f239c73",
+      "blob_id": "d288f9528c0666d115a2d5bded8cbac93db00443",
+      "rows": 3509
+    },
+    {
+      "path": "exclusions.csv.gz",
+      "bytes": 19890,
+      "sha256": "2983e0dac58491ea17fc82efac274c15b31e316f9cfe1077347b1168c0c89c75",
+      "blob_id": "f256d55f576f05e07afc1e07908eb167bc7262d2",
+      "rows": null
+    },
+    {
+      "path": "reliability.parquet",
+      "bytes": 9530,
+      "sha256": "219926504be20aad0a08bf6319ed09e6d8002441490568191e6be67d3f9dcf43",
+      "blob_id": "5de6b7a0985565bb3fd1e32f125955cd63607330",
+      "rows": 41
+    },
+    {
+      "path": "reliability.csv.gz",
+      "bytes": 2101,
+      "sha256": "1384d4cc9b81181f6ffa00d812192c03126138c93c003c0eeea1a3848a324aa5",
+      "blob_id": "edad9fc879036cc00c582105ab3585361da76e67",
+      "rows": null
+    },
+    {
+      "path": "changes.parquet",
+      "bytes": 1661891,
+      "sha256": "b936f3215d83110acb1eb133c4564789e5e444ddf03e8a5c0b42b26e2007e274",
+      "blob_id": "db78a622eae94f9009228dbdff56e8038b4217d7",
+      "rows": 14346
+    },
+    {
+      "path": "changes.csv.gz",
+      "bytes": 975927,
+      "sha256": "b22f57978579bdbe55b2ac981c1eb1368e712ab75030b88be54c90810561d3d9",
+      "blob_id": "bbc73b596861aec162e80abcedb0f99178f3d538",
+      "rows": null
+    },
+    {
+      "path": "gold.parquet",
+      "bytes": 15471,
+      "sha256": "83d7c40e31f1a6b6982dec53717f0a518f6ff1766803d04a875c597f6038271f",
+      "blob_id": "773fdb086817b0038b31409761937e503cb92669",
+      "rows": 294
+    },
+    {
+      "path": "gold.csv.gz",
+      "bytes": 4175,
+      "sha256": "785d50bffc1649a1f78b0d552975b263f835c689cbb273a9c951ba03f6a2d5ea",
+      "blob_id": "d7963b7505ad1a96400c0eea532d55ff700ad19e",
+      "rows": null
+    },
+    {
+      "path": "rebuild_abstracts.py",
+      "bytes": 11639,
+      "sha256": "82ed9f4cfcd82681b60649a4a73240fc85b0523723507f6f5e6409b60bb13804",
+      "blob_id": "877ebe6b58cf066d8dfb673fb7d87b0427d3f43a",
+      "rows": null
+    },
+    {
+      "path": "rebuild_sjr.py",
+      "bytes": 9541,
+      "sha256": "662b3fcffc3959d4d8115dc1fb4b50665b5ea754ac378fa21ca654fa64af2571",
+      "blob_id": "c077aadbe4639055033ae229d432433f2e5ee201",
+      "rows": null
+    }
+  ]
+}
