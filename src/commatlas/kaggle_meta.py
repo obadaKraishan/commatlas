@@ -69,7 +69,7 @@ DESCRIPTIONS = {
     "codebook.csv": "every released tag with its codes, labels and definitions",
     "LICENSES.md": "which license applies to which table and column",
     "rebuild_abstracts.py": "rebuilds the abstracts that do not ship, with your own OpenAlex key",
-    "rebuild_sjr.py": "adds the SJR quartile, rank and edition from your own SCImago export",
+    "rebuild_sjr.py": "adds the SJR rank and value, with the quartile, from your own export",
     "manifest.json": "every file's size, rows and SHA-256",
 }
 TABLE_WORDS = {
@@ -80,10 +80,22 @@ TABLE_WORDS = {
     "reliability": "each tag's figures against the gold set (CC BY 4.0)",
     "gold": "the gold works' agreed codes (CC BY 4.0)",
     "changes": "what changed since the previous version, one row per work and kind (CC BY 4.0)",
+    "sjr": "each journal's SJR membership and quartile (CC BY-NC 4.0; not on Kaggle)",
 }
+#: The SJR table's files, which the Kaggle copy leaves out: a Kaggle dataset carries one
+#: license, and the table is CC BY-NC 4.0 (SCImago's data, by its permission).
+SJR_FILES = ("sjr.parquet", "sjr.csv.gz")
+KAGGLE_SJR_NOTE = (
+    "**On Kaggle:** this copy leaves out the SJR table (each journal's membership in the SJR "
+    "2025 Communication category and its quartile there), because a Kaggle dataset carries one "
+    "license. Under CC BY-NC 4.0, by SCImago's permission, it is on Hugging Face "
+    f"({citation.URL}) and on Zenodo."
+)
 
 #: The version whose Kaggle copy holds works.csv beside the start-here CSV.
 FIRST_VERSION = "1.0.0"
+#: The versions on Kaggle and their Kaggle version numbers (made by hand on the website).
+KAGGLE_VERSIONS = {"1.0.0": 1, "1.1.0": 2}
 START_HERE_CSV = "00_start_here_works.csv"
 WORKS_CSV = "works.csv.gz"
 
@@ -107,11 +119,29 @@ def start_here_is_whole(pack_dir: Path) -> bool:
 
 
 def left_out(manifest: Mapping[str, Any], pack_dir: Path) -> tuple[str, ...]:
-    """The pack's files the Kaggle copy leaves out: the card; and from the version after 1.0.0,
-    ``works.csv.gz`` (``works.csv`` on Kaggle) while the start-here CSV is the whole table."""
+    """The pack's files the Kaggle copy leaves out: the card; from the version after 1.0.0,
+    ``works.csv.gz`` (``works.csv`` on Kaggle) while the start-here CSV is the whole table; and
+    the SJR table, whose license is not the dataset's one."""
+    out = LEFT_OUT
     if manifest["version"] != FIRST_VERSION and start_here_is_whole(pack_dir):
-        return (*LEFT_OUT, WORKS_CSV)
-    return LEFT_OUT
+        out = (*out, WORKS_CSV)
+    if "sjr" in manifest["configs"]:
+        out = (*out, *SJR_FILES)
+    return out
+
+
+def kaggle_without_sjr(text: str) -> str:
+    """The card's text for a Kaggle copy without the SJR table: its table rows dropped, and no
+    pointer to the card's SJR section."""
+    lines = [
+        line
+        for line in text.split("\n")
+        if not (
+            line.startswith("|")
+            and ("`sjr." in line or "**sjr**" in line or "The SJR table's" in line)
+        )
+    ]
+    return "\n".join(lines).replace(" (see The SJR table)", "")
 
 
 def file_description(name: str) -> str:
@@ -173,10 +203,16 @@ def kaggle_names(text: str, manifest: Mapping[str, Any], left: Sequence[str] = L
 
 def description(manifest: Mapping[str, Any], card: str, left: Sequence[str] = LEFT_OUT) -> str:
     parts = []
+    sjr = any(f in left for f in SJR_FILES)
     for heading in SECTIONS:
-        body = kaggle_names(card_section(card, heading), manifest, left)
+        body = card_section(card, heading)
+        if sjr:
+            body = kaggle_without_sjr(body)
+        body = kaggle_names(body, manifest, left)
         if heading == "Start here":
             body = kaggle_start_here(body, left)
+        if heading == "Licenses" and sjr:
+            body += "\n\n" + KAGGLE_SJR_NOTE
         if heading == "Contact and corrections":
             body += "\n\nOn Kaggle, the dataset's Discussion tab reaches the maintainer too."
         parts.append(f"## {heading}\n\n{body}")
@@ -189,11 +225,22 @@ def description(manifest: Mapping[str, Any], card: str, left: Sequence[str] = LE
     return "\n\n".join(parts) + "\n"
 
 
-def sources(harvest: str | None = None) -> str:
+def sources(harvest: str | None = None, sjr: bool = False) -> str:
     """The page's sources: OpenAlex with the version's harvest sentence (the manifest's
-    ``harvest``: 1.0.0's harvest, then a monthly version's re-pull), and SCImago."""
+    ``harvest``: 1.0.0's harvest, then a monthly version's re-pull), and SCImago; with the SJR
+    table (left out on Kaggle), where it is."""
     from commatlas.pack import HARVEST
 
+    if sjr:
+        return (
+            "- **The works:** OpenAlex (https://openalex.org), CC0 1.0, harvested through its API "
+            f"on {harvest or HARVEST}.\n"
+            "- **The journal list's SJR category:** SCImago, (n.d.). SJR - SCImago Journal & "
+            "Country Rank [Portal]. Retrieved November 11, 2026, from https://www.scimagojr.com. "
+            "No SJR quartile, rank or value is in this copy. The SJR table, with each journal's "
+            "membership in the SJR 2025 Communication category and its quartile there (CC BY-NC "
+            f"4.0, by SCImago's permission), is on Hugging Face ({citation.URL}) and on Zenodo."
+        )
     return (
         "- **The works:** OpenAlex (https://openalex.org), CC0 1.0, harvested through its API on "
         f"{harvest or HARVEST}.\n"
@@ -229,7 +276,9 @@ def metadata(
         "licenses": [{"name": "other"}],
         "keywords": list(KAGGLE_TAGS),
         "expectedUpdateFrequency": UPDATE_FREQUENCY,
-        "userSpecifiedSources": sources(manifest.get("harvest")),
+        "userSpecifiedSources": sources(
+            manifest.get("harvest"), sjr=any(f in left for f in SJR_FILES)
+        ),
         "resources": [
             {"path": f["path"], "description": file_description(f["path"])}
             for f in kaggle_files(manifest, left)
@@ -388,6 +437,11 @@ def check(
     for f in files:
         if f["source"] != f["path"] and re.search(rf"(?<![\w.-]){re.escape(f['source'])}", text):
             fail.append(f"kaggle: the description names {f['source']}; Kaggle shows {f['path']}")
+    if any(f in left for f in SJR_FILES):
+        if re.search(r"(?<![\w.-])sjr\.(?:parquet|csv)", text):
+            fail.append("kaggle: the description names an SJR file, which the copy leaves out")
+        if KAGGLE_SJR_NOTE not in text:
+            fail.append("kaggle: the description does not say where the SJR table is")
     if WORKS_CSV in left and re.search(r"(?<![\w.-])works\.csv(?![\w])", text):
         fail.append(
             f"kaggle: the description names works.csv, which is left out ({START_HERE_CSV})"
