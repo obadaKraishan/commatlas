@@ -1,7 +1,7 @@
 name: CI
 
 # Every action is pinned to a full commit SHA; the comment gives the exact version.
-# Dependabot (.github/dependabot.yml) proposes updates monthly.
+# They are bumped by hand (no Dependabot version updates).
 #
 # A push or a pull request runs Python 3.12 only, to save Actions minutes. The full matrix,
 # Python 3.10 to 3.13, runs only when started by hand (workflow_dispatch).
