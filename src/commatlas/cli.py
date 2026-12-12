@@ -3298,6 +3298,48 @@ def _group_table(title: str, groups: dict[str, Any]) -> None:
         )
 
 
+def cmd_fulltext_count(args: argparse.Namespace, paths: Paths) -> int:
+    """The open-license works of the tagging scope in a version's works table (no request), then
+    one count through the client of those for which OpenAlex holds a cached PDF or a parsed
+    TEI XML. ``--dry-run`` prints the calls and their cost and makes none. Aggregates only."""
+    from commatlas import fulltext
+
+    table = fulltext.table_counts(args.works)
+    journals = load_journals(paths.journals)
+    qs = fulltext.queries(journals, from_date=args.from_date, to_date=args.to_date)
+    plan = fulltext.plan(qs)
+    print(
+        f"the table: {table['population']:,} articles and reviews in the tagging scope, "
+        f"{table['open_license']:,} with an open license"
+    )
+    print(
+        f"the count: {plan['calls']} group-by calls over {plan['batches']} batches, "
+        f"${plan['cost_usd']:.4f} at OpenAlex's list price"
+    )
+    if args.dry_run:
+        print("dry run: no call made")
+        return 0
+    openalex = fulltext.run(_client(args, paths, "fulltext"), qs)
+    result = {
+        "what": "open-license articles and reviews of the tagging scope, and OpenAlex's cached "
+        "full texts of them (aggregates only)",
+        "version": args.version,
+        "dates": {"from": args.from_date, "to": args.to_date},
+        "table": table,
+        "plan": plan,
+        "openalex": openalex,
+        "cost": fulltext.reading_cost(openalex),
+        "prices": fulltext.PRICES,
+    }
+    for kind, v in openalex.items():
+        print(f"OpenAlex {kind}: {v['works']:,} works")
+    if args.json:
+        Path(args.json).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    if args.md:
+        Path(args.md).write_text(fulltext.markdown(result), encoding="utf-8")
+    return 0
+
+
 def cmd_estimate(args: argparse.Namespace, paths: Paths) -> int:
     journals = [j for j in load_journals(paths.journals) if j.include == "yes"]
     log = UsageLog(paths.usage_log)
@@ -3756,6 +3798,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", help="write the estimate as JSON here")
     _add_dates(p, year=False)
     p.set_defaults(func=cmd_estimate)
+
+    p = sub.add_parser("fulltext", help="full texts OpenAlex could serve: a count, no download")
+    fsub = p.add_subparsers(dest="fulltext_command", required=True)
+    p = fsub.add_parser("count", help="the open-license works in scope and their cached files")
+    p.add_argument("--works", required=True, help="a version's works table (Parquet)")
+    p.add_argument("--version", required=True, help="the version of that table")
+    p.add_argument("--dry-run", action="store_true", help="print the calls and cost; call nothing")
+    p.add_argument("--json", help="write the counts as JSON here (aggregates only)")
+    p.add_argument("--md", help="write the counts as a Markdown note here")
+    _add_dates(p, year=False)
+    p.set_defaults(func=cmd_fulltext_count)
 
     p = sub.add_parser("normalize", help="write one Parquet row per work to data/interim/")
     p.add_argument("--out", help="the Parquet file (default data/interim/works.parquet)")

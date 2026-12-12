@@ -1,0 +1,131 @@
+{
+  "what": "open-license articles and reviews of the tagging scope, and OpenAlex's cached full texts of them (aggregates only)",
+  "version": "1.1.1",
+  "dates": {
+    "from": "2000-01-01",
+    "to": "2026-12-12"
+  },
+  "table": {
+    "population": 245331,
+    "open_license": 38259,
+    "by_license": {
+      "cc-by": 35746,
+      "cc-by-sa": 1717,
+      "public-domain": 796
+    },
+    "by_year_group": {
+      "2000-2004": {
+        "works": 19760,
+        "open_license": 1301,
+        "cc-by": 1271,
+        "cc-by-sa": 5,
+        "public-domain": 25
+      },
+      "2005-2009": {
+        "works": 30600,
+        "open_license": 1827,
+        "cc-by": 1675,
+        "cc-by-sa": 56,
+        "public-domain": 96
+      },
+      "2010-2014": {
+        "works": 43588,
+        "open_license": 4589,
+        "cc-by": 4279,
+        "cc-by-sa": 164,
+        "public-domain": 146
+      },
+      "2015-2019": {
+        "works": 57021,
+        "open_license": 7672,
+        "cc-by": 7097,
+        "cc-by-sa": 355,
+        "public-domain": 220
+      },
+      "2020-2024": {
+        "works": 66330,
+        "open_license": 14487,
+        "cc-by": 13441,
+        "cc-by-sa": 777,
+        "public-domain": 269
+      },
+      "2025-2026": {
+        "works": 28032,
+        "open_license": 8383,
+        "cc-by": 7983,
+        "cc-by-sa": 360,
+        "public-domain": 40
+      }
+    },
+    "pmcid": "the works table holds no PMCID column"
+  },
+  "plan": {
+    "batches": 9,
+    "calls": 27,
+    "cost_usd": 0.0027
+  },
+  "openalex": {
+    "open_license": {
+      "works": 38130,
+      "by_year_group": {
+        "2000-2004": 1243,
+        "2005-2009": 1874,
+        "2010-2014": 4531,
+        "2015-2019": 7868,
+        "2020-2024": 14358,
+        "2025-2026": 8256
+      }
+    },
+    "pdf": {
+      "works": 34042,
+      "by_year_group": {
+        "2000-2004": 558,
+        "2005-2009": 1375,
+        "2010-2014": 4161,
+        "2015-2019": 7319,
+        "2020-2024": 13458,
+        "2025-2026": 7171
+      }
+    },
+    "grobid_xml": {
+      "works": 33862,
+      "by_year_group": {
+        "2000-2004": 501,
+        "2005-2009": 1371,
+        "2010-2014": 4155,
+        "2015-2019": 7227,
+        "2020-2024": 13442,
+        "2025-2026": 7166
+      }
+    }
+  },
+  "cost": {
+    "pdf": {
+      "files": 34042,
+      "usd": 340.42,
+      "days_at_the_free_daily_budget": 341
+    },
+    "grobid_xml": {
+      "files": 33862,
+      "usd": 338.62,
+      "days_at_the_free_daily_budget": 339
+    },
+    "both": {
+      "files": 67904,
+      "usd": 679.04
+    }
+  },
+  "prices": {
+    "read_utc": "2026-12-12",
+    "list_call_usd": 0.0001,
+    "content_download_usd": 0.01,
+    "free_daily_usd": 1.0,
+    "sources": [
+      "https://help.openalex.org/access/fulltext/",
+      "https://help.openalex.org/access/pricing/",
+      "https://help.openalex.org/access/example-costs/",
+      "https://help.openalex.org/data/works/attributes/",
+      "https://help.openalex.org/data/licenses/"
+    ]
+  }
+}

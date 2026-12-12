@@ -6,6 +6,12 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added (a full-text count, 2026-12-12)
+- **`commatlas fulltext count`:** the open-license articles and reviews of the tagging scope in
+  a version's works table, by year group (no request), then one count through the cost-capped
+  client of those for which OpenAlex holds a cached PDF or a parsed TEI XML. It reads and
+  downloads no full text. The first count is in `data/evidence/`.
+
 ### Changed (no AI lines, no bot merges, 2026-12-12)
 - **No Dependabot version updates:** `.github/dependabot.yml` is removed, and its security
   updates are off. Action versions are bumped by hand, each pinned to a full commit SHA. A
