@@ -207,7 +207,41 @@ def test_main_checks_the_exports_hash_and_writes_the_columns(tmp_path: Path, cap
     assert rs.main(["--journals", str(journals), "--export", str(path), "--out", str(out)]) == 0
     said = capsys.readouterr().out
     assert "differs from the 2025 edition" in said and "1 matched" in said
-    assert out.read_text().splitlines()[1] == "A,0021-9916,0021-9916,2025,Q1,1"
+    assert out.read_text().splitlines()[0] == (
+        "name,journal_key,issns,sjr_edition,sjr_quartile,sjr_rank,sjr_value"
+    )
+    assert out.read_text().splitlines()[1] == "A,0021-9916,0021-9916,2025,Q1,1,1.0"
+
+
+def test_the_sjr_value_from_an_export_in_scimagos_own_format(tmp_path: Path):
+    # invented rows in SCImago's format: semicolons, quoted cells, decimal commas
+    path = export(
+        tmp_path,
+        [
+            '1;101;"Invented A";journal;"00219916";"Invented Press";"3,456";Q1;12;'
+            '"Communication (Q1); Linguistics (Q2)"',
+            '2;102;"Invented B";journal;"03603989";"Invented Press";0,512;Q2;7;'
+            '"Communication (Q2)"',
+            '3;103;"Invented C";journal;"10503293";"Invented Press";;Q4;3;"Communication (Q4)"',
+        ],
+    )
+    edition, entries = rs.read_export(path)
+    assert [e["value"] for e in entries] == ["3.456", "0.512", ""]
+    journals = [{"name": "A", "issns": "0021-9916"}, {"name": "B", "issns": "0360-3989"}]
+    rows, _ = rs.match(journals, entries, edition)
+    assert [r["sjr_value"] for r in rows] == ["3.456", "0.512"]
+    assert rs.sjr_value(" 12,5 ") == "12.5" and rs.sjr_value("-") == ""
+
+
+def test_an_export_without_the_sjr_column_leaves_the_value_blank(tmp_path: Path):
+    path = tmp_path / "older.csv"
+    path.write_text(
+        "Rank;Title;Type;Issn;Total Docs. (2025);Categories\n"
+        '1;"Invented A";journal;"00219916";12;"Communication (Q1)"\n',
+        encoding="utf-8",
+    )
+    _, entries = rs.read_export(path)
+    assert entries[0]["value"] == "" and entries[0]["quartile"] == "Q1"
 
 
 def test_a_file_that_is_not_an_export(tmp_path: Path):
