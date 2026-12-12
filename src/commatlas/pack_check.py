@@ -16,7 +16,11 @@
   deleted record is tagged);
 - **no SJR value:** no SJR column in any table, no quartile written out (Q1 to Q4) and no rank
   written out in any text the release writes (cells and files), and no "SJR" beside a quartile
-  or a rank in the third-party texts (titles, abstracts, names);
+  or a rank in the third-party texts (titles, abstracts, names); the one exception is the SJR
+  table (from version 1.2.0 on), whose ``sjr_quartile`` holds the quartile and whose rows equal
+  ``data/journals.csv``'s membership and quartile; no table, that one included, holds a rank or
+  an SJR value, and its SCImago fields are CC BY-NC 4.0 and nothing else, in ``fields.csv``
+  and in ``LICENSES.md``;
 - **the abstracts:** only open licenses, each hash equal to its text's and to the works
   table's, and no abstract column elsewhere;
 - **the tags not released** are columns of no table and no CSV or workbook;
@@ -27,7 +31,9 @@
   is a previous version; every changes row names a work of the works or exclusions table, its
   version and the previous one; a retagged work is tagged and every retagged or untagged row
   carries every old code; the works whose tags are pending are exactly the inputs' list; each
-  record status is known, and ``merged_into`` is filled exactly for a merged record.
+  record status is known, and ``merged_into`` is filled exactly for a merged record;
+- **a version that carries another's data** (``carries``): every table, the start-here CSV and
+  ``codebook.csv`` equal the carried version's files by SHA-256.
 
 Messages name tables, files, columns and counts only: never an id, a title or an abstract.
 """
@@ -50,9 +56,11 @@ from commatlas.agreement import TOPIC_VARIABLES, topic_set
 from commatlas.pack import (
     INTERNAL_NUMBER,
     SCIMAGO_CITATION,
+    SJR_EDITION,
     SJR_IN_TEXT,
     START_HERE_CSV,
     Inputs,
+    has_sjr,
     read_gold_ids,
     sha256_file,
     sha256_text,
@@ -62,6 +70,10 @@ from commatlas.pack import (
 
 OPEN_LICENSES = ("cc-by", "cc-by-sa", "public-domain", "cc0")
 SJR_COLUMN = re.compile(r"(?i)sjr|quartile|(?:^|_)rank(?:$|_)")
+#: A column that would hold a rank or an SJR value: refused in every table, the SJR table too.
+RANK_OR_VALUE_COLUMN = re.compile(r"(?i)(?:^|_)rank(?:$|_|ed)|sjr_?(?:value|score|indicator)")
+#: The license row of the SJR table in LICENSES.md.
+SJR_LICENSE_ROW = "| `sjr.parquet`, `sjr.csv.gz` | **CC BY-NC 4.0** as a whole"
 QUARTILE = re.compile(r"\bQ[1-4]\b")
 RANK = re.compile(r"(?i)\brank(?:ed)?\s*(?:#|no\.?\s*)?\d+")
 #: Columns of third-party text: checked for "SJR" beside a quartile or rank only.
@@ -91,8 +103,11 @@ def _cells(table: Any, columns: Iterable[str]) -> Iterable[tuple[str, str]]:
 
 
 def sjr_cell_problems(table_name: str, table: Any) -> list[str]:
-    """Quartiles or ranks written out in a table's cells (the SCImago citation aside)."""
+    """Quartiles or ranks written out in a table's cells (the SCImago citation aside). In the
+    SJR table only ``sjr_quartile`` may hold a quartile, and its SCImago columns are allowed;
+    no table, that one included, has a rank or an SJR value."""
     out = []
+    sjr = table_name == card.SJR
     names = [
         f.name
         for f in table.schema
@@ -103,7 +118,8 @@ def sjr_cell_problems(table_name: str, table: Any) -> list[str]:
     hits: Counter[str] = Counter()
     for column, s in _cells(table, ours):
         s = s.replace(SCIMAGO_CITATION, "")
-        if QUARTILE.search(s) or RANK.search(s) or card.SJR_VALUE.search(s):
+        quartile = QUARTILE.search(s) and not (sjr and column == "sjr_quartile")
+        if quartile or RANK.search(s) or card.SJR_VALUE.search(s):
             hits[column] += 1
     for column, s in _cells(table, theirs):
         if SJR_IN_TEXT.search(s):
@@ -111,8 +127,83 @@ def sjr_cell_problems(table_name: str, table: Any) -> list[str]:
     for column, n in sorted(hits.items()):
         out.append(f"{table_name}.{column}: {n:,} cells write out an SJR quartile or rank")
     for f in table.schema:
-        if SJR_COLUMN.search(f.name):
+        if RANK_OR_VALUE_COLUMN.search(f.name):
+            out.append(f"{table_name}: a rank or SJR value column, {f.name}")
+        elif SJR_COLUMN.search(f.name) and not (sjr and f.name in fields.names(card.SJR)):
             out.append(f"{table_name}: an SJR column, {f.name}")
+    return out
+
+
+def sjr_table_problems(journals_csv: Path, table: Any, journals: Any) -> list[str]:
+    """The SJR table against ``data/journals.csv`` and the released journals table: one row per
+    journal, in order, with the same identifiers, its membership and quartile, the edition;
+    a quartile only for a member, and only Q1 to Q4."""
+    with Path(journals_csv).open(newline="", encoding="utf-8") as handle:
+        internal = list(csv.DictReader(handle))
+    rows, released = table.to_pylist(), journals.to_pylist()
+    if len(rows) != len(internal) or len(rows) != len(released):
+        return [f"sjr: {len(rows):,} rows; the journals table has {len(released):,}"]
+    out: Counter[str] = Counter()
+    for mine, theirs, rel in zip(rows, internal, released, strict=True):
+        for k in ("name", "journal_key", "openalex_source_id", "issn_l"):
+            if mine[k] != rel[k]:
+                out[f"sjr: its {k} differs from the journals table's"] += 1
+        member = 1 if theirs.get("sjr_edition") else 0
+        if mine["in_sjr_communication"] != member:
+            out["sjr: in_sjr_communication differs from data/journals.csv"] += 1
+        if mine["sjr_quartile"] != (theirs.get("sjr_quartile") or None):
+            out["sjr: sjr_quartile differs from data/journals.csv"] += 1
+        if mine["sjr_quartile"] is not None and (
+            not member or mine["sjr_quartile"] not in fields.SJR_QUARTILES
+        ):
+            out["sjr: a quartile outside Q1 to Q4, or for a journal not in the category"] += 1
+        if mine["sjr_edition"] != SJR_EDITION:
+            out[f"sjr: an edition other than {SJR_EDITION}"] += 1
+    return [f"{k} ({n:,} rows)" for k, n in sorted(out.items())]
+
+
+def sjr_license_problems(pack_dir: Path) -> list[str]:
+    """The SJR table's SCImago fields are CC BY-NC 4.0 and its identifiers CC0 1.0, in the
+    catalogue and in the pack's ``fields.csv``; ``LICENSES.md`` gives the table CC BY-NC 4.0."""
+    out = []
+    want = {
+        f.name: fields.CC_BY_NC if f.name in fields.SJR_FIELDS else fields.CC0
+        for f in fields.CATALOGUE[card.SJR]
+    }
+    if {f.name: f.license for f in fields.CATALOGUE[card.SJR]} != want:
+        out.append("sjr: the catalogue gives its columns another license")
+    with (pack_dir / "fields.csv").open(newline="", encoding="utf-8") as handle:
+        shipped = {r["column"]: r["license"] for r in csv.DictReader(handle) if r["table"] == "sjr"}
+    if shipped != want:
+        out.append("fields.csv: the sjr rows give another license than CC BY-NC 4.0 (and CC0 ids)")
+    licenses = (pack_dir / "LICENSES.md").read_text(encoding="utf-8")
+    rows = [line for line in licenses.splitlines() if "`sjr." in line and line.startswith("|")]
+    if len(rows) != 1 or not rows[0].startswith(SJR_LICENSE_ROW):
+        out.append("LICENSES.md: the sjr table's row is not one row under CC BY-NC 4.0")
+    return out
+
+
+def carried_problems(pack_dir: Path, manifest: Mapping[str, Any]) -> list[str]:
+    """A version that carries another's data: every table, the start-here CSV and
+    ``codebook.csv`` equal the carried version's (its pack beside this one) by SHA-256."""
+    carried = pack_dir.parent / manifest["carries"]
+    path = carried / "manifest.json"
+    if not path.exists():
+        return [f"the carried version's pack ({manifest['carries']}) is not beside this one"]
+    theirs = json.loads(path.read_text(encoding="utf-8"))
+    mine = {f["path"]: f["sha256"] for f in manifest["files"]}
+    old = {f["path"]: f["sha256"] for f in theirs["files"]}
+    names = [f"{c}.{x}" for c in theirs["configs"] for x in ("parquet", "csv.gz")]
+    names += [START_HERE_CSV, "codebook.csv"]
+    out = [
+        f"{n}: differs from version {manifest['carries']}'s"
+        for n in names
+        if mine.get(n) != old.get(n)
+    ]
+    if theirs["configs"] != [c for c in manifest["configs"] if c != card.SJR]:
+        out.append(f"the configurations differ from version {manifest['carries']}'s but for sjr")
+    if theirs.get("previous_version") != manifest.get("previous_version"):
+        out.append(f"the previous version differs from version {manifest['carries']}'s")
     return out
 
 
@@ -145,6 +236,10 @@ def text_file_problems(path: Path) -> list[str]:
         return []  # card_problems checks it, with the same rules
     if path.suffix == ".csv" or path.suffix == ".json":
         text = text.replace(SCIMAGO_CITATION, "")
+    if path.name == "fields.csv":
+        # the one text where a quartile is written out: sjr_quartile's allowed values
+        cell = f'"{fields.SJR_QUARTILES_ALLOWED}"'
+        text = text.replace(cell, "", 1)
     return card.text_problems(path.name, text)
 
 
@@ -235,8 +330,10 @@ def check(pack_dir: Path, inputs: Inputs) -> tuple[list[str], dict[str, Any]]:
         tables[name] = pq.read_table(path)
     if "gold" not in configs and (pack_dir / "gold.parquet").exists():
         fail.append("gold.parquet is in the pack, but the gold table is switched off")
-    if set(configs) - {"gold", card.CHANGES} != set(card.CONFIGS):
+    if set(configs) - {"gold", card.CHANGES, card.SJR} != set(card.CONFIGS):
         fail.append(f"the configurations are {configs}")
+    if (card.SJR in configs) != has_sjr(manifest["version"]):
+        fail.append("the SJR table must be there exactly from version 1.2.0 on")
     if (card.CHANGES in configs) != (manifest.get("previous_version") is not None):
         fail.append("the changes table must be there exactly when there is a previous version")
     if fail and not tables:
@@ -366,7 +463,9 @@ def check(pack_dir: Path, inputs: Inputs) -> tuple[list[str], dict[str, Any]]:
         known = set(work_ids) | released_out
         if set(changes.column("id").to_pylist()) - known:
             fail.append("changes: a row names a work that is in neither works nor exclusions")
-        if set(changes.column("version").to_pylist()) - {manifest["version"]}:
+        if set(changes.column("version").to_pylist()) - {
+            manifest.get("carries") or manifest["version"]
+        }:
             fail.append("changes: a row of another version")
         if set(changes.column("previous_version").to_pylist()) - {manifest["previous_version"]}:
             fail.append("changes: a row compared with another version")
@@ -393,6 +492,11 @@ def check(pack_dir: Path, inputs: Inputs) -> tuple[list[str], dict[str, Any]]:
     for name, table in tables.items():
         fail += sjr_cell_problems(name, table)
     fail += journal_value_problems(inputs.journals, tables["journals"])
+    if card.SJR in tables:
+        fail += sjr_table_problems(inputs.journals, tables[card.SJR], tables["journals"])
+        fail += sjr_license_problems(pack_dir)
+    if manifest.get("carries"):
+        fail += carried_problems(pack_dir, manifest)
 
     # -- the abstracts
     lic = set(abstracts.column("license").to_pylist())

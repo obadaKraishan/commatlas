@@ -6,6 +6,33 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added (version 1.2.0: the SJR table, 2026-12-12)
+- **The SJR table** (`sjr.parquet`, `sjr.csv.gz`, a configuration on the Hub), in every release
+  from version 1.2.0 on: one row per row of the journals table, with each journal's membership
+  in the SJR 2025 "Communication" category and its quartile there, under CC BY-NC 4.0 by
+  SCImago's permission of 2026-12-03 (non-commercial use, cite SCImago). Its identifiers
+  (`name`, `journal_key`, `openalex_source_id`, `issn_l`), copied from the journals table, are
+  CC0 1.0. No table carries a rank or an SJR value.
+- **The card** has a section "The SJR table" with SCImago's citation, rows for the table, and a
+  rewritten SCImago paragraph; `LICENSES.md` has the table's row and the line that
+  `inclusion_reason` and `journal_origin` (`sjr`) stay CC0 as CommAtlas's own selection rule.
+- **The release check** refuses a quartile in any other table, a rank or an SJR value in any
+  table, and the SJR table's SCImago fields under any license but CC BY-NC 4.0.
+- **`commatlas monthly carry --version V`:** a version that carries the last delivered
+  version's data unchanged (no pull, no tagging), its tables byte-equal to that version's, with
+  the tables the code adds; the release check compares them by SHA-256. Version 1.2.0 carries
+  1.1.1. **`commatlas monthly next`** says which version the next run builds.
+- **`commatlas release zenodo-description`:** the description of a version's Zenodo record,
+  rendered from its manifest; 1.1.0's renders to the text on its record, byte for byte.
+
+### Changed (version 1.2.0, 2026-12-12)
+- **`rebuild_sjr.py` adds `sjr_value`,** the export's SJR indicator with a decimal point, beside
+  the edition, quartile and rank; its docstring says what the SJR table now carries.
+- **The Kaggle copy leaves the SJR table out** (a Kaggle dataset takes one license); its
+  description and sources say where the table is.
+- **A minor release before its Zenodo DOI** says that its own record follows, in the card and
+  the workbook, instead of saying it has none.
+
 ### Added (a full-text count, 2026-12-12)
 - **`commatlas fulltext count`:** the open-license articles and reviews of the tagging scope in
   a version's works table, by year group (no request), then one count through the cost-capped

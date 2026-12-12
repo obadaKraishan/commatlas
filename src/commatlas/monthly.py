@@ -1292,6 +1292,104 @@ def stage_build(
     }
 
 
+def next_run(store: Store) -> dict[str, str]:
+    """What the next run builds (no write): the last delivered version and the next one."""
+    base = store.base()
+    return {"base": base["version"], "next": next_version(base["version"], not base.get("changes"))}
+
+
+def carry(store: Store, paths: Any, *, version: str, root: Path, log: Callable = print) -> dict:
+    """A version that carries the last delivered version's data unchanged: no pull and no
+    tagging. Its pack is built by the committed code from that version's inputs file, so its
+    tables equal that version's files byte for byte, with the tables the code adds (the SJR
+    table from 1.2.0 on); then its inputs file, a counts-only report beside it and the release
+    check. The state records it, not delivered, with the same works, exclusions and codes."""
+    from commatlas import pack_check
+
+    base = store.base()
+    src = base["version"]
+    if pack.version_tuple(version) <= pack.version_tuple(src):
+        raise MonthlyStop(f"{version} is not after the last delivered version, {src}", 2)
+    out = store.releases / version
+    if out.exists():
+        raise MonthlyStop(f"{out} exists already: move it aside (it is kept), then run again", 2)
+    inputs_file = store.releases / f"{src}-inputs.json"
+    old = store.releases / src / "manifest.json"
+    if not inputs_file.exists() or not old.exists():
+        raise MonthlyStop(f"version {src}'s pack or its inputs file is not in {store.releases}", 2)
+    src_manifest = json.loads(old.read_text(encoding="utf-8"))
+    data = json.loads(inputs_file.read_text(encoding="utf-8"))
+    inputs = pack.Inputs.from_json({**data, "carries": src})
+    manifest = pack.build(
+        paths, version=version, with_gold="gold" in src_manifest["configs"], root=root,
+        inputs=inputs, out=out, log=log,
+    )  # fmt: skip
+    write_json(store.releases / f"{version}-inputs.json", inputs.to_json())
+    failures, _ = pack_check.check(out, inputs)
+    for f in pack_check.short(failures):
+        log(f"  FAIL: {f}")
+    if failures:
+        raise MonthlyStop(f"the release check of {version} failed ({len(failures)} failures)")
+    text = carried_report(manifest, src)
+    (store.releases / f"{version}-report.md").write_text(text, encoding="utf-8")
+    state = store.state()
+    state["versions"].append(
+        {
+            "version": version,
+            "works": base["works"],
+            "exclusions": base["exclusions"],
+            **({"codes": base["codes"]} if base.get("codes") else {}),
+            "changes": True,
+            "delivered": False,
+            "run": base.get("run"),
+            "carries": src,
+            "pack": str(out.relative_to(store.root)),
+            "added_utc": _now(),
+        }
+    )
+    store.save(state)
+    return {
+        "version": version,
+        "carries": src,
+        "pack": str(out),
+        "files": len(manifest["files"]),
+        "bytes": sum(f["bytes"] for f in manifest["files"]),
+        "release_check": "passes",
+        "report": str(store.releases / f"{version}-report.md"),
+    }
+
+
+def carried_report(manifest: Mapping[str, Any], src: str) -> str:
+    """The pull request's description of a version that carries another's data (counts only;
+    the first line names the version)."""
+    version = manifest["version"]
+    lines = [
+        f"CommAtlas {version}: version {src}'s data, unchanged, with what this version adds.",
+        "",
+        f"- **The data:** every table of version {src}, byte for byte, its changes table "
+        f"(compared with {manifest.get('previous_version')}) included; no pull from OpenAlex "
+        "and no tagging.",
+    ]
+    s = manifest["facts"].get("sjr")
+    if s:
+        lines.append(
+            f"- **The SJR table** (new): {s['rows']:,} rows, one per row of the journals table; "
+            f"{s['in_category']:,} journals in the SJR {s['edition']} Communication category, "
+            f"{s['with_quartile']:,} of them with a quartile there. CC BY-NC 4.0, by SCImago's "
+            "permission: non-commercial use, citing SCImago. No rank and no SJR value."
+        )
+    lines += [
+        "- **The card and LICENSES.md** describe it; `rebuild_sjr.py` also adds the SJR value "
+        "from the user's own SCImago export.",
+        f"- **The pack:** {len(manifest['files'])} files, "
+        f"{sum(f['bytes'] for f in manifest['files']) / 1e6:,.1f} MB; the release check passes, "
+        f"and the tables equal version {src}'s by SHA-256.",
+        "",
+        "Counts only: no title, abstract or work id here.",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def update_record(
     run: Run, changes: Sequence[Mapping[str, Any]], pending: int, tagged: Mapping[str, int]
 ) -> dict:

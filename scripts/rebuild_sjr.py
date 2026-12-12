@@ -3,13 +3,17 @@
 # Copyright 2026 Obada Kraishan
 """Add the SJR columns to the CommAtlas journals table, from your own SCImago export.
 
-CommAtlas lists every journal in the SCImago Journal Rank (SJR) "Communication" category, but
-it does not redistribute SJR's quartiles or ranks. This script adds three columns to the
-journals table from an export you download yourself:
+CommAtlas lists every journal in the SCImago Journal Rank (SJR) "Communication" category. From
+version 1.2.0, its SJR table carries each journal's membership in the 2025 Communication
+category and its quartile there, under CC BY-NC 4.0 by SCImago's permission. It still does not
+redistribute SJR's ranks or SJR values. This script adds four columns to the journals table
+from an export you download yourself:
 
 - ``sjr_edition``: the export's year (its "Total Docs. (YYYY)" column);
 - ``sjr_quartile``: the journal's quartile in the Communication category (from "Categories");
-- ``sjr_rank``: its rank in the exported category.
+- ``sjr_rank``: its rank in the exported category;
+- ``sjr_value``: its SJR indicator, from the export's "SJR" column, written with a decimal point
+  (the export writes a decimal comma).
 
 The export: scimagojr.com, Journal Rankings, Social Sciences, Communication, Journals,
 Download data (a semicolon-separated CSV). The script checks the file's SHA-256 against the
@@ -45,7 +49,7 @@ from typing import Any
 #: The SHA-256 of the export CommAtlas's journal list was built from, by edition.
 KNOWN_EXPORTS = {"2025": "e7259e6e553e554bea12cb64858e585fd1da4f8ce96946cf634345b36647fc26"}
 CATEGORY = "Communication"
-COLUMNS = ("sjr_edition", "sjr_quartile", "sjr_rank")
+COLUMNS = ("sjr_edition", "sjr_quartile", "sjr_rank", "sjr_value")
 _ISSN = re.compile(r"^\d{4}-\d{3}[\dX]$")
 _EDITION = re.compile(r"^Total Docs\. \((\d{4})\)$")
 _CATEGORY = re.compile(r"^(?P<name>.+?)\s*(?:\((?P<q>Q[1-4])\))?$")
@@ -88,6 +92,17 @@ def communication_quartile(categories: str) -> str:
     return ""
 
 
+def sjr_value(text: str) -> str:
+    """The export's SJR indicator with a decimal point (the export writes a decimal comma);
+    blank when the cell is empty or not a number."""
+    value = text.strip().replace(" ", "").replace(",", ".")
+    try:
+        float(value)
+    except ValueError:
+        return ""
+    return value
+
+
 def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
     with Path(path).open("rb") as handle:
@@ -97,7 +112,8 @@ def sha256_file(path: Path) -> str:
 
 
 def read_export(path: Path) -> tuple[str, list[dict[str, Any]]]:
-    """The export's edition and its journals (type journal): rank, title, ISSNs, quartile."""
+    """The export's edition and its journals (type journal): rank, title, ISSNs, quartile and
+    SJR indicator."""
     with Path(path).open(newline="", encoding="utf-8-sig") as handle:
         rows = list(csv.reader(handle, delimiter=";"))
     if not rows:
@@ -114,8 +130,8 @@ def read_export(path: Path) -> tuple[str, list[dict[str, Any]]]:
         raise ValueError(f"{path}: no single 'Total Docs. (YYYY)' column to date it")
 
     def cell(row: Sequence[str], name: str) -> str:
-        i = col[name]
-        return row[i].strip() if i < len(row) else ""
+        i = col.get(name)
+        return row[i].strip() if i is not None and i < len(row) else ""
 
     journals = []
     for row in rows[1:]:
@@ -127,6 +143,7 @@ def read_export(path: Path) -> tuple[str, list[dict[str, Any]]]:
                 "title": cell(row, "Title"),
                 "issns": parse_issns(cell(row, "Issn")),
                 "quartile": communication_quartile(cell(row, "Categories")),
+                "value": sjr_value(cell(row, "SJR")),
             }
         )
     return editions[0], journals
@@ -186,7 +203,10 @@ def match(
         else:
             e = entries[next(iter(found))]
             new.update(
-                sjr_edition=edition, sjr_quartile=e["quartile"], sjr_rank=str(e["rank"] or "")
+                sjr_edition=edition,
+                sjr_quartile=e["quartile"],
+                sjr_rank=str(e["rank"] or ""),
+                sjr_value=e.get("value", ""),
             )
             counts["matched"] += 1
         out.append(new)

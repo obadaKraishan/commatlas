@@ -177,14 +177,14 @@ abstract.
   non-commercial purposes, with SCImago cited, under CC BY-NC 4.0; the citation is confirmed.
   It does not cover ranks, SJR values, quartiles in other categories, commercial use or CC BY
   4.0 ([licenses.md](licenses.md)).
-- **So versions 1.0.0 and 1.1.0 carry** each journal's identifiers and its inclusion reason (in
+- **So versions 1.0.0 to 1.1.1 carry** each journal's identifiers and its inclusion reason (in
   the SJR 2025 Communication category), with the citation SCImago asks for: SCImago, (n.d.).
   SJR - SCImago Journal & Country Rank [Portal]. Retrieved November 11, 2026, from
-  https://www.scimagojr.com.
-- **They carry no quartiles, ranks or SJR values.** A later version may carry the membership
-  and the Communication quartile, only in a separate table under CC BY-NC 4.0 with the
-  citation; never ranks or SJR values. A rebuild script, checked against the export's SHA-256,
-  lets users regenerate the edition, quartile and rank columns from their own SCImago export
+  https://www.scimagojr.com. They carry no quartiles, ranks or SJR values.
+- **From version 1.2.0, the SJR table** carries the membership and the Communication quartile,
+  one row per journal, under CC BY-NC 4.0 with the citation; its identifiers stay CC0 1.0. No
+  table carries a rank or an SJR value. A rebuild script, checked against the export's SHA-256,
+  lets users add the edition, quartile, rank and SJR value from their own SCImago export
   ([licenses.md](licenses.md)).
 - **Licenses stay per record.** Each record keeps its own license, and a `cc-by-sa` abstract
   keeps its share-alike terms.
@@ -401,7 +401,7 @@ These are the columns of the S2 normalized table (`data/interim/works.parquet`, 
 | `tag_language`, `language_source` | The language the tagging scope uses: the declared one (`declared`), or the abstract's language where the language check is sure that the work's English status differs (`detected`; `data/language_changes.csv`). A not-English abstract is named only for a language that OpenAlex declares for at least 100 in-scope articles and reviews with an abstract, and is `und` otherwise |
 | `language` | As OpenAlex declares it. It is sometimes wrong: a JASIST 2025 study found 14.7% of hand-checked works were not in the declared language, so CommAtlas checks a seeded, stratified sample of 50 by hand (`data/interim/language_check.csv`) |
 | `source_id`, `source_name`, `source_issn_l` | The OpenAlex source of the work's primary location |
-| `journal_issn_l`, `journal_origin`, `journal_tag_scope` | The `journals.csv` row the work was harvested under: its ISSN-L, why the journal is listed (seed, aejmc_division, former_title or sjr, the last meaning it is in the SJR 2025 Communication category), and whether its works are tagged. The table also keeps the SJR quartile for internal use (stratifying the gold set); it is not part of the public record until SCImago's terms are checked (D6) |
+| `journal_issn_l`, `journal_origin`, `journal_tag_scope` | The `journals.csv` row the work was harvested under: its ISSN-L, why the journal is listed (seed, aejmc_division, former_title or sjr, the last meaning it is in the SJR 2025 Communication category), and whether its works are tagged. The internal table also keeps the SJR quartile (stratifying the gold set); the public record carries it only in the SJR table, from version 1.2.0 on |
 | `excluded`, `exclusion_rule` | Whether the work is excluded by `data/exclusions.csv`, and the rule. Excluded works are kept, flagged |
 | `author_count`, `author_ids`, `author_names` | For each author, in order: the OpenAlex author id and the display name, **as OpenAlex gives them**. Nothing more about authors; see the rule below |
 | `institution_countries` | The countries OpenAlex lists for the authors' institutions (`authorships[].countries`), each once, in order. These are places of work, not nationalities |
@@ -458,6 +458,7 @@ The gold codes are the cells on which the two coders agree (see below).
 |---|---|
 | OpenAlex metadata (every field in the first table except the abstract) | **CC0 1.0** (OpenAlex releases all of its data under CC0) |
 | CommAtlas tags, the reliability table, the codebook, this card | **CC BY 4.0** |
+| The SJR table's two SCImago fields, from version 1.2.0 | **CC BY-NC 4.0**, by SCImago's permission: non-commercial use, cite SCImago |
 | CommAtlas software | Apache-2.0 |
 | Abstract text | **Not CC0 and not ours.** Abstracts are usually the copyright of the publisher or the authors, which is why OpenAlex "does not ship plaintext abstracts for legal reasons" and gives only an inverted index |
 

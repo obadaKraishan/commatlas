@@ -14,6 +14,12 @@ on 2026-11-12). The tables (``fields.py`` holds every column):
   repeatability figures beside it.
 - **gold** (built, and off unless the maintainer switches it on): the 294 compared gold works
   with the agreed codes of the released tags only; no coder, no cell label, no weight.
+- **sjr** (from version 1.2.0 on): one row per row of the journals table, with SCImago's two
+  fields under CC BY-NC 4.0 by its permission: whether the journal is in the SJR 2025
+  "Communication" category, and its quartile there. No rank and no SJR value.
+
+A version may carry an earlier version's data unchanged (``Inputs.carries``): its tables are
+built again from that version's inputs and must equal its files byte for byte.
 
 Each table is written as Parquet and as a gzipped CSV. Nothing here calls the network.
 """
@@ -48,6 +54,8 @@ SCIMAGO_CITATION = (
     "SCImago, (n.d.). SJR - SCImago Journal & Country Rank [Portal]. Retrieved November 11, "
     "2026, from https://www.scimagojr.com"
 )
+#: The first version with the SJR table.
+SJR_FROM = "1.2.0"
 TAG_TYPES = ("article", "review")
 OPEN = "open"
 PARQUET_COMPRESSION = "snappy"
@@ -521,6 +529,41 @@ def build_journals(journals_path: Path) -> pa.Table:
 # -- exclusions -----------------------------------------------------------------------------------
 
 
+def version_tuple(version: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in str(version).split("."))
+
+
+def has_sjr(version: str) -> bool:
+    """Whether a version carries the SJR table (every version from ``SJR_FROM`` on)."""
+    return version_tuple(version) >= version_tuple(SJR_FROM)
+
+
+def sjr_row(j: Journal) -> dict[str, Any]:
+    if j.sjr_edition not in ("", SJR_EDITION):
+        raise PackError(
+            f"a journal's SJR edition is {j.sjr_edition}: SCImago's permission covers the "
+            f"{SJR_EDITION} edition only"
+        )
+    if j.sjr_quartile and not j.sjr_edition:
+        raise PackError("a journal has a quartile but no SJR edition")
+    return {
+        "name": j.name,
+        "journal_key": j.key or None,
+        "openalex_source_id": j.openalex_source_id or None,
+        "issn_l": j.issn_l or None,
+        "in_sjr_communication": 1 if j.sjr_edition else 0,
+        "sjr_quartile": j.sjr_quartile or None,
+        "sjr_edition": SJR_EDITION,
+    }
+
+
+def build_sjr(journals_path: Path) -> pa.Table:
+    """The SJR table: one row per row of the journals table, in its order, with SCImago's two
+    fields (membership and quartile) and the edition; never the rank or the SJR value."""
+    rows = [sjr_row(j) for j in load_journals(journals_path)]
+    return pa.Table.from_pylist(rows, schema=fields.schema("sjr"))
+
+
 def build_exclusions(exclusions_path: Path) -> pa.Table:
     with Path(exclusions_path).open(newline="", encoding="utf-8") as handle:
         rows = [
@@ -721,6 +764,9 @@ class Inputs:
     previous_version: str | None = None
     harvest: str | None = None
     update: Path | None = None
+    #: A version whose data this one carries unchanged (its tables built again from the same
+    #: inputs, byte-equal to its files): for a minor release that adds a table, not data.
+    carries: str | None = None
 
     def to_json(self) -> dict[str, Any]:
         """The inputs as a JSON object (paths as strings): the file beside a monthly pack."""
@@ -740,7 +786,7 @@ class Inputs:
         for k, v in data.items():
             if k in ("gold_agreed", "scripts"):
                 values[k] = tuple(Path(x) for x in v)
-            elif k in ("previous_version", "harvest") or v is None:
+            elif k in ("previous_version", "harvest", "carries") or v is None:
                 values[k] = v
             else:
                 values[k] = Path(v)
@@ -799,7 +845,20 @@ def table_facts(tables: Mapping[str, pa.Table]) -> dict[str, Any]:
     j = tables["journals"]
     included = j.filter(pc.equal(j["include"], "yes"))
     a = tables["abstracts"]
+    sjr = (
+        {
+            "sjr": {
+                "rows": tables["sjr"].num_rows,
+                "in_category": int(pc.sum(tables["sjr"]["in_sjr_communication"]).as_py() or 0),
+                "with_quartile": tables["sjr"].num_rows - tables["sjr"]["sjr_quartile"].null_count,
+                "edition": SJR_EDITION,
+            }
+        }
+        if "sjr" in tables
+        else {}
+    )
     return {
+        **sjr,
         "works": works_facts(tables["works"]),
         "abstracts": {"rows": a.num_rows, "by_license": counts(a, "license")},
         "journals": {
@@ -846,6 +905,10 @@ def readme_sheet(version: str, sample: int | None) -> list[str]:
         else f"The DOI is that of this version's Zenodo record. The working copy and the monthly "
         f"updates are on Hugging Face: {citation.URL}"
         if citation.version_doi(version) is not None
+        else f"This version's own Zenodo record follows its release; until then the DOI is that "
+        f"of all versions. The working copy and the monthly updates are on Hugging Face: "
+        f"{citation.URL}"
+        if citation.is_minor(version)
         else f"This version has no Zenodo record of its own, so the DOI is that of all versions. "
         f"The working copy and the monthly updates are on Hugging Face: {citation.URL}",
     ]
@@ -895,9 +958,13 @@ def build(
         "reliability": build_reliability(inputs.release_tags, inputs.repeatability),
     }
     if inputs.changes is not None:
-        tables["changes"] = build_changes(inputs.changes, version, inputs.previous_version)
+        tables["changes"] = build_changes(
+            inputs.changes, inputs.carries or version, inputs.previous_version
+        )
+    if has_sjr(version):
+        tables["sjr"] = build_sjr(inputs.journals)
     gold = build_gold(gold_ids, inputs.gold_agreed)
-    configs = list(card.CONFIGS) + (["changes"] if "changes" in tables else [])
+    configs = list(card.CONFIGS) + [c for c in (card.CHANGES, card.SJR) if c in tables]
     configs += ["gold"] if with_gold else []
     excel: dict[str, Any] = {}
     for name, table in [*tables.items(), ("gold", gold)]:
@@ -948,6 +1015,7 @@ def build(
         "tag_version": TAG_VERSION,
         "harvest": inputs.harvest or HARVEST,
         "previous_version": inputs.previous_version,
+        **({"carries": inputs.carries} if inputs.carries else {}),
         "built_utc": utc_now(),
         "commit": commit,
         "configs": configs,

@@ -36,7 +36,7 @@ people's coding of a gold set of 300 works.
 | The full release, typed, for analysis | {{parquet_files}} | R, Python, and most data tools |
 | The same tables as text | {{csv_files}} | anything that reads CSV (unzip first if your tool needs it) |
 | Abstracts under an open license | `abstracts.parquet` or `abstracts.csv.gz` ({{abstracts}} works) | R, Python, Excel |
-{{gold_need_row}}| The other abstracts, or the SJR columns | `rebuild_abstracts.py`, `rebuild_sjr.py` (your own OpenAlex key, your own SCImago download) | Python 3 |
+{{gold_need_row}}{{sjr_need_row}}| The other abstracts, or {{sjr_rebuild_what}} | `rebuild_abstracts.py`, `rebuild_sjr.py` (your own OpenAlex key, your own SCImago download) | Python 3 |
 
 Parquet is a compressed table format that keeps each column's type (numbers, dates, lists),
 which R, Python and most data tools read directly; a CSV file holds the same rows as text.
@@ -115,7 +115,7 @@ On Hugging Face, `datasets.load_dataset("{{dataset}}", "works")` loads the works
 | **journals**: every row of the journal list, included or not ({{journals_included}} included) | {{journals}} |
 | **exclusions**: works that OpenAlex attributes to a listed journal but that are not its items | {{exclusions}} |
 | **reliability**: one row per tag scored on the gold set, released or not | {{reliability}} |
-{{changes_contents_row}}{{gold_contents_row}}
+{{changes_contents_row}}{{sjr_contents_row}}{{gold_contents_row}}
 The works by type: {{by_type}}.
 
 **The exclusions.** OpenAlex attributes to the source of the *Journal of Media Literacy
@@ -252,7 +252,7 @@ key changed on 2026-12-01, after the first monthly run, by the maintainer's deci
 | The OpenAlex fields of every table, the journals table and the exclusions | CC0 1.0 (OpenAlex releases its data under CC0) |
 | The works table as a whole, with CommAtlas's tags and how they were made | CC BY 4.0 |
 | {{ccby_tables}}, `fields.csv`, `codebook.csv` and this card | CC BY 4.0 |
-| Each abstract's text | the row's own license: `cc-by`, `cc-by-sa` (share-alike: an adaptation is shared under the same terms) or `public-domain`, as OpenAlex gives it for the version of record; never relicensed |
+{{sjr_card_license_row}}| Each abstract's text | the row's own license: `cc-by`, `cc-by-sa` (share-alike: an adaptation is shared under the same terms) or `public-domain`, as OpenAlex gives it for the version of record; never relicensed |
 | `rebuild_abstracts.py` and `rebuild_sjr.py` | Apache-2.0 |
 
 **The model's terms.** The tags were made by Claude Haiku 5.5, used under Anthropic's
@@ -260,11 +260,10 @@ commercial terms (`tag_model_license`). CommAtlas's rule is that its published o
 from Apache-2.0 or MIT models; these tags are the recorded exception, because an open-weight
 challenger (gpt-oss-120b) fell short of a rule fixed before the pilot runs.
 
-**No SJR quartile, rank or value.** The journal list uses SCImago's "Communication" category,
-and the journals table says which journals are in it, citing SCImago as it asks: {{scimago}}.
-SCImago's legal notice asks for prior written permission to reproduce its data, which has been
-requested; until it is given, this release carries no SJR quartile, rank or value.
-`rebuild_sjr.py` adds them from your own SCImago export.
+{{scimago_paragraph}}
+
+## The SJR table
+{{sjr_section}}
 
 ## Abstracts and the rebuild scripts
 **Shipped:** the abstract of every work whose primary location's license is CC BY, CC BY-SA,
@@ -287,7 +286,7 @@ work with an abstract.
   over time, abstracts included, so the script can report some works as "changed": the
   abstract it rebuilds today differs from the one this version holds and its tags were made
   from (`abstract_sha256`).
-- `rebuild_sjr.py` adds each journal's SJR quartile, rank and edition, by ISSN, from an export
+- `rebuild_sjr.py` adds each journal's {{rebuild_sjr_adds}} by ISSN, from an export
   you download yourself from scimagojr.com (Journal Rankings, Social Sciences, Communication,
   Download data). It checks the file's SHA-256 against the {{sjr_edition}} edition's
   (`{{sjr_sha256}}`) and says when it differs.

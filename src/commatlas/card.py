@@ -28,6 +28,8 @@ LICENSES_TEMPLATE = Path(__file__).with_name("licenses_pack.md")
 #: second version on, and ``gold`` only when the maintainer switches it on.
 CONFIGS = ("works", "abstracts", "journals", "exclusions", "reliability")
 CHANGES = "changes"
+#: The SJR table, from version 1.2.0 on (SCImago's two fields, CC BY-NC 4.0).
+SJR = "sjr"
 #: Version 1.0.0's population run, which the card of every version describes.
 FIRST_RUN = (
     "19 slices, from 2026-11-25 20:10 to 2026-11-26 01:33 UTC",
@@ -50,6 +52,7 @@ HEADINGS = (
     "Repeatability",
     "The texts and the model",
     "Licenses",
+    "The SJR table",
     "Abstracts and the rebuild scripts",
     "Known limitations",
     "Authors: what CommAtlas never does",
@@ -176,8 +179,11 @@ def file_table(manifest: Mapping[str, Any]) -> str:
         if path == "README.md":
             continue
         stem = path.split(".")[0]
+        form = "Parquet" if path.endswith(".parquet") else "gzipped CSV"
         what = WHAT.get(path) or (
-            f"the {stem} table, {'Parquet' if path.endswith('.parquet') else 'gzipped CSV'}"
+            f"the SJR table (CC BY-NC 4.0, non-commercial use), {form}"
+            if stem == SJR
+            else f"the {stem} table, {form}"
         )
         rows = "" if f.get("rows") is None else _n(f["rows"])
         out.append(f"| `{path}` | {what} | {rows} | {_mb(f['bytes'])} |")
@@ -249,6 +255,7 @@ def values(manifest: Mapping[str, Any], reliability: Sequence[Mapping[str, Any]]
         "doi_note": doi_note(manifest["version"]),
         **config_values(manifest),
         **update_values(manifest),
+        **sjr_values(manifest),
     }
 
 
@@ -308,15 +315,24 @@ def update_values(manifest: Mapping[str, Any]) -> dict[str, str]:
         "records."
     )
     own_record = citation.version_doi(version) is not None
-    deposit = (
-        "At its public release, this version's tables under CC0 and CC BY are also deposited "
-        "on Zenodo, whose record carries the DOI above; the abstracts, which keep their own "
-        "licenses, are not."
-        if own_record
-        else f"Version {version} is not deposited on Zenodo, which holds the minor releases only "
-        "(their tables under CC0 and CC BY; the abstracts, which keep their own licenses, are "
-        "not)."
-    )
+    lic = sjr_values(manifest)["deposit_licenses"]
+    if own_record:
+        deposit = (
+            f"At its public release, this version's tables under {lic} are also deposited "
+            "on Zenodo, whose record carries the DOI above; the abstracts, which keep their own "
+            "licenses, are not."
+        )
+    elif citation.is_minor(version):
+        deposit = (
+            f"Version {version} is a minor release: its tables under {lic} are also deposited "
+            "on Zenodo, as a version of the record of all versions, once it is released here; "
+            "the abstracts, which keep their own licenses, are not."
+        )
+    else:
+        deposit = (
+            f"Version {version} is not deposited on Zenodo, which holds the minor releases only "
+            f"(their tables under {lic}; the abstracts, which keep their own licenses, are not)."
+        )
     if not u:
         return {
             "first_run_works": _n(tagged),
@@ -346,8 +362,11 @@ def update_values(manifest: Mapping[str, Any]) -> dict[str, str]:
         else "; no work waits for tags"
     )
     changes_rows = manifest["facts"].get("changes", {}).get("rows", 0)
+    carries = manifest.get("carries")
+    updated = carries or version
     updates = [
-        f"- **Version {version}** updates version {prev}. The works published from "
+        *carried_lines(version, carries, prev),
+        f"- **Version {updated}** updates version {prev}. The works published from "
         f"{u['window']['from']} to {u['window']['to']} were pulled again from OpenAlex "
         f"{u.get('pulled') or 'on ' + u['run_date']} and compared with version {prev}: "
         f"{_n(d['new'])} new works; "
@@ -382,12 +401,36 @@ def update_values(manifest: Mapping[str, Any]) -> dict[str, str]:
             for r in update_runs(u)
         ),
         "changes_contents_row": (
-            f"| **changes**: what changed since version {prev}, one row per work and kind of "
-            f"change | {_n(changes_rows)} |\n"
+            f"| **changes**: what changed since version {prev}"
+            + (f" (version {carries}'s update, carried)" if carries else "")
+            + f", one row per work and kind of change | {_n(changes_rows)} |\n"
         ),
         "updates": "\n".join(updates),
         "zenodo_deposit": deposit,
     }
+
+
+def carried_lines(version: str, carries: str | None, prev: str) -> list[str]:
+    """The Updates bullet of a version that carries an earlier version's data unchanged, and
+    the sentence that its changes table is the diff since the last version on Zenodo and on
+    Kaggle, when the carried table was compared with that version."""
+    if not carries:
+        return []
+    from commatlas import kaggle_meta
+
+    line = (
+        f"- **Version {version}** holds version {carries}'s data unchanged: no new pull from "
+        "OpenAlex and no tagging. It adds the SJR table, under CC BY-NC 4.0 by SCImago's "
+        f"permission, and the card and `LICENSES.md` that describe it; every other table is "
+        f"version {carries}'s, byte for byte, its changes table included."
+    )
+    if citation.version_doi(prev) is not None and prev in kaggle_meta.KAGGLE_VERSIONS:
+        line += (
+            f" That changes table is also everything that changed in the data since version "
+            f"{prev}, the last version on Zenodo and on Kaggle: for anyone coming from either, "
+            "it is the whole diff."
+        )
+    return [line]
 
 
 def update_runs(u: Mapping[str, Any]) -> list[Mapping[str, Any]]:
@@ -442,7 +485,13 @@ def doi_note(version: str) -> str:
             "The DOI above is a placeholder: the dataset's DOI comes from its Zenodo record, "
             "reserved before the public release."
         )
-    if citation.version_doi(version) is None:
+    if citation.version_doi(version) is None and citation.is_minor(version):
+        note = (
+            f"Version {version} is a minor release: its own Zenodo record follows its release "
+            f"on Hugging Face ({citation.URL}), and until then the DOI above is that of all "
+            "versions."
+        )
+    elif citation.version_doi(version) is None:
         note = (
             f"Version {version} is a monthly update, kept on Hugging Face ({citation.URL}); "
             "Zenodo holds a record of its own for the minor releases only, so the DOI above is "
@@ -507,6 +556,107 @@ def left_out_sentence(n: int) -> str:
     )
 
 
+SJR_COLUMNS_SCIMAGO = "`in_sjr_communication`, `sjr_quartile` and `sjr_edition`"
+SJR_COLUMNS_IDS = "`name`, `journal_key`, `openalex_source_id` and `issn_l`"
+CC_BY_NC_URL = "https://creativecommons.org/licenses/by-nc/4.0/"
+
+
+def sjr_values(manifest: Mapping[str, Any]) -> dict[str, str]:
+    """The card's and LICENSES.md's parts about SCImago's data: with the SJR table (from
+    version 1.2.0 on) or without it. No quartile is written out (Q and a digit) in either."""
+    if SJR not in manifest["configs"]:
+        return {
+            "sjr_need_row": "",
+            "sjr_rebuild_what": "the SJR columns",
+            "sjr_contents_row": "",
+            "sjr_license_row": "",
+            "sjr_card_license_row": "",
+            "scimago_paragraph": (
+                "**No SJR quartile, rank or value.** The journal list uses SCImago's "
+                '"Communication" category, and the journals table says which journals are in '
+                f"it, citing SCImago as it asks: {SCIMAGO_CITATION}. SCImago's legal notice asks "
+                "for prior written permission to reproduce its data; this release carries no SJR "
+                "quartile, rank or value. `rebuild_sjr.py` adds them from your own SCImago export."
+            ),
+            "sjr_section": f"Version {manifest['version']} has no SJR table.",
+            "rebuild_sjr_adds": "SJR quartile, rank and edition,",
+            "sjr_not_carried": (
+                "No SJR quartile, rank or value. `rebuild_sjr.py` adds those columns from the "
+                f"user's own SCImago export. Citation: {SCIMAGO_CITATION}."
+            ),
+            "deposit_licenses": "CC0 and CC BY",
+            "cc_by_nc_link": "",
+        }
+    s = manifest["facts"]["sjr"]
+    return {
+        "sjr_need_row": (
+            "| Each journal's membership in the SJR 2025 Communication category and its quartile "
+            "there (CC BY-NC 4.0: non-commercial use, cite SCImago) | `sjr.parquet` or "
+            f"`sjr.csv.gz` ({_n(s['rows'])} journals) | R, Python, Excel |\n"
+        ),
+        "sjr_rebuild_what": "the SJR ranks and values",
+        "sjr_contents_row": (
+            "| **sjr**: every row of the journals table, with its membership in the SJR "
+            f"{s['edition']} Communication category and its quartile there (CC BY-NC 4.0) | "
+            f"{_n(s['rows'])} |\n"
+        ),
+        "sjr_license_row": (
+            "| `sjr.parquet`, `sjr.csv.gz` | **CC BY-NC 4.0** as a whole: SCImago's data "
+            f"({SJR_COLUMNS_SCIMAGO}), redistributed by SCImago's permission of 2026-12-03, for "
+            f"non-commercial use only, citing SCImago: {SCIMAGO_CITATION}. Its identifiers "
+            f"({SJR_COLUMNS_IDS}), copied from the journals table, are **CC0 1.0** |\n"
+        ),
+        "sjr_card_license_row": (
+            f"| The SJR table's SCImago fields ({SJR_COLUMNS_SCIMAGO}) | CC BY-NC 4.0, by "
+            "SCImago's permission: non-commercial use only, citing SCImago. The table's "
+            "identifiers are CC0 1.0 |\n"
+        ),
+        "scimago_paragraph": (
+            "**SCImago's data.** The journal list uses SCImago's \"Communication\" category. By "
+            "SCImago's permission, the SJR table carries two of its fields, each journal's "
+            f"membership in the SJR {s['edition']} Communication category and its quartile there, "
+            "for non-commercial use under CC BY-NC 4.0, citing SCImago (see The SJR table). No "
+            "table carries a rank or an SJR value, and no other table carries a quartile; "
+            "`rebuild_sjr.py` adds the rank and the SJR value, with the quartile and the "
+            "edition, from your own SCImago export."
+        ),
+        "sjr_section": "\n".join(
+            [
+                f"`sjr.parquet` and `sjr.csv.gz` hold one row per row of the journals table "
+                f"({_n(s['rows'])} rows), in its order: the journal's `name`, `journal_key`, "
+                "`openalex_source_id` and `issn_l`, copied from the journals table, then "
+                f"SCImago's two fields. `in_sjr_communication` is 1 for the {_n(s['in_category'])} "
+                f'journals in the SCImago Journal Rank (SJR) {s["edition"]} "Communication" '
+                f"subject category and 0 for the others; `sjr_quartile` is the journal's "
+                f"{s['edition']} quartile in that category, as SCImago gives it, for "
+                f"{_n(s['with_quartile'])} of them (SCImago gives the others none); `sjr_edition` "
+                "names the edition. Join it to the works by `journal_key`.",
+                "",
+                f"**License: CC BY-NC 4.0** ({CC_BY_NC_URL}). SCImago allowed CommAtlas on "
+                "2026-12-03 to redistribute these two fields, for the 2025 edition, provided the "
+                "information is used for non-commercial purposes only and SCImago is properly "
+                "cited. Cite SCImago as it confirmed:",
+                "",
+                f"> {SCIMAGO_CITATION}",
+                "",
+                "The table's identifiers, copied from the journals table, stay CC0 1.0. So do the "
+                "journals table's `inclusion_reason` and the works table's `journal_origin` "
+                "(`sjr`): they record CommAtlas's own selection rule, the journal list, and cite "
+                "SCImago as it asks. **No table carries a rank or an SJR value,** and no table but "
+                "this one carries a quartile.",
+            ]
+        ),
+        "rebuild_sjr_adds": "SJR rank and SJR value, with the quartile and the edition,",
+        "sjr_not_carried": (
+            "No SJR rank and no SJR value, in any table, and no quartile outside the SJR table. "
+            "`rebuild_sjr.py` adds the rank and the SJR value, with the quartile and the edition, "
+            f"from the user's own SCImago export. Citation: {SCIMAGO_CITATION}."
+        ),
+        "deposit_licenses": "CC0, CC BY and CC BY-NC",
+        "cc_by_nc_link": f"CC BY-NC 4.0: {CC_BY_NC_URL} .\n",
+    }
+
+
 def read_reliability(pack_dir: Path) -> list[dict[str, Any]]:
     return pq.read_table(Path(pack_dir) / "reliability.parquet").to_pylist()
 
@@ -539,6 +689,7 @@ def render_licenses(manifest: Mapping[str, Any]) -> str:
                 if "gold" in manifest["configs"]
                 else ""
             ),
+            **sjr_values(manifest),
         },
     )
 

@@ -918,6 +918,25 @@ def cmd_release_kaggle(args: argparse.Namespace, paths: Paths) -> int:
     return 1 if failures else 0
 
 
+def cmd_release_zenodo_description(args: argparse.Namespace, paths: Paths) -> int:
+    """The description of the version's Zenodo record, rendered from its manifest (HTML, as
+    Zenodo stores it); printed, or written to ``--out``. No network call."""
+    from commatlas import zenodo_text
+
+    root = _release_root(args, paths)
+    path = root / args.version / "manifest.json"
+    if not path.exists():
+        print(f"error: no manifest at {path}", file=sys.stderr)
+        return EXIT_INPUT
+    text = zenodo_text.render(json.loads(path.read_text(encoding="utf-8")))
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+        print(f"wrote {args.out} ({len(text):,} characters)")
+    else:
+        print(text)
+    return 0
+
+
 def cmd_release_rebuild_check(args: argparse.Namespace, paths: Paths) -> int:
     """The live check of rebuild_abstracts.py: at most --limit free single-record lookups
     through the cost-capped client (each logged in data/usage_log.csv), on a seeded draw of
@@ -1280,6 +1299,41 @@ def cmd_monthly_report(args: argparse.Namespace, paths: Paths) -> int:
     if args.out:
         Path(args.out).write_text(text, encoding="utf-8")
     print(text)
+    return 0
+
+
+def cmd_monthly_next(args: argparse.Namespace, paths: Paths) -> int:
+    """What the next monthly run builds: the last delivered version and the next one. Reads
+    the store's state only; writes nothing."""
+    from commatlas import monthly
+
+    store = _monthly_store(args, paths)
+    try:
+        n = monthly.next_run(store)
+    except monthly.MonthlyStop as exc:
+        print(f"STOPPED: {exc}", file=sys.stderr)
+        return exc.code
+    print(f"the last delivered version: {n['base']}; the next run builds {n['next']}")
+    return 0
+
+
+def cmd_monthly_carry(args: argparse.Namespace, paths: Paths) -> int:
+    """A version that carries the last delivered version's data unchanged (no pull, no
+    tagging), built by the committed code with the tables it adds; its inputs, a counts-only
+    report and the release check. No network call."""
+    from commatlas import monthly
+
+    store = _monthly_store(args, paths)
+    try:
+        out = monthly.carry(store, paths, version=args.version, root=Path("."))
+    except monthly.MonthlyStop as exc:
+        print(f"STOPPED: {exc}", file=sys.stderr)
+        return exc.code
+    print(
+        f"built {out['version']}, carrying {out['carries']}: {out['files']} files, "
+        f"{out['bytes'] / 1e6:,.1f} MB; the release check {out['release_check']}"
+    )
+    print(f"its report (counts only): {out['report']}")
     return 0
 
 
@@ -4078,6 +4132,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--pack-root", help="the folder of the packs (default data/release)")
     p.set_defaults(func=cmd_release_kaggle)
     p = rsub.add_parser(
+        "zenodo-description", help="the version's Zenodo description, from its manifest (HTML)"
+    )
+    p.add_argument("--version", required=True, help="the release version")
+    p.add_argument("--pack-root", help="the folder of the packs (default data/release)")
+    p.add_argument("--out", help="write it here (default: print it)")
+    p.set_defaults(func=cmd_release_zenodo_description)
+    p = rsub.add_parser(
         "rebuild-check", help="rebuild_abstracts.py live: at most 10 free lookups, logged"
     )
     p.add_argument("--version", default="1.0.0", help="the release version (1.0.0)")
@@ -4147,6 +4208,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--run-date", required=True, help="the run's date, YYYY-MM-DD")
     p.add_argument("--out", help="write it here")
     p.set_defaults(func=cmd_monthly_report)
+    p = msub.add_parser("next", help="the version the next run builds (reads the state only)")
+    p.add_argument("--store", help="the store (default data/monthly, or COMMATLAS_MONTHLY_DIR)")
+    p.set_defaults(func=cmd_monthly_next)
+    p = msub.add_parser(
+        "carry", help="a version with the last delivered one's data unchanged (no pull, no tags)"
+    )
+    p.add_argument("--store", help="the store (default data/monthly, or COMMATLAS_MONTHLY_DIR)")
+    p.add_argument("--version", required=True, help="the version to build, for example 1.2.0")
+    p.set_defaults(func=cmd_monthly_carry)
 
     p = sub.add_parser("page", help="checks of the dataset page on Hugging Face (signed out)")
     psub = p.add_subparsers(dest="page_command", required=True)
