@@ -8,6 +8,10 @@ Licenses (``LICENSES.md`` in the pack says the same):
   exclusions and the harvest's bookkeeping (as ``docs/licenses.md`` records for the list).
 - **CC BY 4.0** for what CommAtlas adds by its own work: the tags and how they were made, the
   language check, the gold set, the reliability table, ``fields.csv`` and ``codebook.csv``.
+- **CC BY-NC 4.0** for SCImago's two fields in the SJR table (each journal's membership in the
+  SJR 2025 "Communication" category and its quartile there, with the edition), by SCImago's
+  permission of 2026-12-03: non-commercial use only, citing SCImago. The table's identifiers,
+  copied from the journals table, stay CC0 1.0.
 - **The row's own license** for an abstract's text: the license OpenAlex gives for the work's
   primary location, in the row's ``license`` column.
 """
@@ -20,11 +24,13 @@ import pyarrow as pa
 
 CC0 = "CC0-1.0"
 CC_BY = "CC-BY-4.0"
+CC_BY_NC = "CC-BY-NC-4.0"
 ROW_LICENSE = "the row's own license (its license column)"
 
 #: The tables of the release; ``gold`` is built but off unless the maintainer switches it on,
-#: and ``changes`` comes with every version after the first.
-TABLES = ("works", "abstracts", "journals", "exclusions", "reliability", "gold", "changes")
+#: ``changes`` comes with every version after the first, and ``sjr`` with every version from
+#: 1.2.0 on.
+TABLES = ("works", "abstracts", "journals", "exclusions", "reliability", "gold", "changes", "sjr")
 TABLE_LICENSE = {
     "works": CC_BY + " (its OpenAlex fields CC0-1.0, marked per column)",
     "abstracts": "each row's own license (cc-by, cc-by-sa or public-domain); other columns CC0-1.0",
@@ -33,7 +39,16 @@ TABLE_LICENSE = {
     "reliability": CC_BY,
     "gold": CC_BY,
     "changes": CC_BY + " (its OpenAlex fields CC0-1.0, marked per column)",
+    "sjr": CC_BY_NC
+    + " (its identifiers, copied from the journals table, CC0-1.0, marked per column)",
 }
+#: The SJR table's columns that hold SCImago's data (CC BY-NC 4.0); its other columns are the
+#: journals table's identifiers (CC0 1.0).
+SJR_FIELDS = ("in_sjr_communication", "sjr_quartile", "sjr_edition")
+#: The quartiles the SJR table may hold, written once: the one text of the pack's files where a
+#: quartile is written out (``fields.csv``'s allowed values of ``sjr_quartile``).
+SJR_QUARTILES = ("Q1", "Q2", "Q3", "Q4")
+SJR_QUARTILES_ALLOWED = ", ".join(SJR_QUARTILES)
 
 #: The method flags released (codebook 1.0's flags that pass, and the merged flag).
 RELEASED_FLAGS = (
@@ -718,6 +733,48 @@ _CHANGES = [
     ],
 ]
 
+_SJR = [
+    _f("name", S, CC0, "The journal's current title, as in the journals table"),
+    _f(
+        "journal_key",
+        S,
+        CC0,
+        "As in the journals table; joins to journals.journal_key and works.journal_key",
+        empty="an excluded journal with neither an ISSN-L nor an OpenAlex source",
+    ),
+    _f(
+        "openalex_source_id",
+        S,
+        CC0,
+        "The OpenAlex source (S…), as in the journals table",
+        empty="none found",
+    ),
+    _f("issn_l", S, CC0, "The linking ISSN, as in the journals table", empty="none"),
+    _f(
+        "in_sjr_communication",
+        I8,
+        CC_BY_NC,
+        'Whether the journal is in the SCImago Journal Rank (SJR) 2025 "Communication" subject '
+        "category: SCImago's data, by its permission, for non-commercial use, citing SCImago",
+        "1 = yes, 0 = no",
+    ),
+    _f(
+        "sjr_quartile",
+        S,
+        CC_BY_NC,
+        "The journal's 2025 quartile in the SJR Communication category, as SCImago gives it",
+        SJR_QUARTILES_ALLOWED,
+        "the journal is not in the category, or SCImago gives it no quartile",
+    ),
+    _f(
+        "sjr_edition",
+        S,
+        CC_BY_NC,
+        "The SJR edition the membership and the quartile come from (every row: the 2025 one)",
+        "2025",
+    ),
+]
+
 CATALOGUE: dict[str, list[Field]] = {
     "works": [*_WORK_OPENALEX, *_WORK_LANGUAGE, *_WORK_SOURCE, *_WORK_TAGS],
     "abstracts": _ABSTRACTS,
@@ -726,6 +783,7 @@ CATALOGUE: dict[str, list[Field]] = {
     "reliability": _RELIABILITY,
     "gold": _GOLD,
     "changes": _CHANGES,
+    "sjr": _SJR,
 }
 
 

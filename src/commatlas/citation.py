@@ -32,6 +32,13 @@ CONCEPT_DOI: str | None = "10.5281/zenodo.24564817"
 VERSION_DOIS: dict[str, str] = {"1.0.0": DOI, "1.1.0": "10.5281/zenodo.24723625"}
 
 
+def is_minor(version: str) -> bool:
+    """A minor release (x.y.0 after 1.0.0): Zenodo holds it as a version of its own, made
+    after its release on Hugging Face, so for a while it has no DOI of its own yet."""
+    major, minor, patch = (int(x) for x in version.split("."))
+    return patch == 0 and (major, minor) != (1, 0)
+
+
 def version_doi(version: str) -> str | None:
     """The DOI of the version's own Zenodo record, or None when it has none."""
     return VERSION_DOIS.get(version)
@@ -93,6 +100,11 @@ def versions_line(version: str, doi: str | None = None, concept: str | None = No
     if concept is None:
         return ""
     own = version_doi(version) if doi is None else doi
+    if own is None and is_minor(version):
+        return (
+            f"Version {version} has no Zenodo record of its own yet: until it has, cite the DOI "
+            f"of all versions, {doi_url(concept)}, with the version number."
+        )
     if own is None:
         return (
             f"Version {version} has no Zenodo record of its own: cite the DOI of all versions, "
