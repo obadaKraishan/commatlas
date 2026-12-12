@@ -1,7 +1,7 @@
 # Licenses
 
 This page lists the license of each part of CommAtlas, and the license decisions that are
-still open. Nothing has been released yet.
+still open.
 
 ## The parts
 | Part | License | Notes |
@@ -9,7 +9,7 @@ still open. Nothing has been released yet.
 | Software (`src/`, `tests/`) | Apache-2.0 | [LICENSE](../LICENSE) and [NOTICE](../NOTICE) |
 | OpenAlex metadata in each record | CC0 1.0 | OpenAlex releases all of its data under CC0 |
 | The journal list, `data/journals.csv` | CC0 1.0 for CommAtlas's own columns | The SJR quartile and rank come from SCImago. Public releases carry neither in this table (see below) |
-| Each journal's membership in the SJR 2025 Communication category and its quartile in that category | CC BY-NC 4.0, with SCImago's citation | SCImago agreed in writing on 2026-12-03 (see below). Only in a table of their own; no release carries that table yet |
+| Each journal's membership in the SJR 2025 Communication category and its quartile in that category | CC BY-NC 4.0, with SCImago's citation | SCImago agreed in writing on 2026-12-03 (see below). Only in the SJR table (`sjr.parquet`, `sjr.csv.gz`), from version 1.2.0 on; its identifiers, copied from the journals table, stay CC0 1.0 |
 | Abstract text | Not CommAtlas's | It belongs to the publisher or the authors. A shipped abstract keeps its own license; the release follows the abstract policy below |
 | CommAtlas tags, the codebook, the reliability table and the data card | CC BY 4.0 | Tags start at S4 |
 | The rebuild scripts, `scripts/rebuild_abstracts.py` and `scripts/rebuild_sjr.py` | Apache-2.0 | They ship in the dataset too, so they work while the code repository is private |
@@ -174,13 +174,31 @@ came from a search capture and is on none of SCImago's pages now.
   in a separate table under CC BY-NC 4.0, with the SCImago citation above. The other tables
   keep their own licenses.
 - **Never ranks or SJR values,** in any table, nor any other column of the export.
-- **What versions 1.0.0 and 1.1.0 carry.** Only each journal's identifiers (name, ISSNs,
+- **What versions 1.0.0 to 1.1.1 carry.** Only each journal's identifiers (name, ISSNs,
   OpenAlex source id) and its inclusion reason, for example "in the SJR 2025 Communication
-  category", with the SCImago citation above. No release carries the separate table yet; the
-  release code and the packs are unchanged.
+  category", with the SCImago citation above.
+- **The SJR table, from version 1.2.0 on.** One row per row of the journals table:
+  - **SCImago's fields, CC BY-NC 4.0:** `in_sjr_communication` (1 for the 499 journals in the
+    2025 Communication category), `sjr_quartile` (for the 494 of them that SCImago gives one)
+    and `sjr_edition` (2025);
+  - **the identifiers, CC0 1.0,** copied from the journals table: `name`, `journal_key`,
+    `openalex_source_id`, `issn_l`.
+
+  The card has a section on it with the citation, and `LICENSES.md` a row. Every release
+  builds it, the monthly ones included; another edition needs SCImago's permission again, and
+  the build refuses one.
+- **CommAtlas's own selection rule stays CC0 1.0.** The journals table's `inclusion_reason`
+  and the works table's `journal_origin` (`sjr`) say that a journal is listed because it is in
+  the SJR 2025 Communication category, and cite SCImago. That is the journal list's own rule,
+  not SCImago's data, so those columns keep CC0 1.0.
+- **The release check refuses** a quartile in any other table, a rank or an SJR value in any
+  table (the SJR table included), and the SJR table's SCImago fields under any license but
+  CC BY-NC 4.0, in `fields.csv` or in `LICENSES.md`.
+- **The Kaggle copy leaves the SJR table out.** A Kaggle dataset takes one license; its
+  description says the table is on Hugging Face and Zenodo.
 - **Regenerating the SJR fields.** `scripts/rebuild_sjr.py`, which also ships in the dataset,
-  adds the edition, quartile and rank columns to the released journals table from the user's
-  own SCImago export.
+  adds the edition, quartile and rank columns, and from version 1.2.0 on the SJR value
+  (`sjr_value`), to the released journals table from the user's own SCImago export.
   - It checks the export against the SHA-256 that CommAtlas records: `e7259e6e…fc26` for the
     2025 Communication export, given in full in [journal-list.md](journal-list.md).
   - It then matches the journals by ISSN, as `commatlas journals sjr` does. Run on 2026-11-25
