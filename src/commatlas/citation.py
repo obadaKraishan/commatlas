@@ -28,8 +28,13 @@ DOI = "10.5281/zenodo.24564818"
 #: The DOI of all versions (Zenodo's concept DOI), given when the record was published.
 CONCEPT_DOI: str | None = "10.5281/zenodo.24564817"
 #: Every version with a Zenodo record of its own, and its DOI. 1.1.0, the first minor version
-#: after 1.0.0: reserved on its Zenodo draft (24723625) on 2026-12-01.
-VERSION_DOIS: dict[str, str] = {"1.0.0": DOI, "1.1.0": "10.5281/zenodo.24723625"}
+#: after 1.0.0: reserved on its Zenodo draft (24723625) on 2026-12-01. 1.2.0, with the SJR
+#: table: reserved on its Zenodo draft (25138315) on 2026-12-12.
+VERSION_DOIS: dict[str, str] = {
+    "1.0.0": DOI,
+    "1.1.0": "10.5281/zenodo.24723625",
+    "1.2.0": "10.5281/zenodo.25138315",
+}
 
 
 def is_minor(version: str) -> bool:

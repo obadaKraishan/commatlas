@@ -697,7 +697,9 @@ def test_a_version_that_carries_the_last_ones_data(world, mocked, monkeypatch, c
     from commatlas import citation, kaggle_meta, pack, pack_check
 
     paths, store, codes = world
+    # an invented 1.2.0, before its own record: neither its DOI nor 1.1.0's
     monkeypatch.delitem(citation.VERSION_DOIS, "1.1.0", raising=False)
+    monkeypatch.delitem(citation.VERSION_DOIS, "1.2.0", raising=False)
     mocked.add_callback(
         responses.GET, re.compile(r"https://api\.openalex\.org/.*"), callback=answer
     )

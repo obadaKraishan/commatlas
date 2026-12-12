@@ -32,6 +32,8 @@ All notable changes to this project are recorded here. The format follows
   description and sources say where the table is.
 - **A minor release before its Zenodo DOI** says that its own record follows, in the card and
   the workbook, instead of saying it has none.
+- **Version 1.2.0's own DOI,** `10.5281/zenodo.25138315`, reserved on its Zenodo draft: the
+  card cites it, beside the DOI of all versions.
 
 ### Added (a full-text count, 2026-12-12)
 - **`commatlas fulltext count`:** the open-license articles and reviews of the tagging scope in
