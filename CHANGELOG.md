@@ -6,6 +6,11 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed (no AI lines, no bot merges, 2026-12-12)
+- **No Dependabot version updates:** `.github/dependabot.yml` is removed, and its security
+  updates are off. Action versions are bumped by hand, each pinned to a full commit SHA. A
+  local `commit-msg` hook refuses AI attribution lines and bot sign-offs.
+
 ### Changed (SCImago's answer, 2026-12-03)
 - **SCImago's answer is recorded** in `docs/licenses.md`. Each journal's membership in the SJR
   2025 Communication category and its quartile in that category may be redistributed, for
