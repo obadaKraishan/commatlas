@@ -95,7 +95,7 @@ KAGGLE_SJR_NOTE = (
 #: The version whose Kaggle copy holds works.csv beside the start-here CSV.
 FIRST_VERSION = "1.0.0"
 #: The versions on Kaggle and their Kaggle version numbers (made by hand on the website).
-KAGGLE_VERSIONS = {"1.0.0": 1, "1.1.0": 2}
+KAGGLE_VERSIONS = {"1.0.0": 1, "1.1.0": 2, "1.2.0": 3}
 START_HERE_CSV = "00_start_here_works.csv"
 WORKS_CSV = "works.csv.gz"
 
