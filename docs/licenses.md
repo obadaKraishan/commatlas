@@ -187,6 +187,10 @@ came from a search capture and is on none of SCImago's pages now.
   The card has a section on it with the citation, and `LICENSES.md` a row. Every release
   builds it, the monthly ones included; another edition needs SCImago's permission again, and
   the build refuses one.
+
+  **Version 1.2.0, released on 2026-12-12, is the first with the table:** on Hugging Face
+  (the configuration `sjr`) and on Zenodo (`10.5281/zenodo.25138315`), whose record lists
+  CC BY-NC 4.0 beside CC BY 4.0, CC0 1.0 and Apache-2.0.
 - **CommAtlas's own selection rule stays CC0 1.0.** The journals table's `inclusion_reason`
   and the works table's `journal_origin` (`sjr`) say that a journal is listed because it is in
   the SJR 2025 Communication category, and cite SCImago. That is the journal list's own rule,
