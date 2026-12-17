@@ -223,7 +223,7 @@ topic is in the Communication subfield (3315), out of works with any primary top
 
 **The merge:**
 - 20 seeds and 11 division journals got their SJR fields.
-- 27 S1 proposals were in the category and became `origin=sjr`, included, with their S1
+- 27 topic-share proposals were in the category and became `origin=sjr`, included, with their
   evidence kept in the reason.
 - 424 journals are new rows, all included.
 - The 17 unmatched journals are excluded rows.

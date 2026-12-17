@@ -63,7 +63,7 @@ that fails its check stops the run until it is moved away.
 answer.
 
 **Provenance.** A model's tag on a work no person looked at is ``llm_generated_unreviewed``
-(``PROVENANCE``), the fourth value of the workspace rule (the maintainer, 2026-11-24): a model's
+(``PROVENANCE``), the fourth value of the project's rule (the maintainer, 2026-11-24): a model's
 output on a row no person reviewed, whose validity is the tag's score on the gold set.
 """
 

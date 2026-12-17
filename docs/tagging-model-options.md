@@ -236,8 +236,8 @@ the cost limits had ample room.
 **The freeze.** `data/gold/freeze_2026-11-25.json` records the set-up above, the model id and
 the API version, the codebook hash, the unit prompt's hash and version, the rules' text and
 hash, the reliacode commit (`b73f389`), the price table's date, the batch route and the gold
-run's id (`gold-v2-claude-haiku-5-5`). Its commit (`477413a`, which adds only that file) was
-pushed at 16:10:42Z, and the gold batch was created at 16:11:34Z (the API's time). Before the
+run's id (`gold-v2-claude-haiku-5-5`). Its commit (`477413a` in the history before this
+repository was made public, which adds only that file) was pushed at 16:10:42Z, and the gold batch was created at 16:11:34Z (the API's time). Before the
 run, its manifest was written from the freeze's own settings, so a command with any other
 setting would have been refused before a call.
 
