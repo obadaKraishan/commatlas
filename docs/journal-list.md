@@ -45,9 +45,10 @@ it), 136 excluded, 0 pending.**
   **All three stop in 2021 in OpenAlex**, which attaches no later work to them.
 - **The low-share review is fully decided.** Its last row, *Visual Ethnography*, which joined
   the list once it was included, is `keep` (the maintainer, 2026-11-19; section 4).
-- **Internal tables.** The quartile and rank tables below are for internal use, and the
-  repository is private. SCImago's answer of 2026-12-03 covers the Communication quartiles
-  and the counts by quartile, not the ranks ([licenses.md](licenses.md)).
+- **The quartiles and ranks below are SCImago's.** They are here with SCImago's written
+  permission (3 and 16 December 2026), for non-commercial use only, under CC BY-NC 4.0, with
+  SCImago cited ([licenses.md](licenses.md#tracked-files-with-sjr-derived-values)). Releases of
+  the dataset carry the Communication quartile in a table of its own, and never a rank.
 
 | origin | yes | no | What it is |
 |---|---|---|---|
