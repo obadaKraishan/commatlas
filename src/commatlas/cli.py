@@ -364,13 +364,13 @@ def cmd_normalize(args: argparse.Namespace, paths: Paths) -> int:
         f"{d['language_check_changes']}"
     )
     print(f"  gold-set population: {d['gold_population']}")
-    print(f"  license group (D4, primary location since D5): {d['license_group']}")
+    print(f"  license group (by the primary location): {d['license_group']}")
     print(f"  summary -> {summary_path}")
     return 0
 
 
 def cmd_quality(args: argparse.Namespace, paths: Paths) -> int:
-    """Review lists for the maintainer and the rule-based exclusions (P15 D1 and D2)."""
+    """Review lists for the maintainer and the rule-based exclusions."""
     from commatlas.exclusions import load_exclusions, replace_rules, write_exclusions
     from commatlas.quality import (
         JMLE_RULES,
@@ -2063,7 +2063,7 @@ def cmd_codebook(args: argparse.Namespace, paths: Paths) -> int:
 
 
 def cmd_sample_gold(args: argparse.Namespace, paths: Paths) -> int:
-    """Draw the pilot and the gold set and write their coding sheets (P15 D10)."""
+    """Draw the pilot and the gold set and write their coding sheets."""
     import reliacode
 
     from commatlas.codebook import DEFAULT_CODEBOOK, coding_columns, label, load
@@ -2178,7 +2178,7 @@ def _codebook(args: argparse.Namespace) -> Any:
 
 
 def cmd_coding_csv(args: argparse.Namespace, paths: Paths) -> int:
-    """Rewrite blank CSV coding sheets from the design file, with the current codebook (P18):
+    """Rewrite blank CSV coding sheets from the design file, with the current codebook:
     the same works in the same order. A sheet that holds any code is never replaced."""
     _version(args, paths)
     import reliacode
@@ -2226,7 +2226,7 @@ def cmd_coding_csv(args: argparse.Namespace, paths: Paths) -> int:
 def cmd_coding_sheet(args: argparse.Namespace, paths: Paths) -> int:
     """Write a coder's xlsx sheet from the blank CSV sheet: the same rows in the same order,
     with dropdowns, the method flags at "absent", and the journal, year and bookkeeping
-    columns hidden (P18)."""
+    columns hidden."""
     _version(args, paths)
     import reliacode
 
@@ -2804,7 +2804,7 @@ def cmd_coding_consensus(args: argparse.Namespace, paths: Paths) -> int:
 
 def cmd_coding_guide(args: argparse.Namespace, paths: Paths) -> int:
     """Write the coder guide, docs/share/coder-guide.html, and print it to PDF with headless
-    Chrome when one is installed (P18)."""
+    Chrome when one is installed."""
     import subprocess
 
     import reliacode
@@ -2841,7 +2841,7 @@ def cmd_coding_guide(args: argparse.Namespace, paths: Paths) -> int:
 
 
 def cmd_language_check(args: argparse.Namespace, paths: Paths) -> int:
-    """The weighted share of wrongly declared languages, from the filled sample (P15 D7)."""
+    """The weighted share of wrongly declared languages, from the filled sample."""
     from commatlas.sample import language_error_rate
 
     path = Path(args.sample) if args.sample else paths.interim / "language_check.csv"
@@ -3583,7 +3583,7 @@ def cmd_journals_sjr(args: argparse.Namespace, paths: Paths) -> int:
 
 
 def cmd_journals_apply_review(args: argparse.Namespace, paths: Paths) -> int:
-    """Apply the maintainer's decisions in a review file (P18 task 1)."""
+    """Apply the maintainer's decisions in a review file."""
     from commatlas.exclusions import load_exclusions, write_exclusions
     from commatlas.quality import apply_review, read_decisions
 
@@ -3612,7 +3612,7 @@ def cmd_journals_apply_review(args: argparse.Namespace, paths: Paths) -> int:
 
 
 def cmd_journals_search_unmatched(args: argparse.Namespace, paths: Paths) -> int:
-    """Search OpenAlex by title for the SJR journals no ISSN matched (P15 D4)."""
+    """Search OpenAlex by title for the SJR journals no ISSN matched."""
     from commatlas.quality import read_decisions
     from commatlas.sjr import apply_search, search_unmatched, unmatched_rows
 
@@ -3654,8 +3654,8 @@ def cmd_journals_search_unmatched(args: argparse.Namespace, paths: Paths) -> int
 
 
 def cmd_journals_identify(args: argparse.Namespace, paths: Paths) -> int:
-    """Check the ISSN-less sources the maintainer said yes to (P18 task 3), and include the ones
-    that pass, harvested by source id."""
+    """Check the ISSN-less sources the maintainer said yes to, and include the ones that pass,
+    harvested by source id."""
     from commatlas.quality import read_decisions
     from commatlas.sjr import apply_identity, check_identity, identity_targets, read_sjr_csv
 
@@ -3838,13 +3838,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--bytes-per-work",
         type=int,
         default=DEFAULT_BYTES_PER_WORK,
-        help=f"uncompressed JSONL bytes per work (default {DEFAULT_BYTES_PER_WORK}, S1 smoke run)",
+        help=f"uncompressed JSONL bytes per work (default {DEFAULT_BYTES_PER_WORK}, the smoke run)",
     )
     p.add_argument(
         "--gzip-ratio",
         type=float,
         default=DEFAULT_GZIP_RATIO,
-        help=f"uncompressed / gzip size (default {DEFAULT_GZIP_RATIO}, S1 smoke run)",
+        help=f"uncompressed / gzip size (default {DEFAULT_GZIP_RATIO}, the smoke run)",
     )
     p.add_argument("--top", type=int, default=25, help="list this many largest journals")
     p.add_argument("--limit-works", type=int, help="exit 4 if the estimate has more works")

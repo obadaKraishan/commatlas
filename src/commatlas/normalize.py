@@ -9,8 +9,8 @@ and ``institution_countries`` are the countries OpenAlex lists for the authors' 
 (``authorships[].countries``): places of work, not nationalities.
 
 The abstract is rebuilt from OpenAlex's ``abstract_inverted_index`` (word -> positions). The
-license group follows the maintainer's abstract policy (D4): ``open`` when the license is CC BY,
-CC BY-SA, CC0 or public domain, ``not_open`` otherwise. Since P15 (D5) the license is the
+license group follows the maintainer's abstract policy: ``open`` when the license is CC BY,
+CC BY-SA, CC0 or public domain, ``not_open`` otherwise. The license is the
 primary location's: the version of record, whose abstract OpenAlex usually holds. Both license
 columns are kept.
 
@@ -39,7 +39,7 @@ from commatlas.exclusions import Exclusion, ExclusionIndex
 from commatlas.harvest import is_complete, iter_works, journal_dir, journal_query, latest_manifest
 from commatlas.journals import Journal
 
-#: Licenses under which an abstract may be shipped in the public release (D4).
+#: Licenses under which an abstract may be shipped in the public release.
 OPEN_LICENSES = frozenset({"cc-by", "cc-by-sa", "cc0", "public-domain", "pd"})
 BATCH_ROWS = 20_000
 

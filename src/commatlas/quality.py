@@ -2,21 +2,21 @@
 
 ``commatlas quality`` reads ``data/interim/works.parquet`` and writes three things:
 
-- ``results/low_share_review.csv`` (decision D1 of prompt P15). It lists the included journals
+- ``results/low_share_review.csv``. It lists the included journals
   with the lowest share of works in OpenAlex's Communication subfield (3315), with their top
   three subfields and an empty decision column for the maintainer. A journal with a typed
-  decision stays on the list after the decision is applied (S3c).
-- ``results/quality_review.csv`` (D2). For each journal it gives the signals that can point to
+  decision stays on the list after the decision is applied.
+- ``results/quality_review.csv``. For each journal it gives the signals that can point to
   works attributed to the wrong source:
   - works dated before the journal's SJR coverage starts
   - yearly volume outliers
   - a mix of DOI prefixes
   - DOI-less copies on repository hosts
 
-  These are for review only. In S3, works before the SJR coverage start were mostly genuine,
+  These are for review only. Works before the SJR coverage start were mostly genuine,
   because Scopus coverage often starts years after a journal's founding. So none of these
   signals excludes a work on its own.
-- The rule-based exclusions in ``data/exclusions.csv``: the JMLE rule (D2), regenerated on each
+- The rule-based exclusions in ``data/exclusions.csv``: the JMLE rule, regenerated on each
   run. Rows added by hand are kept.
 
 Both review files keep the decisions and notes already typed into them when they are written
@@ -155,7 +155,7 @@ def is_jmle_site(url: str | None) -> bool:
 
 
 def jmle_exclusions(rows: Iterable[Mapping[str, Any]]) -> list[Exclusion]:
-    """The JMLE rule (P15 D2): of the works OpenAlex attributes to JMLE's source, keep those
+    """The JMLE rule: of the works OpenAlex attributes to JMLE's source, keep those
     dated 2009 or later whose DOI starts with 10.23860 or whose landing page is on the
     journal's own pages; flag the rest."""
     out: list[Exclusion] = []
@@ -456,7 +456,7 @@ def excluded_ids(
     return _excluded(rows, ExclusionIndex(exclusions), {j.key: j for j in journals})
 
 
-# -- applying the maintainer's review decisions (P18 task 1) --------------------------------
+# -- applying the maintainer's review decisions -----------------------------------------------
 
 REVIEW_RULE = "maintainer_review"
 REVIEW_REASON = "maintainer review"
@@ -484,7 +484,7 @@ def apply_review(
     - blank: undecided; the journal keeps its current state.
 
     Rows of earlier reviews keep their date, so applying the same decisions again changes
-    nothing. Decisions made outside a review (such as P15 D1) are never undone here. Unknown
+    nothing. Decisions made outside a review are never undone here. Unknown
     values or journals are reported as problems, and then nothing is changed.
     """
     problems: list[str] = []

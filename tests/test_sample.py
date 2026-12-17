@@ -79,7 +79,7 @@ def test_write_sample_keeps_an_existing_file(tmp_path):
     write_sample([], out, overwrite=True)
 
 
-# -- the gold set (P15 D10) and the language check (D7) ---------------------------------------
+# -- the gold set and the language check ------------------------------------------------------
 
 import csv as _csv  # noqa: E402
 from pathlib import Path as _Path  # noqa: E402

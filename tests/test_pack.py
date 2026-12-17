@@ -147,8 +147,8 @@ def test_the_journal_reasons_carry_no_internal_number_and_cite_scimago():
     row = pack.journal_row(j)
     assert "sjr_rank" not in row and "sjr_quartile" not in row and "reason" not in row
     assert "7" not in json.dumps({k: v for k, v in row.items() if k != "inclusion_reason"})
-    text = "speech science (maintainer decision, P15 D1, 2026-11-11)"
-    assert pack.scope_reason(text) == "speech science (the maintainer's decision, 2026-11-11)"
+    text = "speech science (the maintainer's decision, 2026-11-11)"
+    assert pack.scope_reason(text) == text
     assert "1%" in pack.scope_reason("maintainer review 2026-11-11")
     with pytest.raises(pack.PackError):
         pack.scope_reason("left by P99")

@@ -1,9 +1,8 @@
 """The SCImago Journal Rank (SJR) "Communication" category: read it, match it to OpenAlex, merge it.
 
-Decision D2 (prompt P12) makes the SJR "Communication" subject category, all quartiles, latest
-edition, the rule for adding journals to ``data/journals.csv``. The export comes from the
-"Download data" button of scimagojr.com's journal rankings. The 2025 export is a
-semicolon-separated UTF-8 file:
+The SJR "Communication" subject category, all quartiles, latest edition, is the rule for
+adding journals to ``data/journals.csv``. The export comes from the "Download data" button of
+scimagojr.com's journal rankings. The 2025 export is a semicolon-separated UTF-8 file:
 - Numbers use decimal commas, and ISSNs come without hyphens ("14602466, 00219916").
 - It has a ``Publisher`` column twice, with the same values; the first one is read.
 - A ``Categories`` column lists every category, such as "Communication (Q1); Marketing (Q2)".
@@ -24,7 +23,7 @@ ISSN. Each SJR journal ends up in one of three states:
   include=pending, for the maintainer to decide.
 - ``unmatched``: no ISSN leads to a source, or SJR gives no valid ISSN. The row is include=no.
 
-``merge_sjr`` applies decisions D2 and D3 to the list: SJR fields are added to rows already
+``merge_sjr`` applies the SJR rule to the list: SJR fields are added to rows already
 listed (seeds, division journals, former titles); topic-share proposals in the category become
 ``origin=sjr`` rows; the other proposals are retired as include=no ("replaced by the SJR rule").
 It is idempotent: merging the same matches again changes nothing.
@@ -294,7 +293,7 @@ def merge_sjr(
     size: int,
     checked_on: str,
 ) -> tuple[list[Journal], Counter[str]]:
-    """Apply the SJR rule (D2) and the proposal decision (D3) to the journal list.
+    """Apply the SJR rule and the decision on the proposals to the journal list.
 
     Returns the new list and counts of what happened. Rows keep their order within each
     origin; origin=sjr rows are sorted by SJR rank. An SJR entry is identified by its edition
@@ -360,7 +359,7 @@ def merge_sjr(
             claimed[at] = sjr
             by_rank[(edition, str(sjr.rank))] = at
             if row.origin == "topic_share":
-                # An S1 proposal may lack a valid ISSN-L (OpenAlex had a bad one); take the
+                # A topic-share proposal may lack a valid ISSN-L (OpenAlex had a bad one); take the
                 # match's, with any of the match's ISSNs that no other row holds.
                 issn_l = row.issn_l or m.issn_l
                 extra = [i for i in m.issns if by_issn.get(i, at) == at]
@@ -453,7 +452,7 @@ def merge_sjr(
     return [row for _, row in sorted(enumerate(rows), key=key)], stats
 
 
-# -- title searches for unmatched SJR journals (P15 D4) ----------------------------------------
+# -- title searches for unmatched SJR journals -------------------------------------------------
 
 SEARCH_FIELDS = "id,display_name,issn_l,issn,host_organization_name,country_code,works_count,type"
 SEARCH_CREDITS = 10  # a search costs 10 credits; a list or group-by call costs 1
@@ -556,7 +555,7 @@ def search_unmatched(client: OpenAlexClient, journals: Sequence[Journal]) -> lis
 def apply_search(
     journals: Sequence[Journal], results: Sequence[SearchResult], *, checked_on: str
 ) -> tuple[list[Journal], int]:
-    """Include the confident matches (D4); every other row is unchanged."""
+    """Include the confident matches; every other row is unchanged."""
     confident = {(r.journal.name, r.journal.issns): r for r in results if r.confident}
     unmatched = {(j.name, j.issns) for j in unmatched_rows(journals)}
     taken = {i for j in journals for i in j.issns}
@@ -594,7 +593,7 @@ def apply_search(
     return out, added
 
 
-# -- the identity of an ISSN-less source (P18 task 3) ------------------------------------------
+# -- the identity of an ISSN-less source -------------------------------------------------------
 
 #: The works fields the identity check reads. No titles or abstracts.
 IDENTITY_SELECT = "id,doi,publication_year,primary_location"
@@ -636,7 +635,7 @@ def _shares(counts: Counter[Any], total: int, top: int = 3, blank: str = "none")
 class SourceIdentity:
     """What OpenAlex says about an ISSN-less source, checked against its SJR journal.
 
-    The gate (P18 task 3) has three parts. At least 80% of the source's works share one DOI
+    The gate has three parts. At least 80% of the source's works share one DOI
     prefix. Some of its works fall in the years SJR covers. Its OpenAlex publisher agrees with
     SJR's, and a missing publisher never agrees.
     """
@@ -885,7 +884,7 @@ def include_by_decision(
 
     The journal row gets the source id, include=yes, tag_scope=yes and harvest_by=source_id.
     Its reason names the decision, the evidence and the parts of the gate that fail. An
-    excluded S1 topic-share row that holds the same source id is merged into it: the S1
+    excluded topic-share row that holds the same source id is merged into it: its
     evidence moves into the reason and the old row goes, so that each source is on one row.
 
     Returns the new list, one line per journal handled, and the problems. Nothing changes when

@@ -1,13 +1,13 @@
 """Seeded, stratified samples for manual work: the language check and the gold set. No model is
 called.
 
-``sample_gold`` (P15 D10) draws the gold set of 300 works and a 30-work pilot.
+``sample_gold`` draws the gold set of 300 works and a 30-work pilot.
 - **The population:** articles and reviews in English, with an abstract, in a journal with
   tag_scope=yes, not excluded.
 - **The cells:** the journal's SJR quartile group (Q1 to Q4, or none) crossed with the decade.
 - **The gold set:** proportional allocation with at least 10 per cell.
 - **The pilot:** 2 per cell, drawn from what the gold set leaves, so the two never overlap.
-- **Weights** (N_h / n_h) are recorded for prediction-powered inference at S4.
+- **Weights** (N_h / n_h) are recorded for prediction-powered inference.
 - **A later draw that keeps the pilot** (``pilot_rows``): the pilot rows of an earlier design
   are copied unchanged, and the gold set is drawn from the population without them. Its
   ``cell_population`` and weights are then over the works that could be drawn.
@@ -16,8 +16,8 @@ called.
 - **The coding sheets** (``coding_sheet``) hold titles and abstracts, so they stay in the
   gitignored ``data/interim/``. The design file (ids and weights only) is tracked.
 
-``language_sample`` draws works to check OpenAlex's declared language by hand (the roadmap's
-language check). The population is the tagging scope (articles and reviews, decision D5). The
+``language_sample`` draws works to check OpenAlex's declared language by hand (the
+language check). The population is the tagging scope (articles and reviews). The
 strata are the declared language (the most frequent ones, the rest pooled as ``other``,
 missing values included) crossed with the decade of publication. Each stratum gets an equal
 share of the sample, so rare languages are checked too; a stratum smaller than its share
@@ -137,7 +137,7 @@ def write_sample(rows: Sequence[dict[str, Any]], path: Path, *, overwrite: bool 
         writer.writerows(rows)
 
 
-# -- the gold set (P15 D10) -----------------------------------------------------------------
+# -- the gold set ---------------------------------------------------------------------------
 
 QUARTILE_GROUPS = ("Q1", "Q2", "Q3", "Q4", "none")
 DECADES = ("2000s", "2010s", "2020s")
@@ -394,7 +394,7 @@ def write_rows(
         writer.writerows(rows)
 
 
-# -- the language check (P15 D7) ------------------------------------------------------------
+# -- the language check ---------------------------------------------------------------------
 
 
 def language_error_rate(path: Path) -> dict[str, Any]:

@@ -453,21 +453,20 @@ def build_abstracts(works_path: Path) -> tuple[pa.Table, int]:
 
 # -- journals -------------------------------------------------------------------------------------
 
-_DECISION = re.compile(r"\(maintainer decision, P\d+ D\d+, (\d{4}-\d{2}-\d{2})\)")
 LOW_SHARE_REVIEW = "maintainer review 2026-11-11"
 
 
 def scope_reason(text: str) -> str:
-    """A journal's ``tag_scope_reason`` without internal decision numbers."""
+    """A journal's ``tag_scope_reason`` for a release; one that holds an internal number is
+    refused."""
     if text == LOW_SHARE_REVIEW:
         return (
             "the maintainer's review of in-scope journals with under 1% of their works in "
             "OpenAlex's Communication subfield (2026-11-11)"
         )
-    out = _DECISION.sub(r"(the maintainer's decision, \1)", text)
-    if INTERNAL_NUMBER.search(out):
-        raise PackError("a tag_scope_reason still holds an internal number")
-    return out
+    if INTERNAL_NUMBER.search(text):
+        raise PackError("a tag_scope_reason holds an internal number")
+    return text
 
 
 def inclusion_reason(j: Journal) -> str:

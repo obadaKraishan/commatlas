@@ -329,7 +329,7 @@ def review_journals():
         name="Delta",
         openalex_source_id="S14",
         tag_scope="no",
-        tag_scope_reason="satellite navigation (P15 D1)",
+        tag_scope_reason="satellite navigation (the maintainer's decision)",
     )
     return [a, b, c, d]
 
@@ -418,7 +418,7 @@ def test_cli_apply_review_is_a_dry_run_without_write(tmp_path, capsys):
     assert "nothing was changed" in capsys.readouterr().err
 
 
-# -- decided rows stay on the list (S3c) -----------------------------------------------------
+# -- decided rows stay on the list -----------------------------------------------------------
 
 
 def test_a_decided_journal_stays_listed_after_its_decision_is_applied():

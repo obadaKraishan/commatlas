@@ -14,10 +14,10 @@ One row per journal, with fifteen columns:
   that category, and the rank in that category
 - ``include``: ``yes``, ``no`` or ``pending``
 - ``tag_scope``: ``yes`` or ``no`` for an included journal (blank otherwise): whether its works
-  are tagged; a ``no`` journal is still harvested (decision D1 of prompt P15)
+  are tagged; a ``no`` journal is still harvested
 - ``tag_scope_reason``: why a journal is out of the tagging scope
 - ``harvest_by``: blank (by ISSN, the default) or ``source_id``, for a journal whose OpenAlex
-  source lists no ISSN; its works are harvested by ``primary_location.source.id`` (P18)
+  source lists no ISSN; its works are harvested by ``primary_location.source.id``
 - ``reason``
 
 Only ``include=yes`` rows are harvested. ``pending`` rows wait for the maintainer's decision.
@@ -54,7 +54,7 @@ INCLUDE_VALUES = ("yes", "no", "pending")
 #: - ``aejmc_division``: a journal of an AEJMC division or interest group
 #: - ``former_title``: a former title of a seed, kept for the run since 2000
 #: - ``sjr``: a journal in the SJR "Communication" subject category
-#: - ``topic_share``: an S1 proposal from the dropped topic-share rule, kept as include=no
+#: - ``topic_share``: a proposal from the dropped topic-share rule, kept as include=no
 ORIGINS = ("seed", "aejmc_division", "former_title", "sjr", "topic_share")
 QUARTILES = ("Q1", "Q2", "Q3", "Q4")
 TAG_SCOPE_VALUES = ("yes", "no")

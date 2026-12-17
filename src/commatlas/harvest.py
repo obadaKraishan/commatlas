@@ -100,7 +100,7 @@ def works_query(issns: Sequence[str], **dates: Any) -> Works:
 
 
 def works_query_source(source_id: str, **dates: Any) -> Works:
-    """A pyalex Works query for works whose primary location is one OpenAlex source (P18): for
+    """A pyalex Works query for works whose primary location is one OpenAlex source: for
     a journal whose source lists no ISSN."""
     if not source_id:
         raise ValueError("a source id is needed")
@@ -382,7 +382,7 @@ def is_complete(manifest: dict[str, Any] | None, out_dir: Path) -> bool:
 
 
 def open_run(path: Path) -> IO[str]:
-    """Open a run file for reading text, gzip (``.jsonl.gz``) or plain (``.jsonl``, from S1)."""
+    """Open a run file for reading text, gzip (``.jsonl.gz``) or plain (``.jsonl``)."""
     path = Path(path)
     if path.name.endswith(".gz"):
         return io.TextIOWrapper(gzip.open(path, "rb"), encoding="utf-8")
