@@ -1,13 +1,13 @@
 name,sjr_issns,sjr_publisher,candidates,best_source_id,best_name,best_issns,best_publisher,best_works_count,name_similarity,shared_issns,publisher_agrees,confident,decision,note
 "Documentation, Information and Knowledge",1003-2797,,0,,,,,,0.0,,False,False,,
-ZTE Communications,1673-5188,,1,S2764577324,ZTE communications,,,784,1.0,,False,False,no,rejected by the maintainer (P18): a telecom engineering journal
+ZTE Communications,1673-5188,,1,S2764577324,ZTE communications,,,784,1.0,,False,False,no,rejected by the maintainer: a telecom engineering journal
 American Communication Journal,1532-5865,American Communication Association,7,S4387278819,American Journal of Communication,2790-5764,,42,0.698,,False,False,,
 "International Conference on eDemocracy and eGovernment, ICEDEG",2573-1998;2573-2005,Institute of Electrical and Electronics Engineers Inc.,0,,,,,,0.0,,False,False,,
 Comunicazione Politica,1972-5094;1594-6061,Societa Editrice Il Mulino,1,S4306506775,Comunicazione politica,,,304,1.0,,False,False,yes,"maintainer decision on the identity evidence, 2026-11-11"
-Reti Saperi Linguaggi,2279-7777;1826-8889,Societa Editrice Il Mulino,1,S4306525948,"Reti, saperi, linguaggi",,Il Mulino,92,1.0,,True,False,yes,"the maintainer's yes (P18), if the identity check passes: see results/source_identity.csv"
+Reti Saperi Linguaggi,2279-7777;1826-8889,Societa Editrice Il Mulino,1,S4306525948,"Reti, saperi, linguaggi",,Il Mulino,92,1.0,,True,False,yes,"the maintainer's yes, if the identity check passes: see results/source_identity.csv"
 Kodikas/ Code,0171-0834,Narr Francke Verlag,1,S4306517504,KODIKAS/CODE . Ars Semeiotica,,,134,0.615,,False,False,,
 International Journal of Marketing Semiotics and Discourse Studies,2195-2280,University of Kassel,0,,,,,,0.0,,False,False,,
-"International Conference on Social Networks Analysis, Management and Security, SNAMS",2831-7351;2831-7343,Institute of Electrical and Electronics Engineers Inc.,1,S7407086150,"International Conference on Social Networks Analysis, Management and Security (SNAMS)",,,535,1.0,,False,False,no,rejected by the maintainer (P18): a computer-science conference
+"International Conference on Social Networks Analysis, Management and Security, SNAMS",2831-7351;2831-7343,Institute of Electrical and Electronics Engineers Inc.,1,S7407086150,"International Conference on Social Networks Analysis, Management and Security (SNAMS)",,,535,1.0,,False,False,no,rejected by the maintainer: a computer-science conference
 Literary Journalism Studies,1944-897X;1944-8988,International Association for Literary Journalism Studies,1,S4393919390,Palgrave studies in literary journalism,2731-9539;2731-9547,,88,0.576,,False,False,,
 Digital Icons,2043-7633,"School of Modern Languages and Cultures, University of Leeds",0,,,,,,0.0,,False,False,,
 Digital TV Europe,2040-266X,Informa Media,0,,,,,,0.0,,False,False,,
