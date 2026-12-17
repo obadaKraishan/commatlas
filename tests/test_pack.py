@@ -373,6 +373,20 @@ def test_the_card_says_what_a_removal_reaches_and_that_abstracts_change(mini):
     assert "The DOI is that of version 1.0.0's Zenodo record." in text
 
 
+def test_the_card_names_both_routes_for_questions_and_calls_no_repository_private(mini):
+    paths, inputs = mini
+    pack.build(paths, inputs=inputs, log=lambda *_: None)
+    text = (pack.release_dir(paths.data) / "README.md").read_text(encoding="utf-8")
+    contact = " ".join(text.split("## Contact and corrections", 1)[1].split())
+    assert contact.startswith(
+        "Questions, corrections and removal requests go to the **Community** tab of this dataset "
+        "on Hugging Face, or to the issues of the code repository, which is public: "
+        "[github.com/obadaKraishan/commatlas/issues]"
+        "(https://github.com/obadaKraishan/commatlas/issues)."
+    )
+    assert not re.search(r"(?i)(?:code )?repository is private|repository stays private", text)
+
+
 def test_the_workbook_has_one_fixed_time_so_the_same_table_gives_the_same_bytes(mini, tmp_path):
     import zipfile
 
