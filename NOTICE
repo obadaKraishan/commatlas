@@ -1,11 +1,40 @@
 CommAtlas
 Copyright 2026 Obada Kraishan
 
-The CommAtlas software (everything under src/ and tests/) is licensed under the Apache
-License, Version 2.0 (see LICENSE).
+The CommAtlas software (the code in src/, tests/, scripts/ and kaggle/) is licensed under the
+Apache License, Version 2.0 (see LICENSE). That license covers the code only.
 
 The bibliographic metadata CommAtlas harvests comes from OpenAlex (https://openalex.org), which
-releases it under CC0 1.0 (public domain dedication). The topic and method tags that CommAtlas
-adds will be released under Creative Commons Attribution 4.0 International (CC BY 4.0).
+releases it under CC0 1.0 (public domain dedication). CommAtlas's own columns in the journal list
+are CC0 1.0 too. The topic and method tags that CommAtlas adds are released under Creative
+Commons Attribution 4.0 International (CC BY 4.0).
 
-See docs/data-card-draft.md.
+SCImago's data in this repository
+---------------------------------
+Some tracked files hold values from SCImago's export of the SCImago Journal Rank (SJR) 2025
+"Communication" category. Those values, in the files as they are now and in their version history,
+are SCImago's, not CommAtlas's. They are used here with SCImago's written permission (3 and 16
+December 2026), for non-commercial purposes only, under Creative Commons
+Attribution-NonCommercial 4.0 International (CC BY-NC 4.0,
+https://creativecommons.org/licenses/by-nc/4.0/). Cite SCImago:
+
+  SCImago, (n.d.). SJR - SCImago Journal & Country Rank [Portal]. Retrieved November 11, 2026,
+  from https://www.scimagojr.com
+
+The files, and what they hold of SCImago's:
+
+- data/journals.csv: each journal's quartile and rank in the category (also written out in
+  "reason"), the edition, and the names, ISSNs and publishers of the journals that OpenAlex did
+  not match
+- docs/journal-list.md: the quartiles and ranks of the seed journals and of the 17 journals not
+  matched to OpenAlex, and counts by quartile
+- results/low_share_review.csv: each journal's quartile in every SJR category, and its SJR
+  subject areas
+- data/gold/samples_v0.csv, samples_v1.csv and samples_v2.csv: the quartile group of each
+  sampled work
+- docs/backfill-estimate.md: counts of journals and works by quartile
+- results/quality_review.csv, results/source_identity.csv and
+  results/title_search_unmatched.csv: the years SJR covers, publishers and ISSNs
+- in the version history only: earlier versions of docs/licenses.md and docs/data-card-draft.md
+
+See docs/licenses.md for every part's license.
