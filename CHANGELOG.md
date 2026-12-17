@@ -6,6 +6,22 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed (the repository made public, 2026-12-17)
+- **Removed internal development notes and the roadmap from the repository,** and the internal
+  numbers that pointed to them from the docs, the code, the tests and the review notes. No code,
+  quartile, decision or other value changed, and the released journals table is the same.
+- **SCImago's second answer** (2026-12-16) is recorded in `docs/licenses.md`: the ranks and the
+  quartiles in other SJR categories may be public in this repository and its history too, for
+  non-commercial use, under CC BY-NC 4.0, with SCImago cited. Releases of the dataset still
+  carry only the membership and the Communication quartile.
+- **`NOTICE`,** with the README and `docs/licenses.md`, names the tracked files that hold
+  SCImago's values and their terms; Apache-2.0 covers the code only.
+- **The card's contact paragraph** names two routes for questions, corrections and removal
+  requests: the dataset's Community tab, and this repository's issues.
+- **The README** describes version 1.2.0 and this repository, and says which commit each
+  version's tag marks.
+- **CI** runs Python 3.10 to 3.13 on every pull request and every push to `main`.
+
 ### Added (version 1.2.0: the SJR table, 2026-12-12)
 - **The SJR table** (`sjr.parquet`, `sjr.csv.gz`, a configuration on the Hub), in every release
   from version 1.2.0 on: one row per row of the journals table, with each journal's membership
