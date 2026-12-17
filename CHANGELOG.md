@@ -18,8 +18,9 @@ All notable changes to this project are recorded here. The format follows
   SCImago's values and their terms; Apache-2.0 covers the code only.
 - **The card's contact paragraph** names two routes for questions, corrections and removal
   requests: the dataset's Community tab, and this repository's issues.
-- **The README** describes version 1.2.0 and this repository, and says which commit each
-  version's tag marks.
+- **The README** describes version 1.2.0 and this repository, says which commit each
+  version's tag marks, and says that the pull-request numbers in older commit messages (#1 to
+  #29) belong to the earlier private repository.
 - **CI** runs Python 3.10 to 3.13 on every pull request and every push to `main`.
 
 ### Added (version 1.2.0: the SJR table, 2026-12-12)
