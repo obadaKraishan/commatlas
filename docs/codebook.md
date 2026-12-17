@@ -209,8 +209,8 @@ the pilot revises the codebook first.
      is measured on those sets. reliacode has no multi-label variable yet (draft 1 in
      [reliacode-gaps/](reliacode-gaps/README.md)), so the sets are built outside it, for
      example as one present-or-absent indicator per topic.
-   - **The threshold.** A variable or a method flag below alpha 0.70 is dropped or merged,
-     the roadmap's rule. The bar applies to the model's tags against the final gold codes. The
+   - **The threshold.** A variable or a method flag below alpha 0.70 is dropped or merged.
+     The bar applies to the model's tags against the final gold codes. The
      two coders' own agreement is reported with its interval, without a pass or a fail, and
      the maintainer decides what a low figure means for a variable (2026-11-22).
    - **Estimates.** The weights in `data/gold/samples_v2.csv` give population estimates with

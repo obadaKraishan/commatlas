@@ -4,77 +4,61 @@ A living dataset of the works published in communication journals, built from
 [OpenAlex](https://openalex.org) and updated monthly, with topic and method tags that are
 validated against human coding.
 
-## Goal
+## The dataset
 CommAtlas gives meta-science research on communication a ready-made corpus. A study of the
 field, for example of methods or topics over time, can start from it instead of rebuilding a
-journal corpus from scratch. v1 will hold:
+journal corpus from scratch. Version 1.2.0 (December 2026) holds:
 
-- the OpenAlex records of works in a reviewed list of communication journals
+- **the works:** the OpenAlex records of 351,576 works from 491 communication journals
   ([data/journals.csv](data/journals.csv)), from 2000 onward
-- topic and method tags for each work, with a reliability table per tag: a tag that does not
-  reach Krippendorff's alpha of 0.70 against the human gold set is dropped
-- a data card, a codebook and a monthly update log
+- **the tags:** topic and method tags on 191,149 research articles and reviews. Each was
+  checked against two people's coding of a gold set of 300 works, and a tag that does not reach
+  Krippendorff's alpha of 0.70 is left out
+- **the rest:** a reliability table per tag, the abstracts that have an open license, the
+  changes since the version before, a data card and a codebook
 
-Version 1.0.0 is public (2026-11-26). The working copy, which the monthly updates will
-follow, is on Hugging Face:
-[huggingface.co/datasets/obadakr/commatlas](https://huggingface.co/datasets/obadakr/commatlas).
-The archived version is on Zenodo, with the DOI
-[10.5281/zenodo.24564818](https://doi.org/10.5281/zenodo.24564818); the DOI of all versions is
-[10.5281/zenodo.24564817](https://doi.org/10.5281/zenodo.24564817). A copy is on
-[Kaggle](https://www.kaggle.com/datasets/obadakraishan/commatlas).
+**Where it is:**
+- **Hugging Face:**
+  [huggingface.co/datasets/obadakr/commatlas](https://huggingface.co/datasets/obadakr/commatlas),
+  the working copy, updated monthly
+- **Zenodo:** the archived versions. Version 1.2.0 is
+  [10.5281/zenodo.25138315](https://doi.org/10.5281/zenodo.25138315), and the DOI of all
+  versions is [10.5281/zenodo.24564817](https://doi.org/10.5281/zenodo.24564817)
+- **Kaggle:** [a copy](https://www.kaggle.com/datasets/obadakraishan/commatlas)
 
-## Status
-Version 1.0.0 of the dataset is released; the code repository stays private for now.
-Sessions 1 to 3 (November 2026) built the following:
+Questions, corrections and removal requests are welcome in this repository's
+[issues](https://github.com/obadaKraishan/commatlas/issues) or in the dataset's
+[Community tab](https://huggingface.co/datasets/obadakr/commatlas/discussions).
 
-- **The journal list** ([docs/journal-list.md](docs/journal-list.md)). It includes 491
-  journals:
-  - the 22 journals of ICA, NCA and AEJMC
-  - 13 AEJMC division journals
-  - two former titles
-  - the SCImago (SJR) 2025 "Communication" category, matched to OpenAlex by ISSN, and three
-    journals by their OpenAlex source ids
-- **An OpenAlex harvester.** It uses cursor paging and writes gzip JSONL. It logs the cost of
-  every request, stops hard before the day's spending passes a set cap, and resumes the next
-  day. `commatlas check` verifies every harvest.
-- **A backfill** of 352,440 works published from 2000 to November 2026. It is kept locally
-  and is not released.
+## This repository
+It holds the code that builds the dataset, and the records behind its decisions:
+
+- **The journal list** ([docs/journal-list.md](docs/journal-list.md)): how the 491 journals were
+  chosen. They are the journals of ICA, NCA and AEJMC, 13 AEJMC division journals, two former
+  titles, and the SCImago (SJR) 2025 "Communication" category, matched to OpenAlex.
+- **The harvester.** It uses cursor paging and writes gzip JSONL. It logs the cost of every
+  request, stops before the day's spending passes a set cap, and resumes the next day.
+  `commatlas check` verifies every harvest.
 - **Normalization** to one Parquet row per work, with abstracts rebuilt from OpenAlex's
-  inverted index, and a seeded sample for checking declared languages by hand.
-- **A language check** on every in-scope abstract: two methods must agree before a work's
-  language for tagging differs from the one OpenAlex declares.
-- **Data quality and scope (S3).**
-  - 3,509 works that OpenAlex misattributes to one journal are flagged through
-    `data/exclusions.csv`.
-  - 86 journals are harvested but out of the tagging scope: two by decision, and 84 from the
-    maintainer's review of the journals with under 1% of their works in OpenAlex's
-    Communication subfield. 405 journals are in it.
-  - Review lists for the maintainer are in `results/`.
-- **Codebook 1.0** ([docs/codebook.md](docs/codebook.md)), in
-  [reliacode](https://github.com/obadaKraishan/reliacode)'s format: topics collapsed from ICA's
-  divisions, and methods. Its version 1.0 adds the decision rules the two pilot coders agreed
-  on.
-- **A gold set** of 300 works and a 30-work pilot, seeded and weighted. Two coders have coded
-  the pilot, and their agreement is measured. The gold set was drawn again (v2) on the
-  population the language check settled.
-  - **Coding.** Both coders have coded it, and hand coding is finished. Their agreement is
-    measured with reliacode (alpha, kappa and intervals, per variable).
-  - **The gold standard** for scoring model tags is the cells on which the two coders agree.
-- **A coding kit** for the coders (S3b): spreadsheet sheets with a dropdown per variable, a
-  check for returned sheets, a measure of two coders' agreement, a blind recheck, and a coder
-  guide
+  inverted index, misattributed works flagged through `data/exclusions.csv`, and a language
+  check on every abstract in the tagging scope (405 of the 491 journals).
+- **The codebook** ([docs/codebook.md](docs/codebook.md)), in
+  [reliacode](https://github.com/obadaKraishan/reliacode)'s format, and the coding kit the two
+  human coders used: sheets, checks, agreement, and a guide
   ([docs/share/coder-guide.pdf](docs/share/coder-guide.pdf)).
-- **A tagging script** (`commatlas tag`): reliacode's `code()` through any OpenAI-compatible
-  endpoint, with a ledger, a budget on calls, tokens and cost, checked parts and resume. A
-  private Kaggle kernel (`kaggle/tag/`) runs open models with vLLM, and `commatlas score`
-  scores runs by the [validation plan](docs/validation-plan.md).
-- **A pilot on 29 works** (S4b) made Claude Haiku 5.5 the planned tagger. It is not frozen
-  until a one-call-per-work recipe has its own pilot
-  ([docs/tagging-model-options.md](docs/tagging-model-options.md)).
-- **A draft data card** ([docs/data-card-draft.md](docs/data-card-draft.md)) and the license
-  plan ([docs/licenses.md](docs/licenses.md)).
+- **The tagging** (`commatlas tag`) with Claude Haiku 5.5, and its scores against the gold
+  set's agreed codes: the [validation plan](docs/validation-plan.md), fixed before any model
+  tag, and [how the model was chosen](docs/tagging-model-options.md).
+- **The release pack and the monthly update** (`commatlas release`, `commatlas monthly`): the
+  tables, the card, the checks that every release must pass, and the report of what changed.
+- **The licenses** of every part ([docs/licenses.md](docs/licenses.md)).
 
-No tags exist yet. The plan is in [docs/roadmap.md](docs/roadmap.md).
+Harvested records, abstracts and coding sheets are never in this repository: tracked files hold
+OpenAlex ids, journal names, codes and counts.
+
+**Releases and commits.** The commit that each release from 1.1.0 to 1.2.0 names in its
+`manifest.json` comes from the history before this repository was made public, so it is not
+found here. Each version's tag (`v1.1.0`, `v1.1.1`, `v1.2.0`) marks the same code.
 
 ## Use
 ```bash
@@ -94,6 +78,13 @@ it already finished. Raw records are written as gzip JSONL under `data/raw/`, an
 normalized table goes to `data/interim/`. Neither is ever committed.
 
 ## License
-The software is licensed under Apache-2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). The OpenAlex
-metadata is CC0, and the CommAtlas tags are released under CC BY 4.0. See
-[docs/data-card-draft.md](docs/data-card-draft.md).
+- **The code** is licensed under Apache-2.0 ([LICENSE](LICENSE)), which covers the code only.
+- **The data:** the OpenAlex metadata and CommAtlas's own columns in the journal list are
+  CC0 1.0, and the CommAtlas tags are CC BY 4.0.
+- **SCImago's values.** Some tracked files hold quartiles, ranks and other fields from
+  SCImago's export of the SJR 2025 "Communication" category. They are SCImago's, used with its
+  written permission for **non-commercial purposes only**, under
+  [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). [NOTICE](NOTICE) names the
+  files and gives the citation.
+
+[docs/licenses.md](docs/licenses.md) gives the license of every part.

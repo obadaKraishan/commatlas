@@ -147,8 +147,8 @@ def test_the_journal_reasons_carry_no_internal_number_and_cite_scimago():
     row = pack.journal_row(j)
     assert "sjr_rank" not in row and "sjr_quartile" not in row and "reason" not in row
     assert "7" not in json.dumps({k: v for k, v in row.items() if k != "inclusion_reason"})
-    text = "speech science (maintainer decision, P15 D1, 2026-11-11)"
-    assert pack.scope_reason(text) == "speech science (the maintainer's decision, 2026-11-11)"
+    text = "speech science (the maintainer's decision, 2026-11-11)"
+    assert pack.scope_reason(text) == text
     assert "1%" in pack.scope_reason("maintainer review 2026-11-11")
     with pytest.raises(pack.PackError):
         pack.scope_reason("left by P99")
@@ -371,6 +371,20 @@ def test_the_card_says_what_a_removal_reaches_and_that_abstracts_change(mini):
     abstracts = text.split("## Abstracts and the rebuild scripts", 1)[1].split("\n## ", 1)[0]
     assert 'can report some works as "changed"' in abstracts
     assert "The DOI is that of version 1.0.0's Zenodo record." in text
+
+
+def test_the_card_names_both_routes_for_questions_and_calls_no_repository_private(mini):
+    paths, inputs = mini
+    pack.build(paths, inputs=inputs, log=lambda *_: None)
+    text = (pack.release_dir(paths.data) / "README.md").read_text(encoding="utf-8")
+    contact = " ".join(text.split("## Contact and corrections", 1)[1].split())
+    assert contact.startswith(
+        "Questions, corrections and removal requests go to the **Community** tab of this dataset "
+        "on Hugging Face, or to the issues of the code repository, which is public: "
+        "[github.com/obadaKraishan/commatlas/issues]"
+        "(https://github.com/obadaKraishan/commatlas/issues)."
+    )
+    assert not re.search(r"(?i)(?:code )?repository is private|repository stays private", text)
 
 
 def test_the_workbook_has_one_fixed_time_so_the_same_table_gives_the_same_bytes(mini, tmp_path):

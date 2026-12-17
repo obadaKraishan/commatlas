@@ -51,7 +51,7 @@ def count(client: OpenAlexClient, query_url: str, *, purpose: str) -> int:
     return int((payload.get("meta") or {}).get("count", 0))
 
 
-#: From the S1 smoke run (JoC 2024): 915,951 bytes of JSONL for 52 works, and 5.71 times
+#: From the smoke run of 2026-11-11 (JoC 2024): 915,951 bytes of JSONL for 52 works, and 5.71 times
 #: smaller with gzip at level 6. Recent records are the largest, so these are upper estimates.
 DEFAULT_BYTES_PER_WORK = 17_614
 DEFAULT_GZIP_RATIO = 5.71

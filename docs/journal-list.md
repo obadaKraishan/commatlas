@@ -14,9 +14,9 @@ with these columns:
 | `origin` | Why the row is listed: `seed`, `aejmc_division`, `former_title`, `sjr` or `topic_share` |
 | `sjr_edition`, `sjr_quartile`, `sjr_rank` | The journal's place in the SCImago Journal Rank (SJR) "Communication" category: the edition year, the quartile in that category and the rank in it, when it is there |
 | `include` | `yes` (harvested), `pending` (waiting for the maintainer) or `no` |
-| `tag_scope` | For an included journal, whether its works are tagged: `yes` or `no` (P15 D1). An out-of-scope journal is still harvested. Blank for the others |
+| `tag_scope` | For an included journal, whether its works are tagged: `yes` or `no`. An out-of-scope journal is still harvested. Blank for the others |
 | `tag_scope_reason` | Why a journal is out of the tagging scope |
-| `harvest_by` | Blank: harvested by its ISSNs. `source_id`: harvested by its OpenAlex source id, for a source that lists no ISSN (P18) |
+| `harvest_by` | Blank: harvested by its ISSNs. `source_id`: harvested by its OpenAlex source id, for a source that lists no ISSN |
 | `reason` | Why the row is there, and the evidence |
 
 Only `include=yes` rows are harvested. `uv run commatlas journals validate` checks the file
@@ -36,18 +36,19 @@ without the network, and CI runs it on every push. The checks are:
 - every included row has `tag_scope` `yes` or `no`, no other row has one, and `no` needs a
   reason
 
-**Status on 2026-11-11 (S3c): 627 journals, 491 included (405 in the tagging scope, 86 out of
+**Status on 2026-11-11: 627 journals, 491 included (405 in the tagging scope, 86 out of
 it), 136 excluded, 0 pending.**
-- **Out of the tagging scope, still harvested:** ION GNSS+ and Speech Communication (P15 D1),
+- **Out of the tagging scope, still harvested:** ION GNSS+ and Speech Communication,
   and the 84 journals the maintainer's low-share review took out (section 4).
 - **Harvested by OpenAlex source id:** three included journals whose sources list no ISSN,
   *Reti Saperi Linguaggi*, *Comunicazione Politica* and *Visual Ethnography* (section 4).
   **All three stop in 2021 in OpenAlex**, which attaches no later work to them.
 - **The low-share review is fully decided.** Its last row, *Visual Ethnography*, which joined
   the list once it was included, is `keep` (the maintainer, 2026-11-19; section 4).
-- **Internal tables.** The quartile and rank tables below are for internal use, and the
-  repository is private. SCImago's answer of 2026-12-03 covers the Communication quartiles
-  and the counts by quartile, not the ranks ([licenses.md](licenses.md)).
+- **The quartiles and ranks below are SCImago's.** They are here with SCImago's written
+  permission (3 and 16 December 2026), for non-commercial use only, under CC BY-NC 4.0, with
+  SCImago cited ([licenses.md](licenses.md#tracked-files-with-sjr-derived-values)). Releases of
+  the dataset carry the Communication quartile in a table of its own, and never a rank.
 
 | origin | yes | no | What it is |
 |---|---|---|---|
@@ -55,7 +56,7 @@ it), 136 excluded, 0 pending.**
 | `aejmc_division` | 13 | 3 | Journals of AEJMC divisions and interest groups (section 2) |
 | `former_title` | 2 | 0 | Former titles of seed journals (section 2) |
 | `sjr` | 454 | 14 | The SJR 2025 Communication category (section 3) |
-| `topic_share` | 0 | 119 | S1 proposals from the dropped topic-share rule (section 5) |
+| `topic_share` | 0 | 119 | First proposals, from the dropped topic-share rule (section 5) |
 | **Total** | **491** | **136** | |
 
 The included journals by their SJR 2025 quartile in Communication:
@@ -69,13 +70,13 @@ The included journals by their SJR 2025 quartile in Communication:
 | **All included** | **125** | **124** | **124** | **107** | **11** | **491** |
 | In the tagging scope | 107 | 100 | 104 | 84 | 10 | 405 |
 
-## The rule (decisions D1 to D3, prompt P12, 2026-11-11)
-1. **D1, the seeds.** Keep all 22 ICA, NCA and AEJMC journals. They are defined by
+## The rule (2026-11-11)
+1. **The seeds.** Keep all 22 ICA, NCA and AEJMC journals. They are defined by
    association membership, not topic share, so Text and Performance Quarterly stays.
-2. **D2, the SJR category.** Add every journal in the SJR "Communication" subject category,
+2. **The SJR category.** Add every journal in the SJR "Communication" subject category,
    all quartiles, from the latest edition, recording the edition. All of them are harvested.
-   The tagging scope, for example Q1 and Q2 only, is decided at S4.
-3. **D3, the pending rows.**
+   Which of them are tagged was decided separately (section 4).
+3. **The pending rows.**
    - The 13 AEJMC division journals in OpenAlex: yes.
    - The 3 without an ISSN or OpenAlex source: no.
    - The 2 former titles: yes.
@@ -89,7 +90,7 @@ lists were read on 2026-11-11:
 - **ICA (7).** ICA's site (icahdq.org) refuses scripted requests (HTTP 403), so the list comes
   from the Journals section of the Wikipedia article on ICA. It is cross-checked against
   Crossref, which names Oxford University Press for all seven. The maintainer checks the list
-  on icahdq.org in a browser (D7).
+  on icahdq.org in a browser.
 - **NCA (12).** From natcom.org/nca-journals ("NCA publishes 12 academic journals", with
   Routledge/Taylor & Francis).
 - **AEJMC (3).** From aejmc.org/publications/aejmc-journals, which also gives the ISSNs.
@@ -150,7 +151,7 @@ topic is in the Communication subfield (3315), out of works with any primary top
   - The advertising division's journal is in OpenAlex under its former title, *Journal of
     Advertising Education*.
 
-## 2. AEJMC division journals and former titles (D3)
+## 2. AEJMC division journals and former titles
 - **AEJMC divisions and interest groups.** The 16 journals come from
   aejmc.org/publications/aejmc-dig-journals.
   - 13 are in OpenAlex and are included. 11 of them are also in the SJR category; *Journal of
@@ -164,7 +165,7 @@ topic is in the Communication subfield (3315), out of works with any primary top
     now Communication and Democracy.
   - Communication Yearbook, to 2016, which the Annals of the ICA succeeded.
 
-## 3. The SJR 2025 Communication category (D2)
+## 3. The SJR 2025 Communication category
 **The file.**
 - **How it was downloaded.** By hand, on 2026-11-11, from scimagojr.com: Journal Rankings →
   Social Sciences → Communication → Journals → Download data. The site answers scripted
@@ -222,7 +223,7 @@ topic is in the Communication subfield (3315), out of works with any primary top
 
 **The merge:**
 - 20 seeds and 11 division journals got their SJR fields.
-- 27 S1 proposals were in the category and became `origin=sjr`, included, with their S1
+- 27 topic-share proposals were in the category and became `origin=sjr`, included, with their
   evidence kept in the reason.
 - 424 journals are new rows, all included.
 - The 17 unmatched journals are excluded rows.
@@ -236,15 +237,15 @@ communication research in the narrow sense:
 - speech and hearing (*Communication Sciences and Disorders*)
 - one conference series on satellite navigation, the ION GNSS+ proceedings (rank 224)
 
-D2 harvests them all. Whether to tag all of them is the S4 scope decision.
+The rule harvests them all. Which of them are tagged is the tagging scope (section 4).
 
-## 4. S3: tagging scope, title searches, data quality (P15)
-**Tagging scope (D1).** Two included journals are out of the tagging scope. Both stay
+## 4. Tagging scope, title searches, data quality
+**Tagging scope.** Two included journals are out of the tagging scope. Both stay
 harvested.
 - **ION GNSS+:** the proceedings of a satellite-navigation meeting; 6,107 works.
 - **Speech Communication:** speech science and speech technology; 2,501 works.
 
-**The low-share review (P18; decided and applied on 2026-11-11).**
+**The low-share review (decided and applied on 2026-11-11).**
 `results/low_share_review.csv` lists every in-scope journal with under 1% of its works in
 OpenAlex's Communication subfield (`commatlas quality --write --below 0.01`; `--top N` lists
 the N lowest instead), and every journal with a typed decision. It listed 124 journals for the
@@ -262,9 +263,9 @@ among them.
   example *Learned Publishing*, *Digital Communications and Networks* and the *Journal of
   Visualized Surgery*.
 - **The decisions.** The maintainer decided all 124: 40 `keep`, 84 `out_of_scope`, and none
-  `exclude`. The notes give the planner's suggestions as the maintainer confirmed them. The one
-  change is *Dialogue and Discourse*, which the maintainer keeps where the planner suggested
-  out_of_scope; its note says so.
+  `exclude`. The notes give the suggestions the maintainer confirmed. The one change is *Dialogue and
+  Discourse*, which the maintainer keeps where the suggestion was out_of_scope; its note says
+  so.
 - **Applied** with `commatlas journals apply-review --write`. The 84 got `tag_scope=no`, with
   the reason "maintainer review 2026-11-11". They stay included and harvested, but their works
   are neither tagged nor in the gold-set population.
@@ -280,9 +281,9 @@ among them.
   - **The samples:** it has 85 works in the gold-set population, and none of them is in the
     v1 samples.
 
-**The discontinued journals (D3).** The 3 titles SJR marks "(discontinued)" stay included.
+**The discontinued journals.** The 3 titles SJR marks "(discontinued)" stay included.
 
-**Title searches for the 17 unmatched journals (D4).** One OpenAlex source search per journal
+**Title searches for the 17 unmatched journals.** One OpenAlex source search per journal
 was run, 170 credits in all, on 2026-11-11. A match needed the name, an ISSN and the publisher
 to agree, and **none did**, so all 17 stay excluded.
 - **Same-name candidates without ISSNs.** Five candidates have the exact name but are OpenAlex
@@ -295,7 +296,7 @@ to agree, and **none did**, so all 17 stay excluded.
   - *Visual Ethnography*
 - **The evidence:** `results/title_search_unmatched.csv`.
 
-**The ISSN-less candidates (P18).** The maintainer said no to ZTE Communications and SNAMS,
+**The ISSN-less candidates.** The maintainer said no to ZTE Communications and SNAMS,
 and yes to the other three if an identity check passes. Both answers are recorded in the
 `decision` column of `results/title_search_unmatched.csv`.
 - **The check.** `uv run commatlas journals identify` ran on 2026-11-11, at a cost of 7
@@ -321,7 +322,7 @@ and yes to the other three if an identity check passes. Both answers are recorde
     --decided-on 2026-11-11 --write` included both with `harvest_by=source_id`. It makes no
     network call: it reads the identity table and the `decision=yes` rows of the title-search
     file, whose notes record the decision.
-  - **A merged row.** Comunicazione Politica's source was also an S1 topic-share proposal on a
+  - **A merged row.** Comunicazione Politica's source was also a topic-share proposal on a
     row of its own (51% Communication share). That row is merged into its SJR row, with its
     evidence, so the list has 627 rows.
   - **Comunicazione Politica.** The source's homepage is `digital.casalini.it/19725094`,
@@ -338,7 +339,7 @@ and yes to the other three if an identity check passes. Both answers are recorde
 - **All three sources stop in 2021.** OpenAlex attaches no later work to them, so a journal
   harvested this way has no works after 2021 unless OpenAlex adds them.
 
-**The data-quality pass (D2).** `commatlas quality` checks every included journal.
+**The data-quality pass.** `commatlas quality` checks every included journal.
 - **JMLE.** The Journal of Media Literacy Education's source holds 4,066 works.
   - 3,509 of them are flagged in `data/exclusions.csv`: 587 dated before 2009, and 2,922 with
     neither JMLE's DOI prefix 10.23860 nor a page on the journal's own site. These are other
@@ -362,21 +363,21 @@ and yes to the other three if an identity check passes. Both answers are recorde
 - **How exclusions are applied.** All exclusions go through `data/exclusions.csv`, and
   `normalize` flags the matching works.
 
-## 5. The dropped topic-share rule (D2) and its evidence
-In S1 a journal was proposed when it had at least 200 works since 2000 and more than 50% of
+## 5. The dropped topic-share rule and its evidence
+At first a journal was proposed when it had at least 200 works since 2000 and more than 50% of
 its topic-classified works were in OpenAlex's Communication subfield (3315). It is dropped
 for two reasons.
 
 **It misses the field's core journals.**
 - Only 4 of the 22 seeds pass it.
 - Of the 482 SJR journals matched to OpenAlex, only **36** pass it.
-- **330** were not even in the S1 pool, which held only sources with at least 101
+- **330** were not even in the rule's pool, which held only sources with at least 101
   Communication-subfield works since 2000, because OpenAlex files most of their work under
   other subfields.
 
 | SJR 2025 journals (matched) | Count |
 |---|---|
-| In the S1 pool, share above 50% (pass) | 36 |
+| In the pool, share above 50% (pass) | 36 |
 | In the pool, 40 to 50% | 44 |
 | In the pool, 30 to 40% | 31 |
 | In the pool, 20 to 30% | 29 |
@@ -387,7 +388,7 @@ for two reasons.
 By quartile, the rule would pass 17 of 125 Q1 journals, 11 of 124 Q2, 5 of 124 Q3 and 3 of
 104 Q4.
 
-Some core journals, measured in the S1 pool:
+Some core journals, measured in the pool:
 
 | Journal | Share since 2000 | Under the topic-share rule |
 |---|---|---|
@@ -398,7 +399,7 @@ Some core journals, measured in the S1 pool:
 | Information, Communication & Society | 30% | fails |
 | Journal of Communication | 48% | fails |
 | Political Communication | 54% | passes |
-| Mass Communication and Society | 53% | passes (already listed in S1 as an AEJMC division journal) |
+| Mass Communication and Society | 53% | passes (already listed as an AEJMC division journal) |
 | Public Opinion Quarterly, Journal of Advertising, Communication Methods and Measures | not in the pool | never checked |
 
 **It admits journals that are not communication journals, and many trade titles.**
@@ -413,18 +414,18 @@ Some core journals, measured in the S1 pool:
 
 ## 6. Reproducing the list
 ```bash
-uv run commatlas journals verify --write --report verify.csv     # free lookups (S1)
+uv run commatlas journals verify --write --report verify.csv     # free lookups
 uv run commatlas journals sjr --csv data/external/sjr_communication_2025.csv \
-  --report sjr_match.csv --write                                  # free lookups (S2)
-uv run commatlas journals search-unmatched --report search.csv   # title searches (S3)
-uv run commatlas journals identify --report results/source_identity.csv --write   # P18
+  --report sjr_match.csv --write                                  # free lookups
+uv run commatlas journals search-unmatched --report search.csv   # title searches
+uv run commatlas journals identify --report results/source_identity.csv --write
 uv run commatlas journals include-source S4306506775 S4306534401 \
-  --decided-on 2026-11-11 --write                     # the maintainer's decision (S3c)
+  --decided-on 2026-11-11 --write                     # the maintainer's decision
 uv run commatlas harvest --source-id S4306525948 --source-id S4306506775 \
   --source-id S4306534401 --from-date 2000-01-01 --to-date 2026-11-11
 uv run commatlas journals validate
 uv run commatlas quality --write --below 0.01   # exclusions and review lists (normalized table)
-uv run commatlas journals apply-review --write  # the maintainer's low-share decisions (S3c)
+uv run commatlas journals apply-review --write  # the maintainer's low-share decisions
 ```
 - **What is logged.** Every call is logged in `data/usage_log.csv`.
 - **What a re-run changes.** `journals sjr` is idempotent: a second run changes nothing.

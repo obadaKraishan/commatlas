@@ -12,6 +12,9 @@ website, below), and the rest was sent as drafted.
   under CC BY-NC 4.0; the citation is confirmed. Not CC BY 4.0, and nothing beyond the two
   fields. Its key sentences, and the rule that follows from them, are in
   [licenses.md](../licenses.md).
+- **A second question, and its answer (2026-12-16):** the ranks and the quartiles in other SJR
+  categories that this repository's files and history hold may be public too, under the same
+  conditions ([licenses.md](../licenses.md)).
 
 ---
 

@@ -632,7 +632,7 @@ def test_the_plan_comes_before_any_model_call(world, mocked):
 
 def test_a_store_keyed_by_the_plain_key_is_rekeyed_before_a_run(world, mocked):
     paths, store, codes = world
-    # make the store as S6a left it: plain keys, no plain_key column, the rule "plain"
+    # make the store as it was before the re-key: plain keys, no plain_key column, the rule "plain"
     part = codes.parts()[0]
     t = pq.read_table(part)
     plain = t["plain_key"]

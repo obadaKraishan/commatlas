@@ -344,9 +344,9 @@ works, not people.
 {{doi_note}}
 
 ## Contact and corrections
-While the code repository is private, questions, corrections and removal requests go to the
-**Community** tab of this dataset on Hugging Face. When the repository
-(github.com/obadaKraishan/commatlas) is public, its issue forms join as a second route.
+Questions, corrections and removal requests go to the **Community** tab of this dataset on
+Hugging Face, or to the issues of the code repository, which is public:
+[github.com/obadaKraishan/commatlas/issues](https://github.com/obadaKraishan/commatlas/issues).
 
 **What a removal reaches.** {{zenodo_deposit}} For 30 days after publication, the record's files can still be
 corrected; after that, Zenodo changes them only in justified cases, such as copyright

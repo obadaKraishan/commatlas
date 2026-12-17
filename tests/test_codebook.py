@@ -41,7 +41,7 @@ def test_topics_secondary_topics_and_methods_fit_together():
     assert cb.variable("empirical").codes == ("empirical", "not_empirical")
 
 
-#: ICA's 34 units for ICA 2027 (P18 task 5): 28 divisions, then 6 interest groups.
+#: ICA's 34 units for ICA 2027: 28 divisions, then 6 interest groups.
 ICA_2027 = [
     "Activism, Communication & Social Justice",
     "Children, Adolescents & the Media",

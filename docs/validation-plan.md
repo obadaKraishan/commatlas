@@ -158,7 +158,7 @@ The repeatability check shows why codes are kept rather than drawn again: a seco
 same model and set-up changed about 7% of `primary_topic` codes and 10% of `primary_method`
 codes on the gold works (`results/population_v1_repeatability.json`).
 
-**Before S6 switches the rule on (the maintainer, 2026-11-26).** In the live check of
+**Before the monthly update switches the rule on (the maintainer, 2026-11-26).** In the live check of
 `rebuild_abstracts.py`, 2 of 10 sampled abstracts had changed within two weeks of the harvest
 (a Wilson 95% interval of 6% to 51%). So, before the first monthly update re-tags anything:
 - about 200 seeded free single-record lookups measure the rate at which abstracts change;

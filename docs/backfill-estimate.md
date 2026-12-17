@@ -1,7 +1,7 @@
 # Backfill estimate
 
-## S2: every included journal, 2000-01-01 to 2026-11-11
-Estimated on 2026-11-11 for the 488 `include=yes` journals of the S2 list
+## Every included journal, 2000-01-01 to 2026-11-11
+Estimated on 2026-11-11 for the 488 `include=yes` journals of the list as it was then
 ([journal-list.md](journal-list.md)) with:
 
 ```bash
@@ -16,7 +16,7 @@ uv run commatlas estimate --from-date 2000-01-01 --to-date 2026-11-11 \
 | Cost | **3,765 credits = $0.3765**, which is 47% of the $0.80 daily cap |
 | Request time | **about 42 to 126 min**, at 0.67 to 2 s per page |
 | Raw size | **about 6.2 GB** of JSONL, uncompressed, and **about 1.1 GB gzip** |
-| Limits set by P12 (600,000 works, 12 GB gzip) | **Within** |
+| Limits set beforehand (600,000 works, 12 GB gzip) | **Within** |
 | Days | One. The day's remaining budget was about 6,844 credits |
 | The estimate's own cost | 20 credits ($0.0020) |
 
@@ -26,7 +26,7 @@ uv run commatlas estimate --from-date 2000-01-01 --to-date 2026-11-11 \
   ISSNs are split between two calls.
 - **No hidden sources.** No group came back under a source id outside the list, and no listed
   source came back twice. So no second OpenAlex source shares one of these ISSNs.
-- **Size.** It uses the S1 smoke run's 17,614 bytes per work and its gzip ratio of 5.71
+- **Size.** It uses the smoke run's 17,614 bytes per work and its gzip ratio of 5.71
   (level 6). Those are 2024 records, the largest kind, so the size is an upper estimate.
 
 **By origin**
@@ -53,7 +53,7 @@ uv run commatlas estimate --from-date 2000-01-01 --to-date 2026-11-11 \
 
 | Journal | Works | Note |
 |---|---|---|
-| Proceedings of the International Technical Meeting of the Satellite Division of The Institute of Navigation, ION GNSS+ | 6,107 | Satellite navigation, filed by Scopus under Communication. In by D2, and a candidate to drop at the S4 scope decision |
+| Proceedings of the International Technical Meeting of the Satellite Division of The Institute of Navigation, ION GNSS+ | 6,107 | Satellite navigation, filed by Scopus under Communication. In by the SJR rule; harvested, but later left out of the tagging scope |
 | Journal of Media Literacy Education | 4,066 | Large for a journal founded in 2009; check its work types after normalization |
 | New Media & Society | 3,866 | |
 | Health Communication | 3,760 | |
@@ -68,7 +68,7 @@ The median journal has 553 works since 2000, and 11 have fewer than 50. Two have
 their ISSNs: *Paralleles* and *Global Media Journal, Canadian Edition*. Each still costs one
 call.
 
-## S2: the backfill as run (2026-11-11)
+## The backfill as run (2026-11-11)
 `uv run commatlas harvest --all --from-date 2000-01-01 --to-date 2026-11-11`, then
 `uv run commatlas check --from-date 2000-01-01 --to-date 2026-11-11 --deep`.
 
@@ -113,17 +113,17 @@ although the count did not change between their pages:
 - **The old runs stay.** The 11 superseded runs stay on the drive, because runs are never
   overwritten.
 
-**Lesson for the monthly update (S6):** run `commatlas check` after every harvest, and redo
+**Lesson for the monthly update:** run `commatlas check` after every harvest, and redo
 any journal whose works fall short of `meta.count`.
 
-## S1: the 22 seed journals (for the record)
+## The 22 seed journals (for the record)
 - **The estimate.** Made on 2026-11-11 for the seeds alone: 19,535 works, 208 pages, $0.0208.
 - **Work types.** 80% articles: 15,621 articles, 2,613 book reviews, 580 paratext, 476
   editorials, 119 errata, 107 reviews and 19 others. No work was dated after 2026.
 - **Corpus.** `corpus=all` adds 21 works (0.1%) to the default core corpus, which the
   harvester uses.
 
-## Smoke run (S1, 2026-11-11)
+## Smoke run (2026-11-11)
 `uv run commatlas harvest --issn 0021-9916 --year 2024`
 
 | | Value |

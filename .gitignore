@@ -1,3 +1,12 @@
+# Development notes are kept outside this repository.
+prompts/
+reports/
+CLAUDE.md
+AGENTS.md
+.agents/
+docs/session-log.md
+docs/roadmap.md
+
 # Raw and intermediate harvests are never committed. data/raw/ is a symlink to the external
 # data drive; data/interim/ holds working files. data/journals.csv and data/usage_log.csv are
 # tracked: the journal list is reviewed in git, and the usage log is the public cost record.

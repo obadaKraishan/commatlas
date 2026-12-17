@@ -1,5 +1,5 @@
 """The coding kit: blank coding sheets for the pilot and the gold set, their checks, and the
-coder guide (P18).
+coder guide.
 
 The sheets hold titles and abstracts, so they live in ``data/interim/coding/`` (gitignored)
 and go to coders as files, never through the repository. Every sheet is rebuilt from the

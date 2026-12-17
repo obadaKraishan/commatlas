@@ -388,7 +388,7 @@ def test_cli_journals_sjr_rejects_a_bad_file(tmp_path, capsys):
     assert "the file name says 2024" in capsys.readouterr().err
 
 
-# -- title searches for unmatched journals (P15 D4) ------------------------------------------
+# -- title searches for unmatched journals ---------------------------------------------------
 
 SEARCH = "https://api.openalex.org/sources"
 
@@ -664,7 +664,7 @@ def test_cli_journals_identify(tmp_path, mocked, monkeypatch, capsys):
     search = results / "title_search_unmatched.csv"
     search.write_text(
         "name,sjr_issns,best_source_id,decision,note\n"
-        f"{good.name},1972-5094,S77,yes,P18: yes if the identity check passes\n",
+        f"{good.name},1972-5094,S77,yes,yes if the identity check passes\n",
         encoding="utf-8",
     )
     mocked.add(
