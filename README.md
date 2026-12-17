@@ -58,7 +58,10 @@ OpenAlex ids, journal names, codes and counts.
 
 **Releases and commits.** The commit that each release from 1.1.0 to 1.2.0 names in its
 `manifest.json` comes from the history before this repository was made public, so it is not
-found here. Each version's tag (`v1.1.0`, `v1.1.1`, `v1.2.0`) marks the same code.
+found here. Each version's tag (`v1.1.0`, `v1.1.1`, `v1.2.0`) marks the same code. Commit messages
+from before this repository was made public (17 December 2026) name pull requests #1 to #29 of the
+earlier private repository; GitHub links those numbers to this repository's own issues and pull
+requests, which are different ones.
 
 ## Use
 ```bash
