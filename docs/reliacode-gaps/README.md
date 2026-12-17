@@ -14,7 +14,7 @@ Its first line, an HTML comment, holds the title, so the issue body does not rep
 | 4 | Reusable category sets: define a list of categories once, use it in several variables | [04](04-reusable-category-sets.md) |
 | 5 | Codebook metadata: provenance, scope and eligibility, and per-category notes | [05](05-codebook-metadata.md) |
 
-**Not drafted: a boolean type.** A two-category nominal variable covers it (P18).
+**Not drafted: a boolean type.** A two-category nominal variable covers it.
 
 **To file them,** run these from the CommAtlas repository root. They are not run here.
 
@@ -26,5 +26,5 @@ gh issue create --repo obadaKraishan/reliacode --title "Reusable category sets: 
 gh issue create --repo obadaKraishan/reliacode --title "Codebook metadata: provenance, scope and eligibility, and per-category notes" --body-file docs/reliacode-gaps/05-codebook-metadata.md
 ```
 
-The drafts link nothing in this private repository and hold no SJR values, titles or
+The drafts link nothing in this repository and hold no SJR values, titles or
 abstracts, so they can be posted as they are. Read them once before filing.

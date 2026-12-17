@@ -57,7 +57,7 @@ the exception.
 [validation plan](validation-plan.md), section 3):
 - **The rule of few positives is the plan's text:** fewer than 5 works marked present by either
   side. `method_other`, `topic_other` and `topic_not_communication` are not validated. The
-  scoring code counts each side apart since this session; the gold scoring stays as written.
+  scoring code has counted each side apart since then; the gold scoring stays as written.
 - **One merge, fixed before its figure:** `method_computational` and
   `method_secondary_archival` become `method_existing_data`.
   - Its rule and code were pushed at 19:56:52Z, and it was scored at 19:56:59Z.
@@ -315,8 +315,7 @@ present, so the model's own marks (9 to 11 works) lifted these three past 5, and
 either way the three are not released as they are. The code is unchanged and the gold set was
 not scored again; which reading stands is for the maintainer.
 
-**Proposals for the tags that fail** (for the maintainer and the planner; no prompt change and
-no new call). A merge is scored again on the same gold codes, mapped to the merged categories,
+**Proposals for the tags that fail** (for the maintainer; no prompt change and no new call). A merge is scored again on the same gold codes, mapped to the merged categories,
 once it is decided (`results/gold_v2_failing_tags.json` has the counts behind these):
 1. **`method_computational`** (0.69 [0.38, 0.91]; 12 gold positives, 8 model): the model missed
    5 of the 12, and on 3 of them it marked `method_secondary_archival`. (a) Merge it with
@@ -362,7 +361,7 @@ nothing of the population was sent. The 189,516 works have a mean unit of 1,219 
 
   With the 1h cache, a hit rate under about 53% costs more than no caching. A total of $100
   holds while the hit rate stays above about 83%.
-- **The plan in slices** (S4e): 19 slices of about 10,000 works (the last 9,516), in id order.
+- **The plan in slices:** 19 slices of about 10,000 works (the last 9,516), in id order.
   - Each slice is its own run, with its own run id, state file and ledger.
   - Each has a cost limit at its worst case, about $26 to $28. That is the reserve reliacode
     keeps back for a round (every request as large as the slice's longest call, all a 1h
@@ -755,7 +754,7 @@ Notes on the rows:
 ## 3. Kaggle's free GPU hours
 - **The quota.** Kaggle's documentation pages on GPU quota (kaggle.com/docs/notebooks,
   kaggle.com/docs/efficient-gpu-usage) return an empty page to a script, so their figures were
-  not read. The workspace plans on **about 30 GPU hours a week** on T4 x2. The maintainer
+  not read. The plan assumes **about 30 GPU hours a week** on T4 x2. The maintainer
   should read the current figure on his Kaggle account, with the maximum session length.
 - **The arithmetic.** A run's time is about (input tokens computed ÷ prefill rate) + (output
   tokens ÷ decode rate). The rates below are assumptions for both T4s together, not
@@ -774,17 +773,17 @@ Notes on the rows:
   - **The gold set and the pilot** take minutes.
   - **A monthly update** tags about 850 new works (13,600 calls), which is minutes.
 
-## 4. The cheapest option that meets the roadmap, and the questions it raises
+## 4. The cheapest option that meets the release rules, and the questions it raises
 **The cheapest option is A with B on the gold set only.**
 - **The released tags.** `Qwen/Qwen3-4B-Instruct-2507` on Kaggle T4 x2 with vLLM, for **$0**
   and about half a week to two weeks of GPU quota.
 - **The second coder.** Claude Haiku 5.5 on the gold set's 294 works only, for agreement:
   **$0.52 to $0.68** at the standard price. The Kaggle Model Proxy's free quota could cover
-  it instead: $10 a day and $100 a month when the workspace last read it, on 2026-11-12.
+  it instead: $10 a day and $100 a month as last read on 2026-11-12.
 
-**Why it meets the roadmap:**
-- the released tags come from an Apache-2.0 model, as the workspace requires for published
-  outputs;
+**Why it meets the rules:**
+- the released tags come from an Apache-2.0 model, the project's rule for published outputs
+  ([licenses.md](licenses.md));
 - each tag is scored against the gold standard before release (see
   [validation-plan.md](validation-plan.md));
 - the model id is pinned by its repository commit;
@@ -793,7 +792,7 @@ Notes on the rows:
 **What it does not settle:** whether a 4 B model reaches alpha 0.70 on every tag. Only the
 gold set can tell, and it is scored once. If a tag falls short, the choices are the 30B-A3B
 fallback on the same GPUs (decided before the gold set is scored, on the pilot), or
-dropping or merging the tag, as the roadmap says.
+dropping or merging the tag.
 
 **The questions it raises:**
 1. **One call per variable or one per work?** reliacode's `code()` asks one variable a call,
@@ -809,8 +808,8 @@ dropping or merging the tag, as the roadmap says.
    - Haiku 5.5 and the Qwen3.5 to 3.8 models need a server-side default or a reliacode change.
      The answer check does strip a `<think>` block, but thinking costs output tokens and time.
 3. **The abstracts on Kaggle.** A run on Kaggle needs the population's titles and abstracts in
-   a private Kaggle dataset. Is that upload covered by the publishing gate (`RELEASE_APPROVED`),
-   or is it a private working copy the maintainer uploads himself?
+   a private Kaggle dataset. Does that upload need the maintainer's approval like a release, or
+   is it a private working copy the maintainer uploads himself?
 4. **The quota.** The current weekly GPU hours and the session length, read on the account.
 5. **Haiku's role.** On the gold set only (the plan of record's agreement), or on the whole
    population as a second set of tags ($170 to $441)?
@@ -839,4 +838,4 @@ dropping or merging the tag, as the roadmap says.
 - **Ollama.** ollama.com/library: qwen3, qwen3.5, gpt-oss.
 - **Not read, because they returned an empty page to a script:**
   kaggle.com/docs/notebooks and kaggle.com/docs/efficient-gpu-usage. The maintainer reads them
-  in a browser. The Kaggle Model Proxy's quota is the workspace's note of 2026-11-12.
+  in a browser. The Kaggle Model Proxy's quota is as noted on 2026-11-12.

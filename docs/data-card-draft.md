@@ -1,15 +1,15 @@
 # CommAtlas data card (draft)
 
-**DRAFT, 2026-11-11 (S1; updated in S2, S3, S4, S5a, S5b, S5c and S6a).** Version 1.0.0 was
+**DRAFT, begun on 2026-11-11 and updated until 2026-12-12.** Version 1.0.0 was
 released on 2026-11-26. It is public on Hugging Face (`obadakr/commatlas`, tag `v1.0.0`) and
 archived on Zenodo (DOI `10.5281/zenodo.24564818`; all versions `10.5281/zenodo.24564817`), with
-a copy on Kaggle (`obadakraishan/commatlas`). The code repository stays private. This draft
+a copy on Kaggle (`obadakraishan/commatlas`). This draft
 keeps the record of the decisions behind the release; open decisions are marked **Decision**.
 
 **The release card (2026-11-25).** The card that ships is `src/commatlas/dataset_card.md`,
 filled from the built pack by `commatlas release build` (every count measured from the pack),
 with "Start here" first. This draft keeps the record of the decisions behind it; the section
-"The release pack, version 1.0.0" below gives the ones of S5a.
+"The release pack, version 1.0.0" below gives the first ones.
 
 ## Summary
 CommAtlas is the bibliographic record of works published in a reviewed list of
@@ -24,29 +24,29 @@ what communication research studies, how it studies it, and how both change over
   - the AEJMC division journals that are in OpenAlex
   - two former titles of seed journals
   - every journal in the SCImago (SJR) "Communication" subject category, all quartiles, latest
-    edition (decision D2)
+    edition
 
   Journals are harvested by their ISSNs. The exceptions are three journals whose OpenAlex
   sources list no ISSN, which are harvested by source id: *Reti Saperi Linguaggi*,
   *Comunicazione Politica* and *Visual Ethnography*. **These three stop in 2021 in OpenAlex.**
-- **Period and types (decision D5):**
+- **Period and types:**
   - Works published from **2000-01-01** onward.
   - **Every work type is harvested** and kept in the records: articles, reviews, book
     reviews, editorials, errata, paratext and so on.
   - The topic and method **tags cover articles and reviews only**.
-- **Update (decision D8):** monthly. OpenAlex's change-tracking filters need a paid plan, so
+- **Update:** monthly. OpenAlex's change-tracking filters need a paid plan, so
   each month re-pulls the last 24 months by publication date and diffs them against the
   previous release. A full re-pull through the API runs once a year. No snapshot is
-  downloaded ([roadmap](roadmap.md)).
+  downloaded.
 
-## Contents after S3c (2026-11-11)
+## Contents after the first harvest (2026-11-11)
 These are the local, unreleased numbers. They cover works published from 2000-01-01 to
 2026-11-11 in the 491 included journals. All were harvested on 2026-11-11, except
 *Comunicazione Politica* and *Visual Ethnography*, which were harvested on 2026-11-12 (UTC).
 
 **Exclusions.** 3,509 works are flagged in `data/exclusions.csv`. They are works that OpenAlex
 attributes to the source of the Journal of Media Literacy Education but that are other items
-of a university repository (P15 D2). They stay in the raw data and in the table, flagged, and
+of a university repository. They stay in the raw data and in the table, flagged, and
 every count below leaves them out. The problem was reported to OpenAlex on 2026-11-25
 ([openalex-report.md](openalex-report.md)), and OpenAlex answered on 2026-11-27 that the
 records reported are fixed. The exclusions stay as they are. In the first delivered monthly run
@@ -64,7 +64,7 @@ re-pull catches the older works.
 | **The gold-set population** (in scope, English, with an abstract): by the declared language / with the language check of 2026-11-19 (in the works table since 2026-11-21; gold sample v2 is drawn from it) | **184,339** / **189,516** |
 
 **The tagging scope.** 86 included journals are harvested but out of the tagging scope:
-- the ION GNSS+ satellite-navigation proceedings and Speech Communication (P15 D1)
+- the ION GNSS+ satellite-navigation proceedings and Speech Communication
 - 84 journals from the maintainer's review of the 124 in-scope journals with under 1% of their
   works in OpenAlex's Communication subfield (`results/low_share_review.csv`, decided and
   applied on 2026-11-11). The other 40 stay in scope.
@@ -78,7 +78,7 @@ re-pull catches the older works.
 
 215,268 works in the tagging scope (88.4%) have one.
 
-**Licenses (D4), by the primary location's license** (the version of record, since P15 D5):
+**Licenses, by the primary location's license** (the version of record):
 
 | Group | Licenses (OpenAlex's strings) | Works | Share |
 |---|---|---|---|
@@ -86,7 +86,7 @@ re-pull catches the older works.
 | Not open: NC or ND licenses, or `other-oa` | `cc-by-nc-nd` 28,377, `cc-by-nc` 19,548, `cc-by-nc-sa` 5,128, `cc-by-nd` 1,693, `other-oa` 1,624 | 56,370 | 16.2% |
 | Not open: no license | (none) | 237,769 | 68.1% |
 
-- **By the best open-access location** (the S2 basis), 57,762 works would be open.
+- **By the best open-access location** (the basis first used), 57,762 works would be open.
 - **In the tagging scope,** 36,211 works have an abstract under an open license, so the release
   could ship that many abstracts.
 - OpenAlex gives no `cc0` string; CC0 works appear as `public-domain`.
@@ -102,7 +102,7 @@ re-pull catches the older works.
 | German | 3,404 | |
 | None declared | 1,740 | |
 
-**The language check (P15 D7).**
+**The language check.**
 - **The check.** The maintainer checked a seeded, stratified sample of 50 articles and reviews
   by hand: 3 or 4 per stratum, over 5 language groups × 3 decades.
 - **The result.** 2 were declared wrongly: one French that is Spanish, and one Lithuanian that
@@ -162,7 +162,7 @@ abstract.
   abstract OpenAlex holds may be in another language. A Spanish-language journal's work with an
   English abstract is codeable, since an English abstract is enough.
 
-**SJR data (P15 D6, P18).** The journal list uses the SCImago Journal Rank (SJR) 2025
+**SJR data.** The journal list uses the SCImago Journal Rank (SJR) 2025
 "Communication" category.
 - **SCImago's terms** (its pages as read on 2026-11-25). Its FAQ (scimagolab.com/faqs-2/)
   says that "All the information shown on our website can be used as long as the SJCR's
@@ -176,7 +176,9 @@ abstract.
 - **SCImago's answer (2026-12-03):** both fields may be redistributed in CommAtlas for
   non-commercial purposes, with SCImago cited, under CC BY-NC 4.0; the citation is confirmed.
   It does not cover ranks, SJR values, quartiles in other categories, commercial use or CC BY
-  4.0 ([licenses.md](licenses.md)).
+  4.0 ([licenses.md](licenses.md)). Its second answer (2026-12-16) lets the code repository
+  hold ranks and other categories' quartiles in public, under the same terms; the dataset's
+  rule stays as it is.
 - **So versions 1.0.0 to 1.1.1 carry** each journal's identifiers and its inclusion reason (in
   the SJR 2025 Communication category), with the citation SCImago asks for: SCImago, (n.d.).
   SJR - SCImago Journal & Country Rank [Portal]. Retrieved November 11, 2026, from
@@ -189,7 +191,7 @@ abstract.
 - **Licenses stay per record.** Each record keeps its own license, and a `cc-by-sa` abstract
   keeps its share-alike terms.
 
-## The release pack, version 1.0.0 (S5a, 2026-11-25; not published)
+## The release pack, version 1.0.0 (2026-11-25, before publication)
 - **The version:** the frozen tags of tag version v1 on the harvest of 2026-11-11 (two journals
   on 2026-11-12).
 - **The tables** (Parquet and gzipped CSV each; every column in `src/commatlas/fields.py` and
@@ -223,7 +225,7 @@ abstract.
 - **Licenses on the platforms:** Hugging Face `license: other` with `LICENSES.md`; Kaggle
   `other` ("Other (specified in description)"). See [licenses.md](licenses.md).
 
-## The private upload of 1.0.0 (S5b, 2026-11-26; private, nothing public)
+## The private upload of 1.0.0 (2026-11-26, before publication)
 - **The gold table ships.** Both coders agreed to its release (the second coder's yes,
   2026-11-26), so the pack is built with `--with-gold`: six configurations, 20 files, 500.0 MB.
   The card lists the gold files in "Start here", gives them a row in "Contents and counts" and
@@ -238,9 +240,9 @@ abstract.
   that OpenAlex updates abstracts, so `rebuild_abstracts.py` can report some works as
   "changed". The card first said the record was permanent after 30 days; Zenodo's help page
   "Manage files" corrected that at the public release.
-- **Rebuilt from `main`** and compared with the S5a pack file by file: every table, the
+- **Rebuilt from `main`** and compared with the first pack file by file: every table, the
   start-here CSV, `codebook.csv` and the scripts are byte-equal; the gold files equal the ones
-  built beside the S5a pack; the differences are the card, `LICENSES.md` (the gold row),
+  built beside the first pack; the differences are the card, `LICENSES.md` (the gold row),
   `fields.csv` (31 gold rows added) and the workbook's two core-property dates. The workbook now
   has one fixed time, so later rebuilds give the same bytes.
 - **Uploaded** to `obadakr/commatlas`, private, in one commit (`65f72f03`, 2026-11-26 13:56
@@ -252,13 +254,13 @@ abstract.
   count.
 - **The maintainer's look** (2026-11-26): the card to its last heading, the file list, the
   "Start here" table and the six viewers: "looks good". No change was needed.
-- **Next, the public session:** the DOI reserved on Zenodo's form and put in the citation, the
+- **Next, the public release:** the DOI reserved on Zenodo's form and put in the citation, the
   `DRAFT` mark off, and one more sentence in "What a removal reaches" (the maintainer,
   2026-11-26): earlier versions keep what they held, and on a request for removal from every
   version, the dataset and its Kaggle copy are created again without it, as for CommonsWire and
   WarnText. Then a rebuild and check, the card uploaded, then public; then Kaggle.
 
-## The public release of 1.0.0 (S5c, 2026-11-26)
+## The public release of 1.0.0 (2026-11-26)
 - **The DOI.** Zenodo's API created the record's draft and reserved its DOI,
   `10.5281/zenodo.24564818`. The deposit script used a token that can create a draft and
   upload files but cannot publish. The citation names Zenodo as the publisher, and the card
@@ -271,11 +273,11 @@ abstract.
   - the Zenodo record's files can be corrected for 30 days after publication, and after that
     Zenodo changes them only in justified cases (copyright, personal data), through its support.
 - **Hugging Face.**
-  - **Deleted and created again.** The private dataset of S5b (commit `65f72f03`) was deleted
+  - **Deleted and created again.** The private dataset (commit `65f72f03`) was deleted
     and created again (the maintainer's decision), so the public history holds only the
     released files. The Hub serves an old commit by its id even when no branch reaches it.
-  - **Rebuilt and compared.** The pack was rebuilt from `main` and compared with S5b's
-    manifest. Every data file is byte-equal. The differences are the card, `manifest.json` and
+  - **Rebuilt and compared.** The pack was rebuilt from `main` and compared with the private
+    upload's manifest. Every data file is byte-equal. The differences are the card, `manifest.json` and
     the workbook's Read me sheet, which carries the citation.
   - **Uploaded and public.** It was uploaded privately and checked, then made public. Its
     commit `97e469d4` is tagged `v1.0.0`.
@@ -316,7 +318,7 @@ abstract.
   - Kaggle: 1 view, 0 downloads.
   - Zenodo: 0 views, 0 downloads.
 
-## The monthly update, tried once (S6a, 2026-11-26; nothing published)
+## The monthly update, tried once (2026-11-26; nothing published)
 The update was built and run once against 1.0.0, on the data drive, with delivery off: no
 upload, no pull request on the dataset, no tag, no Kaggle and no Zenodo.
 - **What a monthly version adds:**
@@ -352,9 +354,9 @@ upload, no pull request on the dataset, no tag, no Kaggle and no Zenodo.
   merges. Zenodo gets a version only for a minor release or a version a paper cites. Kaggle's
   copy is refreshed by hand and leaves `works.csv` out while the start-here CSV is the whole
   works table.
-- **Next, S6b:** the first delivered monthly version.
+- **Next:** the first delivered monthly version.
 
-## The first delivered monthly version, 1.1.0 (S6b, 2026-12-01)
+## The first delivered monthly version, 1.1.0 (2026-12-01)
 - **Before it, the maintainer's answers to the trial (2026-12-01):**
   - **The re-tagging key is the normalized text:** the SHA-256 of the text the model reads
     after Unicode NFKC, lower case, punctuation removed, spacing collapsed and a leading
@@ -389,7 +391,7 @@ upload, no pull request on the dataset, no tag, no Kaggle and no Zenodo.
 ## What each record holds
 
 ### From OpenAlex (CC0)
-These are the columns of the S2 normalized table (`data/interim/works.parquet`, local only).
+These are the columns of the normalized table (`data/interim/works.parquet`, local only).
 
 | Field | Notes |
 |---|---|
@@ -409,7 +411,7 @@ These are the columns of the S2 normalized table (`data/interim/works.parquet`, 
 | `cited_by_count` | As of the harvest date |
 | `is_oa`, `oa_status` | From OpenAlex's `open_access` |
 | `best_oa_license`, `primary_license` | The licenses OpenAlex gives for the best open-access location and for the primary location |
-| `license_group` | `open` when `primary_license` is CC BY, CC BY-SA, CC0 or public domain, else `not_open` (decision D4; the primary location since D5) |
+| `license_group` | `open` when `primary_license` is CC BY, CC BY-SA, CC0 or public domain, else `not_open` |
 | `landing_page_url` | The primary location's landing page |
 | `has_abstract`, `abstract`, `abstract_sha256` | The abstract rebuilt from OpenAlex's inverted index, and its SHA-256. Released only under the policy below |
 | `updated_date`, `harvest_run_id` | When OpenAlex last changed the record, and the harvest run it came from |
@@ -424,9 +426,9 @@ so later releases can add fields without a new download:
 ### Added by CommAtlas (CC BY 4.0)
 | Field | Notes |
 |---|---|
-| `topic_tags` | Labels from the CommAtlas codebook (S3), for articles and reviews. Each tag records `provenance` (`human_written`, `llm_drafted_human_edited` or `llm_drafted_human_validated` or, for a model's tag on a work no person looked at, `llm_generated_unreviewed`, whose validity is the tag's score on the gold set), the model name and license when a model was involved, and the prompt and codebook hashes |
+| `topic_tags` | Labels from the CommAtlas codebook, for articles and reviews. Each tag records `provenance` (`human_written`, `llm_drafted_human_edited` or `llm_drafted_human_validated` or, for a model's tag on a work no person looked at, `llm_generated_unreviewed`, whose validity is the tag's score on the gold set), the model name and license when a model was involved, and the prompt and codebook hashes |
 | `method_tags` | Same structure: for example survey, experiment, content analysis, interviews, computational |
-| `in_gold_set` | Whether the work is in the human-coded gold set (S3) |
+| `in_gold_set` | Whether the work is in the human-coded gold set |
 | `harvest` | Harvest run id, harvest date, and the CommAtlas version |
 | `codes_from_version`, `codes_kept_reasons` | From 1.1.0: the version whose release first carried a work's codes; for a work that left the tagging population only because its abstract is gone or no longer English, why its codes are kept |
 | `record_status`, `merged_into` | From the second version on: whether OpenAlex still returns the record (`current`), merged it into another work (`merged`, with that work's id), deleted it, gave it another source or a date before 2000 (`moved`), or has not been looked up yet (`not_checked`); such a record stays, flagged |
@@ -464,7 +466,7 @@ The gold codes are the cells on which the two coders agree (see below).
 
 See [licenses.md](licenses.md) for the details, including the SJR columns of the journal list.
 
-**Decision (model license, D6): Claude Haiku 5.5, frozen on 2026-11-25.** The pilot on 29
+**Decision (model license): Claude Haiku 5.5, frozen on 2026-11-25.** The pilot on 29
 works made Claude Haiku 5.5 the planned tagger (2026-11-24), and the one-call-per-work pilot
 kept it against an open-weight challenger, gpt-oss-120b, by a rule fixed before any call
 (2026-11-25). The figures are in [tagging-model-options.md](tagging-model-options.md).
@@ -538,7 +540,7 @@ kept it against an open-weight challenger, gpt-oss-120b, by a rule fixed before 
 - **Scoring.** The tags are scored by the [validation plan](validation-plan.md), fixed before any
   model tag existed. It also says what happens if the frozen model is retired.
 
-## Abstracts (decision D4: options A and C combined)
+## Abstracts (options A and C combined)
 Abstracts are the richest input for tagging and the most useful field for readers, but they
 are the one part of the record that is not openly licensed. The release therefore splits
 works into two groups:
@@ -546,15 +548,15 @@ works into two groups:
 | Works | What the release ships |
 |---|---|
 | License CC BY, CC BY-SA, CC0 or public domain (`license_group = open`) | The abstract text (A) |
-| Every other work, including NC and ND licenses and works without a license | IDs, metadata, tags and `abstract_sha256`, but no abstract text. A rebuild script (C, S5) fetches each record from OpenAlex, rebuilds the abstract from the inverted index, and compares it with the released hash, so a user can see which abstracts changed after tagging |
+| Every other work, including NC and ND licenses and works without a license | IDs, metadata, tags and `abstract_sha256`, but no abstract text. A rebuild script (C) fetches each record from OpenAlex, rebuilds the abstract from the inverted index, and compares it with the released hash, so a user can see which abstracts changed after tagging |
 
 - **Kept locally either way.** Abstracts are kept locally for tagging, in the normalized
   table, which is never committed.
-- **Which license (P15 D5).** The license is the primary location's: the version of record,
+- **Which license.** The license is the primary location's: the version of record,
   whose abstract OpenAlex usually holds. The table also keeps the best open-access location's
-  license, which S2 used.
+  license, which was used first.
 
-The S1 comparison that led to this choice is below.
+The first comparison that led to this choice is below.
 
 | | A. Store abstracts | B. IDs and derived tags only | C. Ship a rebuild script |
 |---|---|---|---|

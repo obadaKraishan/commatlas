@@ -6,15 +6,16 @@ still open.
 ## The parts
 | Part | License | Notes |
 |---|---|---|
-| Software (`src/`, `tests/`) | Apache-2.0 | [LICENSE](../LICENSE) and [NOTICE](../NOTICE) |
+| Software (`src/`, `tests/`, `scripts/`, `kaggle/`) | Apache-2.0 | [LICENSE](../LICENSE) and [NOTICE](../NOTICE). It covers the code only |
 | OpenAlex metadata in each record | CC0 1.0 | OpenAlex releases all of its data under CC0 |
-| The journal list, `data/journals.csv` | CC0 1.0 for CommAtlas's own columns | The SJR quartile and rank come from SCImago. Public releases carry neither in this table (see below) |
+| The journal list, `data/journals.csv` | CC0 1.0 for CommAtlas's own columns | The SJR quartile, rank and edition come from SCImago. Public releases carry none of them in this table (see below) |
+| SCImago's values in this repository's tracked files: quartiles, ranks and other fields of its export | CC BY-NC 4.0, with SCImago's citation | SCImago agreed in writing on 2026-12-03 and 2026-12-16. The files are listed [below](#tracked-files-with-sjr-derived-values) and in [NOTICE](../NOTICE) |
 | Each journal's membership in the SJR 2025 Communication category and its quartile in that category | CC BY-NC 4.0, with SCImago's citation | SCImago agreed in writing on 2026-12-03 (see below). Only in the SJR table (`sjr.parquet`, `sjr.csv.gz`), from version 1.2.0 on; its identifiers, copied from the journals table, stay CC0 1.0 |
 | Abstract text | Not CommAtlas's | It belongs to the publisher or the authors. A shipped abstract keeps its own license; the release follows the abstract policy below |
-| CommAtlas tags, the codebook, the reliability table and the data card | CC BY 4.0 | Tags start at S4 |
-| The rebuild scripts, `scripts/rebuild_abstracts.py` and `scripts/rebuild_sjr.py` | Apache-2.0 | They ship in the dataset too, so they work while the code repository is private |
+| CommAtlas tags, the codebook, the reliability table and the data card | CC BY 4.0 | |
+| The rebuild scripts, `scripts/rebuild_abstracts.py` and `scripts/rebuild_sjr.py` | Apache-2.0 | They ship in the dataset too, so they work without this repository |
 
-## The release pack, version 1.0.0 (built 2026-11-25, not published)
+## The release pack, version 1.0.0 (built 2026-11-25, released 2026-11-26)
 `commatlas release build` writes it to `data/release/1.0.0/` (gitignored). Each table's license,
 and each column's in `fields.csv`; `LICENSES.md` in the pack says the same:
 
@@ -23,7 +24,7 @@ and each column's in `fields.csv`; `LICENSES.md` in the pack says the same:
 | `works` | CC BY 4.0 as a whole; its OpenAlex fields, the journal-list columns and the harvest's bookkeeping CC0 1.0, marked per column |
 | `abstracts` | Each row's own license for its text (`cc-by`, `cc-by-sa` with its share-alike terms, or `public-domain`); its other columns CC0 1.0 |
 | `journals`, `exclusions` | CC0 1.0 (OpenAlex's identifiers and the journal list's own columns, as above) |
-| `reliability`, `gold` (built, switched off), `fields.csv`, `codebook.csv`, the card | CC BY 4.0 |
+| `reliability`, `gold`, `fields.csv`, `codebook.csv`, the card | CC BY 4.0 |
 | `rebuild_abstracts.py`, `rebuild_sjr.py` | Apache-2.0 |
 
 - **Hugging Face's card** declares `license: other`, `license_name: commatlas-per-table`,
@@ -41,17 +42,17 @@ and each column's in `fields.csv`; `LICENSES.md` in the pack says the same:
   `abstracts` table, since the release carries no SJR value, third-party text included.
   `rebuild_abstracts.py --abstracts abstracts.csv.gz` rebuilds them.
 
-## Abstracts: D4, decided on 2026-11-11
+## Abstracts (decided on 2026-11-11)
 The public release uses a hybrid of options A and C from the
 [data card draft](data-card-draft.md):
 - **Shipped with the text (A).** A work's abstract is shipped only when its license is CC BY,
   CC BY-SA, CC0 or public domain. There are no NC or ND licenses in that set.
-  - **The license basis (D5, P15):** the license OpenAlex gives for the work's **primary
+  - **The license basis:** the license OpenAlex gives for the work's **primary
     location**, the version of record, whose abstract OpenAlex usually holds
     (`primary_location.license`). It is held in the `license_group` column.
-  - The normalized table also keeps the best open-access location's license, the S2 basis.
+  - The normalized table also keeps the best open-access location's license, the basis first used.
 - **Not shipped (C).** Every other work ships its OpenAlex id, its metadata and its tags,
-  without the abstract. A rebuild script (planned for S5) fetches those abstracts from OpenAlex
+  without the abstract. A script, `rebuild_abstracts.py`, fetches those abstracts from OpenAlex
   and rebuilds them from the inverted index. It checks each one against the SHA-256 that the
   release ships, so a user can see which abstracts changed after tagging.
 - **Each record keeps its own license.** A shipped abstract carries its license string, and
@@ -59,10 +60,9 @@ The public release uses a hybrid of options A and C from the
   share-alike terms, so it is shipped under CC BY-SA, never relicensed under CC0 or CC BY.
 - **Kept locally either way.** Abstracts are kept locally for tagging, in
   `data/interim/works.parquet`, which is never committed.
-- **What D4 and D5 mean after S3c** (348,931 works, the 3,509 excluded works left out):
+- **What this meant for the first backfill** (348,931 works, the 3,509 excluded works left out):
   - **54,792 works (15.7%) are open** by the primary location: `cc-by` 50,881, `cc-by-sa`
-    2,842 and `public-domain` 1,069. By the best open-access location, the S2 basis, 57,762
-    would be.
+    2,842 and `public-domain` 1,069. By the best open-access location, 57,762 would be.
   - **36,211 works in the tagging scope** (articles and reviews in the 405 in-scope
     journals) have an abstract under an open license, so the release could ship that many
     abstracts.
@@ -70,8 +70,8 @@ The public release uses a hybrid of options A and C from the
 
 ## The model behind the released tags (Claude Haiku 5.5, frozen on 2026-11-25)
 The rule is that published outputs come from Apache-2.0 or MIT models unless this file says
-otherwise. The decision is made at S4, from reliability against the human gold set. The
-default plan:
+otherwise. The decision was made from reliability against the human gold set. The default
+plan was:
 - **Released tags** come from an Apache-2.0 model, run on Kaggle.
 - **Agreement check.** Claude Haiku, through Anthropic's Batch API, codes the same items as a
   second coder, and the agreement between the two is reported. Any spending on this needs the
