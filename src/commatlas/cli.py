@@ -1337,6 +1337,35 @@ def cmd_monthly_carry(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def cmd_monthly_withdraw(args: argparse.Namespace, paths: Paths) -> int:
+    """The last delivered version taken back, when its draft pull request was closed without a
+    merge (``monthly.withdraw``). It sends no request and moves no file."""
+    from commatlas import monthly
+
+    store = _monthly_store(args, paths)
+    try:
+        out = monthly.withdraw(store, version=args.version, pr=args.pr, reason=args.reason)
+    except monthly.MonthlyStop as exc:
+        print(f"refused: {exc} Nothing was written.", file=sys.stderr)
+        return exc.code
+    except (OSError, ValueError, KeyError) as exc:
+        print(
+            f"error: the store could not be read or written: {type(exc).__name__}: {exc}",
+            file=sys.stderr,
+        )
+        return EXIT_ERROR
+    print(
+        f"taken back: {out['version']} (pull request #{out['pr']}, the run of {out['run']}). Its "
+        "files stay where they are; the monthly job moves its pack aside at its next start"
+    )
+    print(f"the last delivered version: {out['base']}; the next run builds {out['next']}")
+    print(
+        f"WARNING: only for a pull request that was closed without a merge. If #{out['pr']} was "
+        "merged, this was a mistake: put it back before the next run"
+    )
+    return 0
+
+
 def client_base() -> str:
     from commatlas.config import API_BASE
 
@@ -4217,6 +4246,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--store", help="the store (default data/monthly, or COMMATLAS_MONTHLY_DIR)")
     p.add_argument("--version", required=True, help="the version to build, for example 1.2.0")
     p.set_defaults(func=cmd_monthly_carry)
+    p = msub.add_parser(
+        "withdraw",
+        help="take back the last delivered version, whose draft was closed without a merge",
+        description="Take back the last delivered version, when its draft pull request was closed "
+        "without a merge, so that the next run compares with the version before it. It sends no "
+        "request, so it cannot see whether the pull request was merged: use it only when it was "
+        "not. It writes the store's state once and moves no file; the codes that were made for "
+        "the version stay in the store, so no work is tagged twice for the same text. Exit 0 "
+        "when done, 2 when refused (nothing is written).",
+    )
+    p.add_argument("--store", help="the store (default data/monthly, or COMMATLAS_MONTHLY_DIR)")
+    p.add_argument("--version", required=True, help="the version the draft held, X.Y.Z")
+    p.add_argument("--pr", type=int, required=True, help="the pull request's number")
+    p.add_argument("--reason", required=True, help="why, in a few words; kept in the state")
+    p.set_defaults(func=cmd_monthly_withdraw)
 
     p = sub.add_parser("page", help="checks of the dataset page on Hugging Face (signed out)")
     psub = p.add_subparsers(dest="page_command", required=True)
