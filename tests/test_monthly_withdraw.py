@@ -5,13 +5,18 @@ temporary folder; no network, no model."""
 from __future__ import annotations
 
 import json
+import re
+from datetime import date
 
+import pyarrow.parquet as pq
 import pytest
 import responses
 
-from commatlas import hfpage, monthly
+import test_monthly
+from commatlas import citation, hfpage, monthly
 from commatlas.cli import main
 from commatlas.codestore import SEED
+from test_monthly import TEXT, FakeTagger, run_month, work_json, world  # noqa: F401
 
 
 def entry(version, run, pr, **more):
@@ -359,3 +364,163 @@ def test_versions_are_compared_as_numbers_and_a_first_version_has_no_pack(tmp_pa
                                            "compared")  # fmt: skip
     code, sentence = monthly.compare_public(store, b'{"version": "0.9.0"}')
     assert code == 3 and "was delivered by hand and is not public" in sentence
+
+
+# -- from a closed draft to the second delivery, with every stage of the runs ----------------------
+
+
+def deliver(store, pr):
+    """The state as the monthly job marks it once the draft is open."""
+    state = store.state()
+    state["versions"][-1].update(delivered=True, pr=pr, hub_commit="c" * 40)
+    store.save(state)
+
+
+def move_aside(store, stamp):
+    """What the monthly job's next start does with the packs that are not delivered."""
+    state = store.state()
+    for v in state["versions"]:
+        if v.get("delivered") or v.get("moved_aside"):
+            continue
+        name = f"{v['version']}-{'withdrawn' if v.get('withdrawn') else 'undelivered'}-{stamp}"
+        for suffix in ("-gold", "-inputs.json", ""):
+            (store.releases / f"{v['version']}{suffix}").rename(store.releases / f"{name}{suffix}")
+        v["moved_aside"] = name
+    store.save(state)
+
+
+def on_the_hub(pack):
+    """A commit that holds a pack, as the Hub lists it: large files by their LFS hash."""
+    manifest = (pack / "manifest.json").read_bytes()
+    files = [
+        {"path": f["path"], "sha256": f["sha256"], "blob_id": "f" * 40}
+        for f in json.loads(manifest)["files"]
+    ]
+    blob = hfpage.git_blob_id(manifest)
+    return {"files": [*files, {"path": "manifest.json", "sha256": None, "blob_id": blob}]}
+
+
+def history(store, tmp_path, refs, commits):
+    """The history check as the publish script asks it: the versions from the state."""
+    path = tmp_path / "listing.json"
+    path.write_text(
+        json.dumps(
+            {
+                "refs": {r: {"kind": "any", "target": c[0], "commits": c} for r, c in refs.items()},
+                "commits": commits,
+            }
+        )
+    )
+    args = ["page", "history", "--dataset", "x/y", "--listing", str(path)]
+    for version in store.released()[1:]:  # the first version's pack is not in this store
+        args += ["--pack", str(store.releases / version)]
+    for w in store.withdrawn():
+        args += ["--withdrawn", f"{w['pr']}={w['pack']}"]
+    return main(args)
+
+
+def pull(monkeypatch, *works):
+    """What OpenAlex holds from now on (the first five are the harvest's of the other tests)."""
+    monkeypatch.setattr(test_monthly, "PULL", [*BEFORE[:1], *works, *BEFORE[1:]])
+
+
+BEFORE = [w for w in test_monthly.PULL if not w["id"].endswith("/W2")]
+
+
+def test_from_a_closed_draft_to_the_second_delivery(world, mocked, monkeypatch, tmp_path, capsys):  # noqa: F811
+    monkeypatch.delitem(citation.VERSION_DOIS, "1.1.0", raising=False)
+    monkeypatch.delitem(citation.VERSION_DOIS, "1.1.1", raising=False)
+    paths, store, codes = world
+    mocked.add_callback(
+        responses.GET,
+        re.compile(r"https://api\.openalex\.org/.*"),
+        callback=lambda request: test_monthly.answer(request),
+    )
+    # 1.1.0: delivered as pull request 1 and merged
+    run_month(paths, store, codes, FakeTagger())
+    deliver(store, 1)
+    # 1.1.1: W2's abstract changed and W13 is new; delivered as pull request 2, then closed
+    w2 = work_json("W2", "An invented title for W2", TEXT.format("W2") + " Rewritten in part.")
+    w13 = work_json("W13", "A title of January", TEXT.format("W13"), day="2027-01-05")
+    pull(monkeypatch, w2, w13)
+    january = FakeTagger()
+    closed = run_month(paths, store, codes, january, day=date(2027, 1, 12))
+    assert (closed.record["base_version"], closed.record["version"]) == ("1.1.0", "1.1.1")
+    assert sorted(w for ids in january.ids.values() for w in ids) == ["W13", "W2"]
+    deliver(store, 2)
+    first_pack = json.loads((store.releases / "1.1.0" / "manifest.json").read_text())
+    closed_pack = on_the_hub(store.releases / "1.1.1")
+
+    # the job stops: main still holds 1.1.0
+    main_110 = json.dumps(first_pack).encode()
+    code, sentence = monthly.compare_public(store, main_110)
+    assert code == monthly.PUBLIC_OLDER and "Version 1.1.1 went out as pull request #2" in sentence
+    # and without the withdrawal, the next run would have compared with the closed version
+    assert monthly.next_run(store) == {"base": "1.1.1", "next": "1.1.2"}
+
+    assert take_back(store, version="1.1.1", pr="2") == 0
+    assert "the last delivered version: 1.1.0; the next run builds 1.1.1" in capsys.readouterr().out
+    assert monthly.compare_public(store, main_110)[0] == monthly.PUBLIC_SAME
+    move_aside(store, "2027-01-13T1537Z")
+    aside = store.releases / "1.1.1-withdrawn-2027-01-13T1537Z"
+    assert store.withdrawn() == [{"version": "1.1.1", "pr": 2, "pack": aside}]
+    assert (aside / "manifest.json").is_file() and not (store.releases / "1.1.1").exists()
+
+    # the new run, a day later: W14 is new since the closed one
+    w14 = work_json("W14", "A later title", TEXT.format("W14"), day="2027-01-12")
+    pull(monkeypatch, w2, w13, w14)
+    again = FakeTagger()
+    run = run_month(paths, store, codes, again, day=date(2027, 1, 13))
+    assert (run.record["base_version"], run.record["version"]) == ("1.1.0", "1.1.1")
+    # only the work that the closed version did not have is tagged
+    assert [w for ids in again.ids.values() for w in ids] == ["W14"]
+    assert run.record["stages"]["select"]["selected"] == 1
+    assert run.record["stages"]["build"]["release_check"] == "passes"
+    pack = store.releases / "1.1.1"
+    works = {r["id"]: r for r in pq.read_table(pack / "works.parquet").to_pylist()}
+    held = {w: (works[w]["codes_from_version"], works[w]["tag_run_id"][:16]) for w in works
+            if works[w]["tagged"]}  # fmt: skip
+    assert held["W13"] == held["W2"] == ("1.1.1", "monthly-20270112")
+    assert held["W14"] == ("1.1.1", "monthly-20270113")
+    assert held["W1"] == ("1.1.0", "monthly-20261212") and held["W5"][0] == "1.0.0"
+    # the changes since 1.1.0: those the closed version had, and the new one
+    changes = pq.read_table(pack / "changes.parquet").to_pylist()
+    assert {(r["version"], r["previous_version"]) for r in changes} == {("1.1.1", "1.1.0")}
+    kinds = {(r["id"], r["kind"]) for r in changes}
+    was = {(r["id"], r["kind"])
+           for r in pq.read_table(aside / "changes.parquet").to_pylist()}  # fmt: skip
+    assert {("W2", "abstract"), ("W2", "retagged"), ("W13", "new")} <= was
+    assert kinds == was | {("W14", "new")}
+    retagged = next(r for r in changes if r["kind"] == "retagged")
+    assert retagged["old_primary_topic"] == "political"  # the codes 1.1.0 had
+    card = (pack / "README.md").read_text()
+    assert "Version 1.1.1** updates version 1.1.0" in card
+    assert "2 from the monthly run of 2027-01-12 and 1 from the monthly run of 2027-01-13" in card
+
+    # the history: the closed pull request is still listed, and its files count there only
+    commits = {
+        "a" * 40: on_the_hub(store.releases / "1.1.0"),
+        "b" * 40: closed_pack,
+        "d" * 40: on_the_hub(pack),
+    }
+    refs = {"refs/heads/main": ["a" * 40], "refs/pr/2": ["b" * 40, "a" * 40]}
+    assert history(store, tmp_path, refs, {k: commits[k] for k in ("a" * 40, "b" * 40)}) == 0
+    assert "taken back: 1.1.1, whose files count in refs/pr/2 only" in capsys.readouterr().out
+    assert history(store, tmp_path, {**refs, "refs/tags/v1.1.1": ["b" * 40]}, commits) == 1
+    assert "reached from refs/tags/v1.1.1)" in capsys.readouterr().out
+
+    # the second delivery, as pull request 3; then its merge
+    deliver(store, 3)
+    assert monthly.compare_public(store, main_110)[1].startswith(
+        "Version 1.1.1 went out as pull request #3 and is not public"
+    )
+    refs["refs/pr/3"] = ["d" * 40, "a" * 40]
+    assert history(store, tmp_path, refs, commits) == 0
+    refs["refs/heads/main"] = ["d" * 40, "a" * 40]
+    assert history(store, tmp_path, refs, commits) == 0
+    code, sentence = monthly.compare_public(store, (pack / "manifest.json").read_bytes())
+    assert code == monthly.PUBLIC_SAME and sentence.endswith("its manifest equals the pack's")
+    assert store.released() == ["1.0.0", "1.1.0", "1.1.1"]
+    assert monthly.next_run(store) == {"base": "1.1.1", "next": "1.1.2"}
+    # and the month after compares with the second one
+    assert store.base()["run"] == "2027-01-13"
