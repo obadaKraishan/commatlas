@@ -1337,6 +1337,29 @@ def cmd_monthly_carry(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def cmd_monthly_public(args: argparse.Namespace, paths: Paths) -> int:
+    """Whether the store's last delivered version is the one the dataset's main holds, asked
+    signed out (``monthly.compare_public``). One sentence on the output; the reason why main
+    could not be read goes to the error output. Writes nothing."""
+    from commatlas import hfpage, monthly
+
+    store = _monthly_store(args, paths)
+    try:
+        store.base()  # the store first: without it there is nothing to ask for
+        commit, manifest = hfpage.main_manifest(args.dataset)
+        code, sentence = monthly.compare_public(store, manifest)
+    except hfpage.PageCheckError as exc:
+        print(f"SIGNED-OUT CHECK FAILED, nothing could be told: {exc}", file=sys.stderr)
+        print(monthly.UNREAD_SENTENCE)
+        return monthly.PUBLIC_UNREAD
+    except monthly.MonthlyStop as exc:
+        print(f"STOPPED: {exc}", file=sys.stderr)
+        return exc.code
+    print(f"{args.dataset}: main is at {commit}", file=sys.stderr)
+    print(sentence)
+    return code
+
+
 def cmd_monthly_versions(args: argparse.Namespace, paths: Paths) -> int:
     """The versions the store's state holds, one a line with tabs, for the publish script:
     ``delivered VERSION``, then ``withdrawn VERSION PULL_REQUEST PACK_FOLDER``. Writes nothing."""
@@ -4283,6 +4306,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--store", help="the store (default data/monthly, or COMMATLAS_MONTHLY_DIR)")
     p.add_argument("--version", required=True, help="the version to build, for example 1.2.0")
     p.set_defaults(func=cmd_monthly_carry)
+    p = msub.add_parser(
+        "public",
+        help="whether the last delivered version is the public one (signed out)",
+        description="Whether the store's last delivered version, which the next run compares "
+        "with, is the version that the dataset's main holds, asked signed out. Exit 0 when it is, "
+        "3 when main is older, 4 when main is newer, 5 when main could not be read.",
+    )
+    p.add_argument("--store", help="the store (default data/monthly, or COMMATLAS_MONTHLY_DIR)")
+    p.add_argument("--dataset", default="obadakr/commatlas")
+    p.set_defaults(func=cmd_monthly_public)
     p = msub.add_parser(
         "versions", help="the state's versions: delivered, and taken back (reads the state only)"
     )

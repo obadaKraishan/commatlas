@@ -5,6 +5,7 @@
   login and no stored token can slip in). It answers ``public`` or ``not public`` (a private
   dataset and a missing one look the same signed out), and raises on any other answer or on no
   answer, so a failed check is never mistaken for a passing one.
+- :func:`main_manifest` reads the manifest that the dataset's ``main`` holds, at main's commit.
 - :func:`heading_problems` compares the card's headings with the headings of the page as the
   Hub renders it, in order, down to the last one. A raw HTML tag in a card can hide everything
   after it on the rendered page while the source looks complete.
@@ -80,6 +81,27 @@ def visibility(dataset: str, session: Any = None) -> tuple[str, int]:
     if private is not False:
         raise PageCheckError(f"{url} answered 200 signed out, but private is {private!r}.")
     return "public", 200
+
+
+def main_manifest(dataset: str, session: Any = None) -> tuple[str, bytes]:
+    """main's commit and its ``manifest.json``, asked signed out: the file is read at that
+    commit, so the two belong together. Raises :class:`PageCheckError` on any other answer."""
+    s = session if session is not None else signed_out_session()
+    url = f"{SITE}/api/datasets/{dataset}"
+    r = signed_out_get(url, s)
+    if r.status_code != 200:
+        raise PageCheckError(f"{url} answered HTTP {r.status_code} signed out.")
+    try:
+        commit = r.json().get("sha")
+    except (ValueError, AttributeError) as exc:
+        raise PageCheckError(f"{url} answered 200 without its JSON.") from exc
+    if not re.fullmatch(r"[0-9a-f]{40}", str(commit)):
+        raise PageCheckError(f"{url} names no commit of main.")
+    url = f"{SITE}/datasets/{dataset}/resolve/{commit}/{MANIFEST_FILE}"
+    r = signed_out_get(url, s)
+    if r.status_code != 200:
+        raise PageCheckError(f"{url} answered HTTP {r.status_code} signed out.")
+    return commit, r.content
 
 
 # --- the card's headings, in the source and on the rendered page ---------------------------

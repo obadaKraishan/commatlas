@@ -7,8 +7,9 @@ from __future__ import annotations
 import json
 
 import pytest
+import responses
 
-from commatlas import monthly
+from commatlas import hfpage, monthly
 from commatlas.cli import main
 from commatlas.codestore import SEED
 
@@ -245,3 +246,116 @@ def test_the_versions_command_lists_the_state(tmp_path, capsys):
         "delivered\t1.2.0\n", f"withdrawn\t1.2.0\t3\t{store.root / 'release/1.2.0'}\n"
     )
     assert main(["monthly", "versions", "--store", str(tmp_path / "nowhere")]) == 2
+
+
+# -- the public version ---------------------------------------------------------------------------
+
+SHA = "a1" * 20
+API = "https://huggingface.co/api/datasets/obadakr/commatlas"
+MANIFEST_URL = f"https://huggingface.co/datasets/obadakr/commatlas/resolve/{SHA}/manifest.json"
+
+
+def ask(store, mocked, manifest=None, **answer):
+    """``monthly public`` with the dataset's main answering ``manifest`` (or as told)."""
+    mocked.add(responses.GET, API, json={"sha": SHA, "private": False})
+    if manifest is not None:
+        answer = {"body": manifest}
+    mocked.add(responses.GET, MANIFEST_URL, **answer)
+    before, files = store.state_path.read_bytes(), listing(store)
+    code = main(["monthly", "public", "--store", str(store.root)])
+    assert store.state_path.read_bytes() == before and listing(store) == files
+    for call in mocked.calls:
+        sent = {h.lower() for h in call.request.headers}
+        assert not sent & set(hfpage.CREDENTIAL_HEADERS), sent
+    return code
+
+
+def test_the_public_version_is_the_base(tmp_path, mocked, capsys, monkeypatch):
+    monkeypatch.setenv("HF_TOKEN", "invented")  # as in the monthly job, and never sent
+    store = invented_store(tmp_path / "store")
+    manifest = store.path("release/1.2.0/manifest.json").read_bytes()
+    assert ask(store, mocked, manifest) == 0
+    out = capsys.readouterr()
+    assert out.out == (
+        "the public version is the store's base (1.2.0); its manifest equals the pack's\n"
+    )
+    assert out.err == f"obadakr/commatlas: main is at {SHA}\n"
+
+
+def test_another_manifest_of_the_same_version_is_said_and_does_not_stop(tmp_path, mocked, capsys):
+    store = invented_store(tmp_path / "store")
+    assert ask(store, mocked, b'{"version": "1.2.0", "files": [], "card": "changed"}') == 0
+    assert capsys.readouterr().out == (
+        "the public version is the store's base (1.2.0); its manifest differs from the pack's in "
+        "the store, as after a change of the card on main; only the version decides\n"
+    )
+
+
+def test_an_older_public_version_names_the_pull_request(tmp_path, mocked, capsys):
+    store = invented_store(tmp_path / "store")
+    assert ask(store, mocked, b'{"version": "1.1.1"}') == 3
+    assert capsys.readouterr().out == (
+        "Version 1.2.0 went out as pull request #3 and is not public (the dataset's main holds "
+        "1.1.1): merge it, or, if it was closed without a merge, take it back (commatlas monthly "
+        "withdraw).\n"
+    )
+
+
+def test_a_newer_public_version_is_a_stop_of_its_own(tmp_path, mocked, capsys):
+    store = invented_store(tmp_path / "store")
+    monthly.withdraw(store, version="1.2.0", pr=3, reason="a mistake: it was merged")
+    assert ask(store, mocked, b'{"version": "1.2.0"}') == 4
+    assert capsys.readouterr().out == (
+        "The dataset's main holds 1.2.0, newer than 1.1.1, the last version the store holds as "
+        "delivered: if 1.2.0 was taken back although it had been merged, put it back first.\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"status": 503},
+        {"status": 404},
+        {"body": "<html>"},
+        {"body": "[]"},
+        {"body": '{"files": []}'},
+        {"body": '{"version": "1.2"}'},
+        {"body": '{"version": null}'},
+        {"body": b"\xff\xfe"},
+    ],
+    ids=str,
+)
+def test_a_main_that_cannot_be_read_is_never_taken_for_the_base(answer, tmp_path, mocked, capsys):
+    assert ask(invented_store(tmp_path / "store"), mocked, **answer) == 5
+    assert capsys.readouterr().out == monthly.UNREAD_SENTENCE + "\n"
+
+
+@pytest.mark.parametrize("answer", [{"status": 500}, {"body": "no"}, {"json": {}}, {"json": []}])
+def test_a_dataset_that_names_no_commit_is_not_read_further(answer, tmp_path, mocked, capsys):
+    store = invented_store(tmp_path / "store")
+    mocked.add(responses.GET, API, **answer)
+    assert main(["monthly", "public", "--store", str(store.root)]) == 5
+    out = capsys.readouterr()
+    assert out.out == monthly.UNREAD_SENTENCE + "\n"
+    assert out.err.startswith("SIGNED-OUT CHECK FAILED") and len(mocked.calls) == 1
+
+
+def test_no_network_is_unread_and_no_store_asks_nobody(tmp_path, mocked, capsys):
+    store = invented_store(tmp_path / "store")
+    assert main(["monthly", "public", "--store", str(store.root)]) == 5  # no answer is mocked
+    assert "ConnectionError" in capsys.readouterr().err
+    calls = len(mocked.calls)
+    assert main(["monthly", "public", "--store", str(tmp_path / "nowhere")]) == 2
+    assert len(mocked.calls) == calls and "no state in" in capsys.readouterr().err
+
+
+def test_versions_are_compared_as_numbers_and_a_first_version_has_no_pack(tmp_path):
+    store = invented_store(tmp_path / "store")
+    assert monthly.compare_public(store, b'{"version": "1.10.0"}')[0] == monthly.PUBLIC_NEWER
+    state = store.state()
+    store.save({**state, "versions": state["versions"][:1]})
+    code, sentence = monthly.compare_public(store, b'{"version": "1.0.0"}')
+    assert code == 0 and sentence.endswith("the store holds no pack of it, so its manifest was not "
+                                           "compared")  # fmt: skip
+    code, sentence = monthly.compare_public(store, b'{"version": "0.9.0"}')
+    assert code == 3 and "was delivered by hand and is not public" in sentence

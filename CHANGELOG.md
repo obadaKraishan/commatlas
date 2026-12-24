@@ -17,6 +17,9 @@ All notable changes to this project are recorded here. The format follows
 - **`commatlas page history --withdrawn N=PACK`** accepts the files of a version taken back in its
   own pull request, N, and in no other ref: the Hub lists a closed pull request's files for good.
   Every other file that no released version has is refused, as before.
+- **`commatlas monthly public`** says whether the store's last delivered version, which the next
+  run compares with, is the version that the dataset's `main` holds, asked signed out. The monthly
+  job asks it first and starts no run unless they are the same.
 - **`commatlas monthly versions`** lists the versions the store's state holds as delivered, and
   those taken back with their pull request and pack.
 

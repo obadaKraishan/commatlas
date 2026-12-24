@@ -33,6 +33,10 @@ the changed and new works tagged under the re-tagging rule, and the next version
     that lost only its abstract or its English keeps its codes), the changes rows of retagged
     and untagged works, the pack, and the release check.
 
+**The base is the public version.** ``compare_public`` (``commatlas monthly public``) compares
+the last delivered version with the one the dataset's ``main`` holds; the monthly job starts no
+run unless they are the same.
+
 **A draft closed without a merge** is taken back with ``withdraw`` (``commatlas monthly
 withdraw``): the version is no longer the base, and the next run compares with the one before
 it. The state is written once and no file is moved; the codes that were paid for stay in the
@@ -44,6 +48,7 @@ ids stay in the store.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
@@ -92,6 +97,9 @@ SCHEMA = pa.schema(
 )
 #: Exit codes of ``commatlas monthly run``.
 DONE, STOPPED_BUDGET, STOPPED = 0, 3, 6
+#: Exit codes of ``commatlas monthly public``: the dataset's main holds the store's base, an
+#: older version, a newer one, or could not be read.
+PUBLIC_SAME, PUBLIC_OLDER, PUBLIC_NEWER, PUBLIC_UNREAD = 0, 3, 4, 5
 
 
 class MonthlyStop(RuntimeError):
@@ -1317,6 +1325,58 @@ def next_run(store: Store) -> dict[str, str]:
     """What the next run builds (no write): the last delivered version and the next one."""
     base = store.base()
     return {"base": base["version"], "next": next_version(base["version"], not base.get("changes"))}
+
+
+# -- the base is the public version ----------------------------------------------------------------
+
+
+def compare_public(store: Store, manifest: bytes) -> tuple[int, str]:
+    """The last delivered version against the one ``manifest`` names, the ``manifest.json`` that
+    the dataset's main holds: an exit code (``PUBLIC_*``) and a sentence that says it, with
+    version and pull-request numbers only. Only the version decides: a card can be changed on
+    main, and then the manifest differs from the pack's in the store, which the sentence says."""
+    base = store.base()
+    held = base["version"]
+    try:
+        public = str(json.loads(manifest)["version"])
+    except (ValueError, KeyError, TypeError):
+        public = ""
+    if not re.fullmatch(r"\d+\.\d+\.\d+", public):
+        return PUBLIC_UNREAD, UNREAD_SENTENCE
+    if pack.version_tuple(public) < pack.version_tuple(held):
+        if base.get("pr") is None:
+            return PUBLIC_OLDER, (
+                f"Version {held} was delivered by hand and is not public (the dataset's main "
+                f"holds {public}): publish it first."
+            )
+        return PUBLIC_OLDER, (
+            f"Version {held} went out as pull request #{base['pr']} and is not public (the "
+            f"dataset's main holds {public}): merge it, or, if it was closed without a merge, take "
+            "it back (commatlas monthly withdraw)."
+        )
+    if pack.version_tuple(public) > pack.version_tuple(held):
+        return PUBLIC_NEWER, (
+            f"The dataset's main holds {public}, newer than {held}, the last version the store "
+            f"holds as delivered: if {public} was taken back although it had been merged, put it "
+            "back first."
+        )
+    own = store.path(base["pack"]) / "manifest.json" if base.get("pack") else None
+    if own is None or not own.is_file():
+        note = "the store holds no pack of it, so its manifest was not compared"
+    elif hashlib.sha256(manifest).hexdigest() == pack.sha256_file(own):
+        note = "its manifest equals the pack's"
+    else:
+        note = (
+            "its manifest differs from the pack's in the store, as after a change of the card on "
+            "main; only the version decides"
+        )
+    return PUBLIC_SAME, f"the public version is the store's base ({held}); {note}"
+
+
+UNREAD_SENTENCE = (
+    "The public version could not be read from the dataset's main (its manifest.json, signed "
+    "out), so it was not compared with the store's last delivered version."
+)
 
 
 # -- a version whose draft was closed without a merge ---------------------------------------------
