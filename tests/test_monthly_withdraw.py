@@ -229,3 +229,19 @@ def test_what_the_state_says_of_its_versions(tmp_path):
     state["versions"][-1]["moved_aside"] = "1.2.0-withdrawn-x"
     store.save(state)
     assert store.withdrawn()[0]["pack"] == pack / "1.2.0-withdrawn-x"
+
+
+def test_the_versions_command_lists_the_state(tmp_path, capsys):
+    store = invented_store(tmp_path / "store")
+    before = store.state_path.read_bytes()
+    command = ["monthly", "versions", "--store", str(store.root)]
+    assert main(command) == 0
+    delivered = "".join(f"delivered\t{v}\n" for v in ("1.0.0", "1.1.0", "1.1.1", "1.2.0"))
+    assert capsys.readouterr().out == delivered
+    assert store.state_path.read_bytes() == before
+    monthly.withdraw(store, version="1.2.0", pr=3, reason="invented")
+    assert main(command) == 0
+    assert capsys.readouterr().out == delivered.replace(
+        "delivered\t1.2.0\n", f"withdrawn\t1.2.0\t3\t{store.root / 'release/1.2.0'}\n"
+    )
+    assert main(["monthly", "versions", "--store", str(tmp_path / "nowhere")]) == 2

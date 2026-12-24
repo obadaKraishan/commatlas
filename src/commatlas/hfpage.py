@@ -217,8 +217,37 @@ def git_blob_id(data: bytes) -> str:
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
+class _Held:
+    """What some versions' manifests hold, in the forms a listing's files are matched by."""
+
+    def __init__(self, manifests: Sequence[tuple[Mapping[str, Any], str]]):
+        self.pairs = {(f["path"], f["sha256"]) for m, _ in manifests for f in m["files"]}
+        #: A small file the Hub keeps outside LFS has no LFS hash: it is matched by its git
+        #: blob id.
+        self.blob_pairs = {(f["path"], f.get("blob_id")) for m, _ in manifests for f in m["files"]}
+        self.hashes = {sha for _, sha in self.pairs}
+        self.blobs = {blob for _, blob in manifests}
+
+    def has(self, f: Mapping[str, Any], converted: bool) -> bool:
+        path, sha = f["path"], f.get("sha256")
+        if path == MANIFEST_FILE:
+            return f.get("blob_id") in self.blobs
+        if converted:
+            return sha is not None and sha in self.hashes
+        if sha is None:
+            return (path, f.get("blob_id")) in self.blob_pairs
+        return (path, sha) in self.pairs
+
+
+def pull_request_ref(number: int) -> str:
+    """The Hub's ref of a pull request."""
+    return f"refs/pr/{number}"
+
+
 def history_problems(
-    listing: Mapping[str, Any], manifests: Sequence[tuple[Mapping[str, Any], str]]
+    listing: Mapping[str, Any],
+    manifests: Sequence[tuple[Mapping[str, Any], str]],
+    withdrawn: Sequence[tuple[Mapping[str, Any], str, int]] = (),
 ) -> list[str]:
     """Each file of a commit that some ref reaches and that no released version holds.
 
@@ -229,12 +258,15 @@ def history_problems(
     ref), or, for a small file kept outside LFS, by path and git blob id; ``manifest.json`` must
     be a released manifest; the card and ``.gitattributes`` may be any. Messages name commits,
     refs and paths only; nothing is downloaded or read.
+
+    ``withdrawn`` are the versions taken back, each with the number of its pull request, which
+    was closed without a merge: the Hub keeps that pull request's ref, so the version's files
+    count there, and in no other ref.
     """
-    pairs = {(f["path"], f["sha256"]) for m, _ in manifests for f in m["files"]}
-    #: A small file the Hub keeps outside LFS has no LFS hash: it is matched by its git blob id.
-    blob_pairs = {(f["path"], f.get("blob_id")) for m, _ in manifests for f in m["files"]}
-    hashes = {sha for _, sha in pairs}
-    blobs = {blob for _, blob in manifests}
+    released = _Held(manifests)
+    own: dict[str, list[_Held]] = {}
+    for manifest, blob, number in withdrawn:
+        own.setdefault(pull_request_ref(number), []).append(_Held([(manifest, blob)]))
     refs = listing.get("refs") or {}
     if not refs:
         return ["no ref is listed: the listing is empty or the dataset has no branch"]
@@ -248,18 +280,10 @@ def history_problems(
                 problems.append(f"{ref} reaches {commit[:8]}, whose files are not listed")
                 continue
             for f in files.get("files") or []:
-                path, sha = f["path"], f.get("sha256")
+                path = f["path"]
                 if path == CARD_FILE or path in HUB_FILES:
                     continue
-                if path == MANIFEST_FILE:
-                    ok = f.get("blob_id") in blobs
-                elif converted:
-                    ok = sha is not None and sha in hashes
-                elif sha is None:
-                    ok = (path, f.get("blob_id")) in blob_pairs
-                else:
-                    ok = (path, sha) in pairs
-                if not ok:
+                if not any(held.has(f, converted) for held in (released, *own.get(ref, ()))):
                     found.setdefault((commit, path), set()).add(ref)
     for (commit, path), by in sorted(found.items()):
         problems.append(

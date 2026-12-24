@@ -14,6 +14,11 @@ All notable changes to this project are recorded here. The format follows
   pull request's number, an empty reason, a version that an unfinished run compares with, and a
   version before it whose files are missing. The codes already made stay in the codes store, so no
   work is tagged twice for the same text.
+- **`commatlas page history --withdrawn N=PACK`** accepts the files of a version taken back in its
+  own pull request, N, and in no other ref: the Hub lists a closed pull request's files for good.
+  Every other file that no released version has is refused, as before.
+- **`commatlas monthly versions`** lists the versions the store's state holds as delivered, and
+  those taken back with their pull request and pack.
 
 ### Changed (the repository made public, 2026-12-17)
 - **Removed internal development notes and the roadmap from the repository,** and the internal
