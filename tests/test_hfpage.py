@@ -375,3 +375,109 @@ def test_a_small_file_outside_lfs_is_matched_by_its_git_blob_id():
         "commits": {"c1": {"files": [{"path": "fields.csv", "sha256": None, "blob_id": "0" * 40}]}},
     }
     assert hfpage.history_problems(changed, [(manifest, "m" * 40)])
+
+
+# A version whose draft pull request was closed without a merge: the Hub keeps the pull request's
+# ref, and its files count there only.
+CLOSED = {
+    "version": "9.9.10",
+    "files": [
+        {"path": "alerts/messages.parquet", "sha256": "a" * 64},  # the released one, unchanged
+        {"path": "alerts/text_other.parquet", "sha256": "5" * 64},
+        {"path": "fields.csv", "sha256": "4" * 64, "blob_id": "4" * 40},
+    ],
+}
+CLOSED_BLOB = "3" * 40
+RELEASED = [(MANIFEST, MANIFEST_BLOB)]
+
+
+def closed_listing(**more):
+    """main and its tag at the released version, and pull request 4 with the closed one."""
+    refs = {
+        "refs/heads/main": {"kind": "branches", "target": "1" * 40, "commits": ["1" * 40]},
+        "refs/tags/v9.9.9": {"kind": "tags", "target": "1" * 40, "commits": ["1" * 40]},
+        "refs/pr/4": {
+            "kind": "pullRequests",
+            "target": "2" * 40,
+            "commits": ["2" * 40, "1" * 40],
+        },
+        **more,
+    }
+    closed = commit(
+        [
+            (".gitattributes", None, "d" * 40),
+            ("README.md", None, "0" * 40),
+            ("manifest.json", None, CLOSED_BLOB),
+            ("alerts/messages.parquet", "a" * 64, "f" * 40),
+            ("alerts/text_other.parquet", "5" * 64, "f" * 40),
+            ("fields.csv", None, "4" * 40),
+        ]
+    )
+    return {"refs": refs, "commits": {"1" * 40: released_commit(), "2" * 40: closed}}
+
+
+def test_a_version_taken_back_counts_in_its_own_pull_request_only():
+    listing = closed_listing()
+    names = ["alerts/text_other.parquet", "fields.csv", "manifest.json"]
+    # not known: its three files are refused, as before
+    assert hfpage.history_problems(listing, RELEASED) == [
+        f"22222222 holds {name}, which no released version has (reached from refs/pr/4)"
+        for name in names
+    ]
+    assert hfpage.history_problems(listing, RELEASED, [(CLOSED, CLOSED_BLOB, 4)]) == []
+    # known, but as another pull request's
+    assert len(hfpage.history_problems(listing, RELEASED, [(CLOSED, CLOSED_BLOB, 5)])) == 3
+    # the same commit reached from anywhere else: refused, and only that ref is named
+    for ref, kind in (
+        ("refs/heads/main", "branches"),
+        ("refs/tags/v9.9.10", "tags"),
+        ("refs/pr/5", "pullRequests"),
+        ("refs/pr/40", "pullRequests"),
+    ):
+        elsewhere = closed_listing(**{ref: {"kind": kind, "commits": ["2" * 40]}})
+        assert hfpage.history_problems(elsewhere, RELEASED, [(CLOSED, CLOSED_BLOB, 4)]) == [
+            f"22222222 holds {name}, which no released version has (reached from {ref})"
+            for name in names
+        ], ref
+    # the Hub's converted copy of its data: refused too
+    listing["refs"]["refs/convert/parquet"] = {"kind": "converts", "commits": ["6" * 40]}
+    listing["commits"]["6" * 40] = commit([("x/0000.parquet", "5" * 64, "f" * 40)])
+    assert hfpage.history_problems(listing, RELEASED, [(CLOSED, CLOSED_BLOB, 4)]) == [
+        "66666666 holds x/0000.parquet, which no released version has (reached from "
+        "refs/convert/parquet)"
+    ]
+    # a file that neither version has, in its own pull request: refused
+    listing = closed_listing()
+    listing["commits"]["2" * 40]["files"].append(
+        {"path": "alerts/other.parquet", "sha256": "7" * 64, "blob_id": "f" * 40}
+    )
+    assert len(hfpage.history_problems(listing, RELEASED, [(CLOSED, CLOSED_BLOB, 4)])) == 1
+
+
+def test_the_history_command_names_the_version_taken_back(tmp_path, capsys):
+    import json
+
+    packs = {}
+    for manifest in (MANIFEST, CLOSED):
+        folder = tmp_path / manifest["version"]
+        folder.mkdir()
+        (folder / "manifest.json").write_text(json.dumps(manifest))
+        packs[manifest["version"]] = hfpage.git_blob_id((folder / "manifest.json").read_bytes())
+    listing = closed_listing()
+    for name, blob in (("1" * 40, packs["9.9.9"]), ("2" * 40, packs["9.9.10"])):
+        for f in listing["commits"][name]["files"]:
+            if f["path"] == "manifest.json":
+                f["blob_id"] = blob
+    path = tmp_path / "listing.json"
+    path.write_text(json.dumps(listing))
+    args = ["page", "history", "--dataset", "x/y", "--pack", str(tmp_path / "9.9.9")]
+    args += ["--listing", str(path)]
+    assert cli.main(args) == 1
+    assert "STOP: 3 problem(s)" in capsys.readouterr().out
+    assert cli.main([*args, "--withdrawn", f"4={tmp_path / '9.9.10'}"]) == 0
+    out = capsys.readouterr().out
+    assert "taken back: 9.9.10, whose files count in refs/pr/4 only" in out
+    assert "released versions: 9.9.9\n" in out and "History passed" in out
+    for bad in ("4", "=x", "four=x", "4="):
+        with pytest.raises(SystemExit):
+            cli.main([*args, "--withdrawn", bad])

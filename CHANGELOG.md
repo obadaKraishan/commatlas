@@ -6,6 +6,23 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added (a monthly draft closed without a merge)
+- **`commatlas monthly withdraw --version V --pr N --reason TEXT`** takes back the last delivered
+  version, when its draft pull request was closed without a merge: the next run then compares
+  with the version before it and builds the same number again. It sends no request, writes the
+  store's state once and moves no file. It refuses any version but the last delivered one, another
+  pull request's number, an empty reason, a version that an unfinished run compares with, and a
+  version before it whose files are missing. The codes already made stay in the codes store, so no
+  work is tagged twice for the same text.
+- **`commatlas page history --withdrawn N=PACK`** accepts the files of a version taken back in its
+  own pull request, N, and in no other ref: the Hub lists a closed pull request's files for good.
+  Every other file that no released version has is refused, as before.
+- **`commatlas monthly public`** says whether the store's last delivered version, which the next
+  run compares with, is the version that the dataset's `main` holds, asked signed out. The monthly
+  job asks it first and starts no run unless they are the same.
+- **`commatlas monthly versions`** lists the versions the store's state holds as delivered, and
+  those taken back with their pull request and pack.
+
 ### Changed (the repository made public, 2026-12-17)
 - **Removed internal development notes and the roadmap from the repository,** and the internal
   numbers that pointed to them from the docs, the code, the tests and the review notes. No code,

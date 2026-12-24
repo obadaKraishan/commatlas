@@ -33,12 +33,22 @@ the changed and new works tagged under the re-tagging rule, and the next version
     that lost only its abstract or its English keeps its codes), the changes rows of retagged
     and untagged works, the pack, and the release check.
 
+**The base is the public version.** ``compare_public`` (``commatlas monthly public``) compares
+the last delivered version with the one the dataset's ``main`` holds; the monthly job starts no
+run unless they are the same.
+
+**A draft closed without a merge** is taken back with ``withdraw`` (``commatlas monthly
+withdraw``): the version is no longer the base, and the next run compares with the one before
+it. The state is written once and no file is moved; the codes that were paid for stay in the
+codes store, so no work is tagged twice for the same text.
+
 Nothing is printed or written to a tracked file but counts, names and paths; the files with
 ids stay in the store.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
@@ -87,6 +97,9 @@ SCHEMA = pa.schema(
 )
 #: Exit codes of ``commatlas monthly run``.
 DONE, STOPPED_BUDGET, STOPPED = 0, 3, 6
+#: Exit codes of ``commatlas monthly public``: the dataset's main holds the store's base, an
+#: older version, a newer one, or could not be read.
+PUBLIC_SAME, PUBLIC_OLDER, PUBLIC_NEWER, PUBLIC_UNREAD = 0, 3, 4, 5
 
 
 class MonthlyStop(RuntimeError):
@@ -174,6 +187,22 @@ class Store:
     def path(self, text: str) -> Path:
         p = Path(text)
         return p if p.is_absolute() else self.root / p
+
+    def released(self) -> list[str]:
+        """The versions the state holds as delivered, oldest first."""
+        return [v["version"] for v in self.state()["versions"] if v.get("delivered")]
+
+    def withdrawn(self) -> list[dict[str, Any]]:
+        """The versions taken back (``withdraw``), oldest first: the pull request each went out
+        as, and its pack's folder, under its new name once it was moved aside."""
+        out = []
+        for v in self.state()["versions"]:
+            if not v.get("withdrawn"):
+                continue
+            where = v.get("pack") or f"release/{v['version']}"
+            folder = self.releases / v["moved_aside"] if v.get("moved_aside") else self.path(where)
+            out.append({"version": v["version"], "pr": v["withdrawn"]["pr"], "pack": folder})
+        return out
 
 
 def init(
@@ -1296,6 +1325,130 @@ def next_run(store: Store) -> dict[str, str]:
     """What the next run builds (no write): the last delivered version and the next one."""
     base = store.base()
     return {"base": base["version"], "next": next_version(base["version"], not base.get("changes"))}
+
+
+# -- the base is the public version ----------------------------------------------------------------
+
+
+def compare_public(store: Store, manifest: bytes) -> tuple[int, str]:
+    """The last delivered version against the one ``manifest`` names, the ``manifest.json`` that
+    the dataset's main holds: an exit code (``PUBLIC_*``) and a sentence that says it, with
+    version and pull-request numbers only. Only the version decides: a card can be changed on
+    main, and then the manifest differs from the pack's in the store, which the sentence says."""
+    base = store.base()
+    held = base["version"]
+    try:
+        public = str(json.loads(manifest)["version"])
+    except (ValueError, KeyError, TypeError):
+        public = ""
+    if not re.fullmatch(r"\d+\.\d+\.\d+", public):
+        return PUBLIC_UNREAD, UNREAD_SENTENCE
+    if pack.version_tuple(public) < pack.version_tuple(held):
+        if base.get("pr") is None:
+            return PUBLIC_OLDER, (
+                f"Version {held} was delivered by hand and is not public (the dataset's main "
+                f"holds {public}): publish it first."
+            )
+        return PUBLIC_OLDER, (
+            f"Version {held} went out as pull request #{base['pr']} and is not public (the "
+            f"dataset's main holds {public}): merge it, or, if it was closed without a merge, take "
+            "it back (commatlas monthly withdraw)."
+        )
+    if pack.version_tuple(public) > pack.version_tuple(held):
+        return PUBLIC_NEWER, (
+            f"The dataset's main holds {public}, newer than {held}, the last version the store "
+            f"holds as delivered: if {public} was taken back although it had been merged, put it "
+            "back first."
+        )
+    own = store.path(base["pack"]) / "manifest.json" if base.get("pack") else None
+    if own is None or not own.is_file():
+        note = "the store holds no pack of it, so its manifest was not compared"
+    elif hashlib.sha256(manifest).hexdigest() == pack.sha256_file(own):
+        note = "its manifest equals the pack's"
+    else:
+        note = (
+            "its manifest differs from the pack's in the store, as after a change of the card on "
+            "main; only the version decides"
+        )
+    return PUBLIC_SAME, f"the public version is the store's base ({held}); {note}"
+
+
+UNREAD_SENTENCE = (
+    "The public version could not be read from the dataset's main (its manifest.json, signed "
+    "out), so it was not compared with the store's last delivered version."
+)
+
+
+# -- a version whose draft was closed without a merge ---------------------------------------------
+
+
+def unfinished_on(store: Store, version: str) -> list[str]:
+    """The dates of the unfinished runs (no build yet) that compare with ``version``."""
+    out = []
+    for path in sorted(store.root.glob("runs/*/run.json")):
+        record = json.loads(path.read_text(encoding="utf-8"))
+        if "build" not in record.get("stages", {}) and record.get("base_version") == version:
+            out.append(path.parent.name)
+    return out
+
+
+def missing_files(store: Store, entry: Mapping[str, Any]) -> list[str]:
+    """The files the state names for a version that are not there: its works, exclusions and
+    codes, and the manifest of its pack when the store holds one."""
+    named = [entry["works"], entry["exclusions"], entry.get("codes") or f"codes/{codestore.SEED}"]
+    if entry.get("pack"):
+        named.append(f"{entry['pack']}/manifest.json")
+    return [name for name in named if not store.path(name).is_file()]
+
+
+def withdraw_refusal(store: Store, version: str, pr: int, reason: str) -> str:
+    """Why this withdrawal is refused, or "": only the last delivered version, with its own pull
+    request's number, and only when the next run can compare with the version before it."""
+    if not reason.strip():
+        return "a withdrawal needs a reason."
+    versions = store.state()["versions"]
+    delivered = [v for v in versions if v.get("delivered")]
+    last = delivered[-1] if delivered else {}
+    if last.get("version") != version:
+        entries = [v for v in versions if v["version"] == version]
+        if entries and entries[-1].get("withdrawn"):
+            w = entries[-1]["withdrawn"]
+            return f"{version} (pull request #{w['pr']}) is taken back already ({w['utc']})."
+        return f"{version} is not the last delivered version, which is {last.get('version')}."
+    if last.get("pr") is None:
+        return f"{version} was delivered by hand: the state holds no pull request's number for it."
+    if last["pr"] != pr:
+        return f"{version} went out as pull request #{last['pr']}, not #{pr}."
+    runs = unfinished_on(store, version)
+    if runs:
+        return (
+            f"the run of {', '.join(runs)} is unfinished and compares with {version}: finish it, "
+            "or move its folder out of runs/, first."
+        )
+    if len(delivered) < 2:
+        return f"no version was delivered before {version}, so there is none to compare with."
+    missing = missing_files(store, delivered[-2])
+    if missing:
+        return (
+            f"files of {delivered[-2]['version']}, which the next run would compare with, are "
+            f"missing: {', '.join(missing)}."
+        )
+    return ""
+
+
+def withdraw(store: Store, *, version: str, pr: int, reason: str) -> dict[str, Any]:
+    """Take back the last delivered version, whose draft pull request was closed without a merge:
+    the state no longer holds it as delivered, and says which pull request it was, why and when.
+    Every other field of its entry stays. One write, no request, and no file is moved."""
+    why = withdraw_refusal(store, version, pr, reason)
+    if why:
+        raise MonthlyStop(why, 2)
+    state = store.state()
+    entry = [v for v in state["versions"] if v.get("delivered")][-1]
+    entry["delivered"] = False
+    entry["withdrawn"] = {"pr": pr, "reason": " ".join(reason.split()), "utc": _now()}
+    store.save(state)
+    return {"version": version, "pr": pr, "run": entry.get("run"), **next_run(store)}
 
 
 def carry(store: Store, paths: Any, *, version: str, root: Path, log: Callable = print) -> dict:

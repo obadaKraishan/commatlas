@@ -1337,6 +1337,77 @@ def cmd_monthly_carry(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def cmd_monthly_public(args: argparse.Namespace, paths: Paths) -> int:
+    """Whether the store's last delivered version is the one the dataset's main holds, asked
+    signed out (``monthly.compare_public``). One sentence on the output; the reason why main
+    could not be read goes to the error output. Writes nothing."""
+    from commatlas import hfpage, monthly
+
+    store = _monthly_store(args, paths)
+    try:
+        store.base()  # the store first: without it there is nothing to ask for
+        commit, manifest = hfpage.main_manifest(args.dataset)
+        code, sentence = monthly.compare_public(store, manifest)
+    except hfpage.PageCheckError as exc:
+        print(f"SIGNED-OUT CHECK FAILED, nothing could be told: {exc}", file=sys.stderr)
+        print(monthly.UNREAD_SENTENCE)
+        return monthly.PUBLIC_UNREAD
+    except monthly.MonthlyStop as exc:
+        print(f"STOPPED: {exc}", file=sys.stderr)
+        return exc.code
+    print(f"{args.dataset}: main is at {commit}", file=sys.stderr)
+    print(sentence)
+    return code
+
+
+def cmd_monthly_versions(args: argparse.Namespace, paths: Paths) -> int:
+    """The versions the store's state holds, one a line with tabs, for the publish script:
+    ``delivered VERSION``, then ``withdrawn VERSION PULL_REQUEST PACK_FOLDER``. Writes nothing."""
+    from commatlas import monthly
+
+    store = _monthly_store(args, paths)
+    try:
+        lines = [("delivered", v) for v in store.released()]
+        lines += [
+            ("withdrawn", w["version"], str(w["pr"]), str(w["pack"])) for w in store.withdrawn()
+        ]
+    except monthly.MonthlyStop as exc:
+        print(f"STOPPED: {exc}", file=sys.stderr)
+        return exc.code
+    for line in lines:
+        print("\t".join(line))
+    return 0
+
+
+def cmd_monthly_withdraw(args: argparse.Namespace, paths: Paths) -> int:
+    """The last delivered version taken back, when its draft pull request was closed without a
+    merge (``monthly.withdraw``). It sends no request and moves no file."""
+    from commatlas import monthly
+
+    store = _monthly_store(args, paths)
+    try:
+        out = monthly.withdraw(store, version=args.version, pr=args.pr, reason=args.reason)
+    except monthly.MonthlyStop as exc:
+        print(f"refused: {exc} Nothing was written.", file=sys.stderr)
+        return exc.code
+    except (OSError, ValueError, KeyError) as exc:
+        print(
+            f"error: the store could not be read or written: {type(exc).__name__}: {exc}",
+            file=sys.stderr,
+        )
+        return EXIT_ERROR
+    print(
+        f"taken back: {out['version']} (pull request #{out['pr']}, the run of {out['run']}). Its "
+        "files stay where they are; the monthly job moves its pack aside at its next start"
+    )
+    print(f"the last delivered version: {out['base']}; the next run builds {out['next']}")
+    print(
+        f"WARNING: only for a pull request that was closed without a merge. If #{out['pr']} was "
+        "merged, this was a mistake: put it back before the next run"
+    )
+    return 0
+
+
 def client_base() -> str:
     from commatlas.config import API_BASE
 
@@ -1365,15 +1436,25 @@ def cmd_page_visibility(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def _withdrawn_pack(text: str) -> tuple[int, str]:
+    """``N=PACK`` as the pull request's number and the pack's folder."""
+    number, sep, pack = text.partition("=")
+    if not (sep and pack and number.isdigit()):
+        raise argparse.ArgumentTypeError(f"{text!r} is not N=PACK")
+    return int(number), pack
+
+
 def cmd_page_history(args: argparse.Namespace, paths: Paths) -> int:
     """Every commit any ref of the dataset reaches holds released files only (counts, commit
     ids, refs and paths only; nothing is downloaded)."""
     from commatlas import hfpage
 
-    manifests = []
-    for pack in args.pack:
+    def manifest_of(pack: str) -> tuple[dict, str]:
         data = (Path(pack) / hfpage.MANIFEST_FILE).read_bytes()
-        manifests.append((json.loads(data), hfpage.git_blob_id(data)))
+        return json.loads(data), hfpage.git_blob_id(data)
+
+    manifests = [manifest_of(pack) for pack in args.pack]
+    withdrawn = [(*manifest_of(pack), number) for number, pack in args.withdrawn]
     if args.listing:
         listing = json.loads(Path(args.listing).read_text(encoding="utf-8"))
         how = f"the listing {args.listing}"
@@ -1395,13 +1476,21 @@ def cmd_page_history(args: argparse.Namespace, paths: Paths) -> int:
         + f"), {len(commits)} commit(s) reached, {files} file entries; released versions: "
         + ", ".join(m["version"] for m, _ in manifests)
     )
-    problems = hfpage.history_problems(listing, manifests)
+    for m, _, number in withdrawn:
+        print(
+            f"taken back: {m['version']}, whose files count in {hfpage.pull_request_ref(number)} "
+            "only (closed without a merge)"
+        )
+    problems = hfpage.history_problems(listing, manifests, withdrawn)
     for p in problems:
         print(f"  PROBLEM: {p}")
     if problems:
         print(f"STOP: {len(problems)} problem(s) in the dataset's history.")
         return 1
-    print("History passed: every commit any ref reaches holds released files only.")
+    print(
+        "History passed: every commit any ref reaches holds released files only"
+        + (" (and, in its own pull request, a version taken back)." if withdrawn else ".")
+    )
     return 0
 
 
@@ -4217,6 +4306,36 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--store", help="the store (default data/monthly, or COMMATLAS_MONTHLY_DIR)")
     p.add_argument("--version", required=True, help="the version to build, for example 1.2.0")
     p.set_defaults(func=cmd_monthly_carry)
+    p = msub.add_parser(
+        "public",
+        help="whether the last delivered version is the public one (signed out)",
+        description="Whether the store's last delivered version, which the next run compares "
+        "with, is the version that the dataset's main holds, asked signed out. Exit 0 when it is, "
+        "3 when main is older, 4 when main is newer, 5 when main could not be read.",
+    )
+    p.add_argument("--store", help="the store (default data/monthly, or COMMATLAS_MONTHLY_DIR)")
+    p.add_argument("--dataset", default="obadakr/commatlas")
+    p.set_defaults(func=cmd_monthly_public)
+    p = msub.add_parser(
+        "versions", help="the state's versions: delivered, and taken back (reads the state only)"
+    )
+    p.add_argument("--store", help="the store (default data/monthly, or COMMATLAS_MONTHLY_DIR)")
+    p.set_defaults(func=cmd_monthly_versions)
+    p = msub.add_parser(
+        "withdraw",
+        help="take back the last delivered version, whose draft was closed without a merge",
+        description="Take back the last delivered version, when its draft pull request was closed "
+        "without a merge, so that the next run compares with the version before it. It sends no "
+        "request, so it cannot see whether the pull request was merged: use it only when it was "
+        "not. It writes the store's state once and moves no file; the codes that were made for "
+        "the version stay in the store, so no work is tagged twice for the same text. Exit 0 "
+        "when done, 2 when refused (nothing is written).",
+    )
+    p.add_argument("--store", help="the store (default data/monthly, or COMMATLAS_MONTHLY_DIR)")
+    p.add_argument("--version", required=True, help="the version the draft held, X.Y.Z")
+    p.add_argument("--pr", type=int, required=True, help="the pull request's number")
+    p.add_argument("--reason", required=True, help="why, in a few words; kept in the state")
+    p.set_defaults(func=cmd_monthly_withdraw)
 
     p = sub.add_parser("page", help="checks of the dataset page on Hugging Face (signed out)")
     psub = p.add_subparsers(dest="page_command", required=True)
@@ -4230,6 +4349,15 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--dataset", default="obadakr/commatlas")
     q.add_argument(
         "--pack", action="append", required=True, help="a released version's pack (repeatable)"
+    )
+    q.add_argument(
+        "--withdrawn",
+        action="append",
+        default=[],
+        type=_withdrawn_pack,
+        metavar="N=PACK",
+        help="the pack of a version taken back, which went out as pull request N and was closed "
+        "without a merge: its files count in that pull request only (repeatable)",
     )
     q.add_argument("--listing", help="a listing made signed in (JSON), instead of asking")
     q.add_argument("--save", help="write the listing asked signed out to this file (JSON)")
