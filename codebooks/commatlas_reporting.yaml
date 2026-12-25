@@ -1,4 +1,4 @@
-# CommAtlas reporting codebook 1.0: what a communication article reports about its coders,
+# CommAtlas reporting codebook 1.1: what a communication article reports about its coders,
 # their agreement, its data, its code and its registration.
 #
 # Format: reliacode's codebook format (github.com/obadaKraishan/reliacode, commit b73f389).
@@ -8,7 +8,7 @@
 #
 # Provenance: llm_drafted_human_edited. Drafted with Claude Code (Claude Opus 5.6) on 2026-12-25,
 # with the maintainer's changes in 0.2. The maintainer coded the pilot's 20 works with 0.2 and
-# decided what changed in 1.0.
+# decided what changed in 1.0 and 1.1.
 #
 # Versions, all of 2026-12-25; 0.1 and 0.2 before anyone read a text:
 # - 0.1: the first draft.
@@ -23,6 +23,11 @@
 #     codebook_shared: a table in the article with a rule for every category is a shared codebook.
 #     data_sharing: an offered list of the terms or values taken from the material is data.
 #     automated_coding: a trained classifier that only selects the sample is not automated coding.
+# - 1.1: the maintainer's two rules, before any text of the sample was read. No category changed.
+#     human_coding: naming the topics or clusters that a model found is not coding, whatever the
+#       article reports about the names. Sorting them into broader categories that are counted is.
+#     automated_coding: a program that counts the terms of a list is dictionary_or_rules, also
+#       when people made the list.
 #
 # Sources, on 2026-12-25.
 # - Read:
@@ -78,7 +83,7 @@
 # Every example is invented. No text or title of a real work appears in this file.
 
 name: commatlas_reporting
-version: "1.0"
+version: "1.1"
 title: What communication articles report about reliability, data, code and preregistration
 description: >
   Whether an article reports human or automated coding, how it reports the agreement between
@@ -154,6 +159,11 @@ variables:
       - >-
         People who group the terms or labels that a program took from the material into the
         study's own categories are coding: quantitative.
+      - >-
+        People who only name the topics or clusters that a model found, also after reading their
+        top words or texts, are not coding. This holds also when the article reports how far
+        several people agreed on the names. People who then sort the topics into the study's own
+        broader categories that are counted are coding: quantitative.
       - >-
         People who classify items by what their records say, such as a local or an outside source
         or the genre, and tabulate them are coding: quantitative.
@@ -482,6 +492,9 @@ variables:
       - >-
         A fine-tuned classifier and a topic model are machine_learning. A chat model that gets
         instructions is prompted_language_model.
+      - >-
+        A program that counts the terms of a list in the material is dictionary_or_rules, also
+        when people made or grouped the list.
       - >-
         Not automated coding: software that only stores or counts human codes, transcribes,
         translates or collects material; keywords or a trained classifier that only select the
