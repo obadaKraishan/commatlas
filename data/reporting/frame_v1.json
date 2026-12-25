@@ -1,0 +1,189 @@
+{
+  "what": "The frame, the seed and the orders of the reporting study, fixed before any text was downloaded (docs/reporting-study.md). Counts only.",
+  "version": "1.2.0",
+  "works_table_sha256": "a63815e156a547b0a0184cbc763669caaa7a0d3578c98e18da2fda77df37067b",
+  "frame_rule": "tagged = 1, empirical = empirical, primary_license in cc-by, cc-by-sa, public-domain, record_status = current, language = en",
+  "seed": 20261225,
+  "order_rule": "in each cell, by the SHA-256 (hexadecimal) of 'SEED:ID'",
+  "listed_utc": [
+    "2026-12-25T13:02:42Z",
+    "2026-12-25T13:03:41Z"
+  ],
+  "drawn_utc": "2026-12-25T13:03:56Z",
+  "orders_file": "orders_v1.csv",
+  "orders_sha256": "89348287b4d74083d15723e8912bf4463e2ed9459bf865089162e60d4c38c65d",
+  "frame": 18149,
+  "journals": 333,
+  "with_text": 16519,
+  "with_text_share": 0.9102,
+  "ordered": 16169,
+  "sample": 1000,
+  "pilot": 20,
+  "cells": [
+    {
+      "group": "content_analysis",
+      "period": "2000-2014",
+      "frame": 131,
+      "no_text": 17,
+      "license_not_open_now": 9,
+      "not_returned": 1,
+      "ordered": 104,
+      "sample": 100,
+      "pilot": 0
+    },
+    {
+      "group": "content_analysis",
+      "period": "2015-2019",
+      "frame": 363,
+      "no_text": 6,
+      "license_not_open_now": 13,
+      "not_returned": 0,
+      "ordered": 344,
+      "sample": 100,
+      "pilot": 2
+    },
+    {
+      "group": "content_analysis",
+      "period": "2020-2022",
+      "frame": 611,
+      "no_text": 12,
+      "license_not_open_now": 15,
+      "not_returned": 7,
+      "ordered": 577,
+      "sample": 100,
+      "pilot": 2
+    },
+    {
+      "group": "content_analysis",
+      "period": "2023-2024",
+      "frame": 690,
+      "no_text": 58,
+      "license_not_open_now": 10,
+      "not_returned": 6,
+      "ordered": 616,
+      "sample": 100,
+      "pilot": 3
+    },
+    {
+      "group": "content_analysis",
+      "period": "2025-2026",
+      "frame": 939,
+      "no_text": 115,
+      "license_not_open_now": 6,
+      "not_returned": 0,
+      "ordered": 818,
+      "sample": 100,
+      "pilot": 3
+    },
+    {
+      "group": "computational",
+      "period": "2000-2014",
+      "frame": 34,
+      "no_text": 1,
+      "license_not_open_now": 0,
+      "not_returned": 0,
+      "ordered": 33,
+      "sample": 20,
+      "pilot": 0
+    },
+    {
+      "group": "computational",
+      "period": "2015-2019",
+      "frame": 147,
+      "no_text": 3,
+      "license_not_open_now": 3,
+      "not_returned": 0,
+      "ordered": 141,
+      "sample": 40,
+      "pilot": 1
+    },
+    {
+      "group": "computational",
+      "period": "2020-2022",
+      "frame": 317,
+      "no_text": 5,
+      "license_not_open_now": 4,
+      "not_returned": 0,
+      "ordered": 308,
+      "sample": 40,
+      "pilot": 1
+    },
+    {
+      "group": "computational",
+      "period": "2023-2024",
+      "frame": 347,
+      "no_text": 20,
+      "license_not_open_now": 9,
+      "not_returned": 0,
+      "ordered": 318,
+      "sample": 50,
+      "pilot": 1
+    },
+    {
+      "group": "computational",
+      "period": "2025-2026",
+      "frame": 456,
+      "no_text": 73,
+      "license_not_open_now": 1,
+      "not_returned": 0,
+      "ordered": 382,
+      "sample": 50,
+      "pilot": 2
+    },
+    {
+      "group": "other",
+      "period": "2000-2014",
+      "frame": 959,
+      "no_text": 152,
+      "license_not_open_now": 87,
+      "not_returned": 3,
+      "ordered": 717,
+      "sample": 60,
+      "pilot": 0
+    },
+    {
+      "group": "other",
+      "period": "2015-2019",
+      "frame": 2093,
+      "no_text": 177,
+      "license_not_open_now": 84,
+      "not_returned": 3,
+      "ordered": 1829,
+      "sample": 60,
+      "pilot": 1
+    },
+    {
+      "group": "other",
+      "period": "2020-2022",
+      "frame": 3178,
+      "no_text": 118,
+      "license_not_open_now": 61,
+      "not_returned": 18,
+      "ordered": 2981,
+      "sample": 60,
+      "pilot": 1
+    },
+    {
+      "group": "other",
+      "period": "2023-2024",
+      "frame": 3348,
+      "no_text": 333,
+      "license_not_open_now": 31,
+      "not_returned": 45,
+      "ordered": 2939,
+      "sample": 60,
+      "pilot": 1
+    },
+    {
+      "group": "other",
+      "period": "2025-2026",
+      "frame": 4536,
+      "no_text": 457,
+      "license_not_open_now": 17,
+      "not_returned": 0,
+      "ordered": 4062,
+      "sample": 60,
+      "pilot": 2
+    }
+  ]
+}

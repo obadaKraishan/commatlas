@@ -13,6 +13,8 @@ still open.
 | Each journal's membership in the SJR 2025 Communication category and its quartile in that category | CC BY-NC 4.0, with SCImago's citation | SCImago agreed in writing on 2026-12-03 (see below). Only in the SJR table (`sjr.parquet`, `sjr.csv.gz`), from version 1.2.0 on; its identifiers, copied from the journals table, stay CC0 1.0 |
 | Abstract text | Not CommAtlas's | It belongs to the publisher or the authors. A shipped abstract keeps its own license; the release follows the abstract policy below |
 | CommAtlas tags, the codebook, the reliability table and the data card | CC BY 4.0 | |
+| The reporting study's codebook, plan, word list and lists of works (`codebooks/commatlas_reporting.yaml`, `docs/reporting-study.md`, `data/reporting/`) | CC BY 4.0 | Ids, groups, counts and codes only |
+| The full texts read for the reporting study | Not CommAtlas's | They belong to their authors or publishers. They are read and never shipped ([below](#the-full-texts-of-the-reporting-study)) |
 | The rebuild scripts, `scripts/rebuild_abstracts.py` and `scripts/rebuild_sjr.py` | Apache-2.0 | They ship in the dataset too, so they work without this repository |
 
 ## The release pack, version 1.0.0 (built 2026-11-25, released 2026-11-26)
@@ -98,6 +100,31 @@ planned tagger. It is not frozen until the one-call-per-work recipe has its own 
   `llm_generated_unreviewed` (the maintainer, 2026-11-24): a model's output on a row no person
   reviewed, whose validity is the tag's score on the gold set.
 
+## The models of the reporting study (frozen on 2026-12-25)
+The [reporting study](reporting-study.md) is a second exception to the rule, on the same terms as the
+one for Claude Haiku 5.5 above:
+- **Claude Sonnet 5.6** (`claude-sonnet-5-6`) gives the study's codes.
+- **Claude Haiku 5.5** (`claude-haiku-5-5`) codes the same works for comparison.
+- **What every code records:** the model, its license as "Anthropic commercial terms", the prompt and
+  codebook hashes, and the provenance `llm_generated_unreviewed`.
+- **The set-ups** are in `data/reporting/freeze_2026-12-25.json`. Why Sonnet was taken, against the
+  rule fixed before the test, is in the plan (section 10, item 19).
+
+## The full texts of the reporting study
+The [reporting study](reporting-study.md) reads the full texts of 1,020 works: a sample of 1,000
+and a pilot of 20, with some more in the place of works that cannot be used.
+- **Whose they are.** Each text belongs to the work's authors or publisher. Only works under
+  `cc-by`, `cc-by-sa` or `public-domain` in CommAtlas are drawn, and the license was read again in
+  OpenAlex on 2026-12-25, before the draw. A text that says of itself that it is NonCommercial or
+  NoDerivatives is not used.
+- **Where they come from.** OpenAlex's content address (`content.openalex.org`), as TEI XML, and
+  nowhere else. Nothing is taken from a publisher's or a repository's site.
+- **Where they go.** To a local folder that this repository ignores, and that no release command
+  reads. For the coding by a model they go to Anthropic's Messages API, by Message Batches, under
+  the terms in the next section.
+- **What is never shipped:** the texts, any passage from them, and the pages made for the human
+  coders. What is published is the ids, the codes and counts.
+
 ## Where the texts went, and the terms read
 The titles and abstracts of the 29 pilot works, the 294 gold works and the whole tagging
 population (189,516 works, the gold works among them) have been sent to hosted models.
@@ -120,6 +147,15 @@ population (189,516 works, the gold works among them) have been sent to hosted m
     creation." The run's own state files hold only batch ids, custom ids and counts, and they
     stay local and untracked.
 
+**Anthropic, for the reporting study** (Claude Haiku 5.5 and Claude Sonnet 5.6, 2026-12-25).
+- **The full texts of the 20 pilot works** went through its own Messages API by Message Batches, five
+  times: four readings by Haiku and one by Sonnet. Each warm-up sent only an invented text.
+- **The terms are the same for both models** (read 2026-12-25):
+  - "Retained data is never used for model training without your express permission." (its
+    data-retention page). Its list of models that require 30-day retention names neither;
+  - "Batch results are available for 29 days after creation." (its Message Batches page, which
+    lists both models).
+
 **OpenRouter, then Parasail** (gpt-oss-120b, 2026-11-25). Every request named one endpoint
 (`parasail/fp4`), with no fallback. It also required OpenRouter's data-collection setting
 "deny" ("use only providers which do not collect user data") and zero data retention ("no
@@ -140,7 +176,8 @@ routine storage of prompts or responses after processing"). The terms were read 
 - **The Texas prohibited-technology list** (DIR, last updated 4 February 2026) names neither
   company.
 
-The texts are abstracts from published journals, not participant data.
+The texts are abstracts from published journals and, for the reporting study, open-license articles,
+not participant data.
 
 ## SCImago Journal Rank (SJR)
 **What the list takes from SJR.** The list includes every journal in SJR's "Communication"

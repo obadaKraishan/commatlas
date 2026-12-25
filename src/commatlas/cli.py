@@ -3953,6 +3953,10 @@ def build_parser() -> argparse.ArgumentParser:
     _add_dates(p, year=False)
     p.set_defaults(func=cmd_fulltext_count)
 
+    from commatlas import reporting_cli
+
+    reporting_cli.add_parser(sub)
+
     p = sub.add_parser("normalize", help="write one Parquet row per work to data/interim/")
     p.add_argument("--out", help="the Parquet file (default data/interim/works.parquet)")
     p.add_argument("--summary", help="the summary JSON (default: next to the table)")

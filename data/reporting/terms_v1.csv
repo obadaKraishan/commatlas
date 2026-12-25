@@ -1,0 +1,129 @@
+term,theme,gold_rule
+availability statement*,data,1
+data availability,data,1
+availability of data,data,1
+data accessibility,data,1
+data sharing,data,1
+open data,data,1
+data are available,data,1
+data is available,data,1
+dataset is available,data,1
+datasets are available,data,1
+data will be made available,data,1
+made available by the author*,data,1
+available on request,data,1
+available upon request,data,1
+available from the author*,data,1
+available from the corresponding author,data,1
+on reasonable request,data,1
+upon reasonable request,data,1
+supporting data,data,1
+raw data,data,1
+osf,data,1
+osf.io,data,1
+open science framework,data,1
+dataverse,data,1
+zenodo,data,1
+figshare,data,1
+dryad,data,1
+mendeley data,data,1
+icpsr,data,1
+gesis,data,1
+uk data service,data,1
+data repository,data,1
+public repository,data,1
+replication data,data,1
+replication material*,data,1
+replication file*,data,1
+github,code,1
+gitlab,code,1
+bitbucket,code,1
+source code,code,1
+code is available,code,1
+code are available,code,1
+analysis code,code,1
+r code,code,1
+r script*,code,1
+python code,code,1
+python script*,code,1
+analysis script*,code,1
+syntax,code,1
+preregist*,registration,1
+pre-regist*,registration,1
+registered report*,registration,1
+aspredicted,registration,1
+prospero,registration,1
+trial registration,registration,1
+clinicaltrials.gov,registration,1
+registration number,registration,1
+coder*,human_coding,0
+coded,human_coding,0
+coding,human_coding,0
+annotat*,human_coding,0
+rater*,human_coding,0
+thematic analysis,human_coding,0
+grounded theory,human_coding,0
+content analy*,human_coding,0
+double-coded,human_coding,0
+intercoder,reliability,0
+inter-coder,reliability,0
+interrater,reliability,0
+inter-rater,reliability,0
+intracoder,reliability,0
+intra-coder,reliability,0
+reliabilit*,reliability,0
+krippendorff*,reliability,0
+kappa*,reliability,0
+cohen's,reliability,0
+fleiss*,reliability,0
+scott's pi,reliability,0
+holsti*,reliability,0
+gwet*,reliability,0
+brennan,reliability,0
+intraclass,reliability,0
+percent agreement,reliability,0
+percentage agreement,reliability,0
+agreement between,reliability,0
+consensus,reliability,0
+disagreement*,reliability,0
+codebook*,codebook,0
+code book*,codebook,0
+coding scheme*,codebook,0
+coding frame*,codebook,0
+coding manual*,codebook,0
+coding instruction*,codebook,0
+supplement*,codebook,0
+appendix,codebook,0
+appendices,codebook,0
+online material*,codebook,0
+language model*,automated,0
+llm*,automated,0
+chatgpt,automated,0
+gpt*,automated,0
+prompt*,automated,0
+machine learning,automated,0
+machine-learning,automated,0
+classifier*,automated,0
+supervised,automated,0
+unsupervised,automated,0
+topic model*,automated,0
+lda,automated,0
+bert*,automated,0
+word embedding*,automated,0
+fine-tun*,automated,0
+dictionary,automated,0
+dictionaries,automated,0
+liwc,automated,0
+lexicon*,automated,0
+sentiment analysis,automated,0
+automated,automated,0
+automatic,automated,0
+computational,automated,0
+validat*,validation,0
+accuracy,validation,0
+precision,validation,0
+recall,validation,0
+f1,validation,0
+gold standard,validation,0
+hand-coded,validation,0
+manually coded,validation,0

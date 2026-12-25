@@ -1,0 +1,35 @@
+{
+  "source": "Anthropic's pricing page (platform.claude.com/docs/en/about-claude/pricing), Claude Haiku 5.5 and Claude Sonnet 5.6, read on 2026-12-25",
+  "note": "USD per million tokens. Claude Haiku 5.5's prices are those of the table of 2026-11-25. Claude Sonnet 5.6: input 2.00, 5-minute cache write 2.50, 1-hour cache write 4.00, cache read 0.10, output 10.00, the same at every prompt length. Message Batches: 50% off every price, stacking with the cache multipliers.",
+  "table": {
+    "currency": "USD",
+    "read_on": "2026-12-25",
+    "prices": {
+      "claude-haiku-5-5": {
+        "input_per_million": 0.10,
+        "output_per_million": 0.50,
+        "cache_write_5m_per_million": 0.125,
+        "cache_write_1h_per_million": 0.20,
+        "cache_read_per_million": 0.01,
+        "batch_discount": 0.5,
+        "long_prompt_above": 100000,
+        "long_prompt_price": {
+          "input_per_million": 0.50,
+          "output_per_million": 2.50,
+          "cache_write_5m_per_million": 0.625,
+          "cache_write_1h_per_million": 1.00,
+          "cache_read_per_million": 0.05,
+          "batch_discount": 0.5
+        }
+      },
+      "claude-sonnet-5-6": {
+        "input_per_million": 2.00,
+        "output_per_million": 10.00,
+        "cache_write_5m_per_million": 2.50,
+        "cache_write_1h_per_million": 4.00,
+        "cache_read_per_million": 0.10,
+        "batch_discount": 0.5
+      }
+    }
+  }
+}

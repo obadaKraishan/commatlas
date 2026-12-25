@@ -6,6 +6,38 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added (the reporting study: what articles say about reliability, data, code and preregistration)
+- **The plan** ([docs/reporting-study.md](docs/reporting-study.md)), fixed before anyone read a
+  text, and **the codebook** (`codebooks/commatlas_reporting.yaml`), with fourteen variables coded
+  from full texts. It is version 1.1 since the pilot of 20 works.
+- **The lists** (`data/reporting/`): the seeded orders of 16,169 open-license works in 15 cells,
+  with the sample of 1,000 and the pilot of 20, the frame's counts, and the fixed list of terms.
+- **`commatlas reporting frame`, `list` and `draw`** count the frame, read which works have a full
+  text and which license, and draw the orders.
+- **`commatlas reporting setup`, `download`, `recheck` and `status`** get the texts from OpenAlex's
+  content address, at most 90 files and $0.90 a day inside the free allowance, one at a time. The
+  downloader goes on by itself (`--detach`), takes no file on the 11th and 12th of a month, never
+  asks twice for a file it has, and stops when its drive is gone. It also stops for a decision when
+  more than 25% of the study's texts are in another language, or more than 15% of the English ones
+  cannot be used. The texts are read and never shipped.
+- **`commatlas reporting key-scan`** looks for the OpenAlex key in files and prints counts only.
+- **The pilot's commands:** `commatlas reporting kit` writes local reading pages, with the fixed
+  list's terms marked, the coder guide and one `.xlsx` sheet per coder; `check-sheet` checks a sheet
+  that came back; `read` has Claude Haiku 5.5 code the works with the frozen set-up of CommAtlas's
+  tags, and sends nothing before every coder's sheet has passed its check; `compare` and `decide`
+  settle the differences; `freeze` writes the study's set-up once.
+- **`commatlas reporting read --setup a|b|c` and `choose`** compare three set-ups on the pilot: Claude
+  Haiku 5.5 at medium and at high effort, and Claude Sonnet 5.6. The sheet of new differences names
+  no set-up, and no result is shown before every one of them is decided. The rule for choosing is in
+  the plan. `data/evidence/anthropic_prices_2026-12-25.json` holds both models' prices.
+- **The study's set-up** (`data/reporting/freeze_2026-12-25.json`) is Claude Sonnet 5.6 at medium
+  effort. By the rule fixed before the test Claude Haiku 5.5 stays; the maintainer departed from it
+  after seeing the counts, and the plan says why (section 10, items 18 and 19). Haiku codes the same
+  1,000 works, and its results stand beside Sonnet's. `freeze` records both set-ups, and refuses one
+  that the rule does not give unless `--departure` names the place in the plan.
+- **`commatlas tag` and the batch runs** take the cross-variable rules of the codebook they are given.
+  The prompt of the CommAtlas codebook is unchanged.
+
 ### Added (a monthly draft closed without a merge)
 - **`commatlas monthly withdraw --version V --pr N --reason TEXT`** takes back the last delivered
   version, when its draft pull request was closed without a merge: the next run then compares

@@ -1,0 +1,682 @@
+# CommAtlas reporting codebook 1.1: what a communication article reports about its coders,
+# their agreement, its data, its code and its registration.
+#
+# Format: reliacode's codebook format (github.com/obadaKraishan/reliacode, commit b73f389).
+# Validate it and print its content hash with
+# `uv run commatlas codebook --path codebooks/commatlas_reporting.yaml`.
+# The study that uses it is described in docs/reporting-study.md.
+#
+# Provenance: llm_drafted_human_edited. Drafted with Claude Code (Claude Opus 5.6) on 2026-12-25,
+# with the maintainer's changes in 0.2. The maintainer coded the pilot's 20 works with 0.2 and
+# decided what changed in 1.0 and 1.1.
+#
+# Versions, all of 2026-12-25; 0.1 and 0.2 before anyone read a text:
+# - 0.1: the first draft.
+# - 0.2: the maintainer's three changes. reliability_index has a category for a figure whose
+#   index is not named, apart from agreement_only (the two can be joined to compare with
+#   earlier audits). A Cronbach's alpha or a correlation given for the agreement between coders
+#   is agreement_only. In reliability_level, facts copied from the material need no figure.
+# - 1.0: after the pilot. Five rules, for the four gaps that the maintainer found when deciding
+#   where coder and model differed, and for one found in the sources. No category changed.
+#     human_coding: people who sort a program's terms or labels into categories code
+#       quantitatively, and so do people who classify items by what their records say.
+#     codebook_shared: a table in the article with a rule for every category is a shared codebook.
+#     data_sharing: an offered list of the terms or values taken from the material is data.
+#     automated_coding: a trained classifier that only selects the sample is not automated coding.
+# - 1.1: the maintainer's two rules, before any text of the sample was read. No category changed.
+#     human_coding: naming the topics or clusters that a model found is not coding, whatever the
+#       article reports about the names. Sorting them into broader categories that are counted is.
+#     automated_coding: a program that counts the terms of a list is dictionary_or_rules, also
+#       when people made the list.
+#
+# Sources, on 2026-12-25.
+# - Read:
+#     Kruijt et al. 2026 (10.17645/mac.12178, CC BY): the article, not its codebook on OSF.
+#     Hardwicke et al. 2020 (10.1098/rsos.190806, CC BY): the article, from Europe PMC, not its
+#       coding form on OSF.
+#     The PLOS Open Science Indicators' definitions (10.6084/m9.figshare.21640889), version 1.
+#     TeBlunthuis, Hase and Chan 2024 (10.1080/19312458.2023.2293713): the arXiv preprint
+#       2307.06483, its review of published studies and its recommendations. The journal's
+#       version may differ.
+# - NOT read, so nothing here is taken from them:
+#     Lombard, Snyder-Duch and Bracken 2002 (10.1111/j.1468-2958.2002.tb00826.x)
+#     Lovejoy et al. 2014 (10.1080/19312458.2014.937528)
+#     Lovejoy et al. 2016 (10.1177/1077699016644558)
+#     Song et al. 2020 (10.1080/10584609.2020.1723752)
+#
+# Where each variable comes from, and how it differs from the sources. A share from this study
+# never stands beside one of theirs without the difference that touches it.
+# - empirical: the CommAtlas codebook 1.0, its definition and rules, adapted to full texts.
+# - human_coding, automated_coding: written for this study. TeBlunthuis et al. review only
+#     supervised machine learning on text. Here machine_learning also holds topic models,
+#     clustering and embeddings, so the two groups are not the same.
+# - coders and the reliability variables: written for this study; to be compared with Lombard
+#     et al. 2002 and Lovejoy et al. 2014 and 2016 once they are read. One difference is known
+#     from the maintainer: in Lovejoy et al. 2014 a share of the material without a number did
+#     not count as a sample size. Here it does (reliability_sample).
+# - codebook_shared: written for this study. Kruijt et al. count a codebook as one kind of shared
+#     material. Hardwicke et al. have one item for all materials, and name no codebook.
+# - automated_validation: written for this study. TeBlunthuis et al. also code the size of the
+#     training and the test data, and whether error is mentioned or corrected; none of that is
+#     coded here. They argue that a performance figure does not show that results are free of
+#     bias. So human_codes_with_figure means that a comparison is reported, not that the
+#     automated coding is valid.
+# - data_sharing:
+#     On request is a category of its own here and in Kruijt et al., who count it as not shared.
+#       Hardwicke et al. count it as reported to be available. PLOS does not count it.
+#     Links are not opened here. Hardwicke et al. opened them and the files; Kruijt et al. have a
+#       category for shared data that could not be found.
+#     Partly shared data count as shared here, and the part is not recorded. Kruijt et al. and
+#       Hardwicke et al. record it.
+#     An existing data set that is only named is not_mentioned here. Hardwicke et al. count it
+#       apart, and ask for instructions that lead to the data used. Here an address is enough.
+#     Silence is apart from a refusal here. Kruijt et al. join silence and a refusal without a
+#       reason.
+# - code_sharing: a statement that the code is not shared is not_mentioned here; Kruijt et al. have
+#     categories for it. Hardwicke et al. define scripts more widely, as any step-by-step
+#     description of the analysis.
+# - preregistration: the three categories of Kruijt et al. (linked, claimed, none). Here a
+#     registration before the data were collected or analyzed counts. For Hardwicke et al. it is
+#     before the study starts, and for PLOS before the data are collected. Neither says how a claim
+#     without a link is counted.
+#
+# Every example is invented. No text or title of a real work appears in this file.
+
+name: commatlas_reporting
+version: "1.1"
+title: What communication articles report about reliability, data, code and preregistration
+description: >
+  Whether an article reports human or automated coding, how it reports the agreement between
+  coders, and what it says about its codebook, data, analysis code and preregistration, coded
+  from its full text. The codes describe what the article says, never the quality of the work
+  and never its authors.
+language: en
+unit_of_analysis: >
+  One article: its title, abstract, body, tables, notes and back matter (statements on
+  availability, funding, acknowledgments, appendices). The reference list and separate
+  supplementary files are not part of the text.
+instructions: >
+  Code what the text says, and only that. Do not open links, supplements or registrations, do
+  not look anything up, and do not judge whether a link works. Look at the notes, the tables
+  and the statements at the end as well as the methods section. When the article holds several
+  studies, each variable gets one code. human_coding, coders, the reliability variables and
+  codebook_shared describe one study: the first study, in the order of the text, with
+  quantitative human coding; if there is none, the first with qualitative coding.
+  automated_coding and automated_validation describe the first study with automated coding.
+  empirical, data_sharing, code_sharing and preregistration take the whole article: one study
+  is enough. Code every variable.
+references:
+  - "Kruijt et al. (2026). Media and Communication, 14. https://doi.org/10.17645/mac.12178"
+
+variables:
+  - name: empirical
+    label: Empirical or not
+    definition: Whether the article analyzes data or texts that it collected or assembled.
+    decision_rules:
+      - >-
+        Rhetorical, critical or textual analysis of particular texts counts as empirical: it
+        analyzes texts the author assembled.
+      - >-
+        A systematic review or a meta-analysis is empirical. A narrative review with no stated
+        search and selection method is not.
+      - >-
+        When a conceptual article mentions empirical testing or illustrative examples only in
+        passing, without specifying data, sample or analysis procedures, code empirical as
+        not_empirical.
+    categories:
+      - code: empirical
+        label: Empirical
+        definition: >
+          The article analyzes data or texts: observations, measurements, documents, media
+          content, interviews, archives, or prior studies gathered systematically.
+        examples:
+          - "We interviewed 24 local reporters about how they choose their sources."
+      - code: not_empirical
+        label: Not empirical
+        definition: >
+          The article argues, theorizes, reviews without a systematic method, or comments, with
+          no new analysis of data or texts.
+        examples:
+          - "This essay proposes a new way of thinking about attention in public life."
+
+  - name: human_coding
+    label: Human coding of material
+    definition: >
+      Whether people coded material for the study, and how. Material is anything that is read,
+      watched or listened to: news, posts, images, videos, transcripts, open answers, observed
+      behavior, or prior studies.
+    decision_rules:
+      - Where a study has both kinds of human coding, code quantitative.
+      - >-
+        Human codes made only to train or to check an automated method count as human coding.
+        coders, the reliability variables and codebook_shared then describe them.
+      - >-
+        Crowd workers and paid annotators who code material are coders. People who take part in
+        a survey or an experiment are not, even when they rate messages.
+      - >-
+        Coding the features of prior studies for a systematic review or a meta-analysis is
+        quantitative. Only screening which studies to include is not coding.
+      - >-
+        People who group the terms or labels that a program took from the material into the
+        study's own categories are coding: quantitative.
+      - >-
+        People who only name the topics or clusters that a model found, also after reading their
+        top words or texts, are not coding. This holds also when the article reports how far
+        several people agreed on the names. People who then sort the topics into the study's own
+        broader categories that are counted are coding: quantitative.
+      - >-
+        People who classify items by what their records say, such as a local or an outside source
+        or the genre, and tabulate them are coding: quantitative.
+      - >-
+        Qualitative coding needs a sign of a coding step: codes, themes or categories that
+        somebody assigned to the material. A close reading, a discourse analysis or a case
+        description without such a step is none.
+    categories:
+      - code: quantitative
+        label: Quantitative
+        definition: >
+          People assigned the material to categories or gave it ratings, and the codes are
+          counted or used as numbers.
+        examples:
+          - "Two students coded each of the 600 posts for the presence of humor; 31% had it."
+      - code: qualitative
+        label: Qualitative
+        definition: >
+          People coded the material for themes, concepts or categories, and the findings are
+          the themes themselves, not counts of coded units.
+        examples:
+          - "We read the transcripts line by line, wrote open codes and grouped them into four themes."
+      - code: none
+        label: None
+        definition: No person coded material for the study, or the text shows no coding step.
+        examples:
+          - "Respondents answered twelve closed questions about their use of podcasts."
+
+  - name: coders
+    label: Number of coders
+    definition: >
+      How many people coded the material, as the text says. Everyone who coded counts, whoever
+      coded only the part for the reliability test included.
+    decision_rules:
+      - >-
+        "Both authors coded" is two. "The first author coded" and "I coded" are one. A person
+        who only trained the coders or settled their disagreements is not a coder.
+      - >-
+        When coding was done by a team, by students or by "the authors" and no number can be
+        told from the text, code not_reported. Do not take the number from the list of authors.
+      - Code not_applicable if and only if human_coding is none.
+    categories:
+      - code: one
+        label: One
+        definition: One person coded all the material.
+        examples:
+          - "All interviews were coded by the first author."
+      - code: two
+        label: Two
+        definition: Two people coded, whether all the material or a shared part of it.
+        examples:
+          - "The author coded all speeches, and a second coder coded 15% of them."
+      - code: three_or_more
+        label: Three or more
+        definition: Three or more people coded, crowd workers included.
+        examples:
+          - "Four trained undergraduates coded the headlines."
+      - code: not_reported
+        label: Not reported
+        definition: Material was coded by people, but the text does not say by how many.
+        examples:
+          - "Trained coders then applied the codebook to the full sample."
+      - code: not_applicable
+        label: Not applicable
+        definition: There was no human coding.
+
+  - name: reliability_reported
+    label: Agreement between coders reported
+    definition: >
+      What the text reports about how far coders agreed when they coded the same material.
+    decision_rules:
+      - >-
+        Cronbach's alpha and other figures about the items of a survey scale are not about
+        coders. The same alpha given for the agreement between coders is a figure. A figure that
+        compares a program's or a model's output with human codes is not one: it belongs to
+        automated_validation.
+      - >-
+        A test of one coder who coded the same material twice counts like a test between coders
+        when the study has no other.
+      - When more than one category fits, code the first of them in the list.
+      - Code not_applicable if and only if human_coding is none.
+    categories:
+      - code: figure
+        label: A figure
+        definition: >
+          At least one number for the agreement: a coefficient or a percentage, a range or a
+          threshold that was passed ("all above .80").
+        examples:
+          - "Krippendorff's alpha was .84 for tone and .79 for topic."
+          - "Agreement between the coders was 91%."
+      - code: words_only
+        label: In words only
+        definition: >
+          The text says that reliability or agreement was tested, reached, high or acceptable,
+          and gives no number.
+        examples:
+          - "After two rounds of training, intercoder reliability was satisfactory."
+      - code: discussion_only
+        label: Discussion only
+        definition: >
+          The text says that coders compared, discussed or settled their codes, and says
+          nothing of a test or a level of agreement.
+        examples:
+          - "The two authors met weekly to compare codes until they agreed."
+      - code: not_mentioned
+        label: Not mentioned
+        definition: There was human coding, and the text says nothing about agreement.
+        examples:
+          - "The author coded the articles for their main frame."
+      - code: not_applicable
+        label: Not applicable
+        definition: There was no human coding.
+
+  - name: reliability_index
+    label: Index of agreement
+    definition: The coefficient or measure behind the reported figure.
+    decision_rules:
+      - When several indexes are reported, code the first of them in the list.
+      - >-
+        An "alpha" with no other name, given for the agreement between coders, is
+        krippendorff_alpha. A "kappa" of any kind is kappa.
+      - >-
+        A Cronbach's alpha or a simple correlation that the text gives for the agreement between
+        its coders is agreement_only.
+      - >-
+        A percentage is agreement_only even when no index is named: "the coders agreed in 91% of
+        the cases". A number such as .91 for "reliability" or "agreement", with no index named,
+        is not_named.
+      - Code none if and only if reliability_reported is not figure.
+    categories:
+      - code: krippendorff_alpha
+        label: Krippendorff's alpha
+        definition: Krippendorff's alpha, for any level of measurement.
+        examples:
+          - "Krippendorff's alphas ranged from .72 to .95."
+      - code: kappa
+        label: Kappa
+        definition: Cohen's, Fleiss' or a weighted kappa, or a kappa without a name.
+        examples:
+          - "Cohen's kappa was .81."
+      - code: scott_pi
+        label: Scott's pi
+        definition: Scott's pi.
+        examples:
+          - "Scott's pi averaged .88."
+      - code: other_chance_corrected
+        label: Another coefficient
+        definition: >
+          Another coefficient that corrects for chance or is made for ratings: for example
+          Gwet's AC1, Brennan and Prediger's kappa, Perreault and Leigh's index, Lotus or an
+          intraclass correlation.
+        examples:
+          - "The intraclass correlation between the three raters was .90."
+      - code: agreement_only
+        label: Agreement only
+        definition: >
+          A measure that does not correct for chance: a percentage of agreement, Holsti's
+          formula, or a Cronbach's alpha or a simple correlation between coders.
+        examples:
+          - "The coders agreed on 91% of the posts."
+          - "Holsti's coefficient was .89."
+      - code: not_named
+        label: Index not named
+        definition: >
+          A number for the "reliability" or the "agreement" between coders, and the text does
+          not say which index it is.
+        examples:
+          - "Intercoder reliability was .93."
+      - code: none
+        label: None
+        definition: No figure is reported, or there was no human coding.
+
+  - name: reliability_level
+    label: Detail of the reported figures
+    definition: Whether the figures are given for each coded variable.
+    decision_rules:
+      - Tables, notes and appendices inside the article count. Supplements are not read.
+      - >-
+        A study with one coded variable and its figure is every_variable. An average with
+        nothing else is overall; an average with the lowest value or a range is some_or_range.
+      - >-
+        Facts copied from the material, such as its date, outlet or length, need no figure of
+        their own: a study can be every_variable without one for them.
+      - Code none if and only if reliability_reported is not figure.
+    categories:
+      - code: every_variable
+        label: Every variable
+        definition: Each coded variable that the study uses has its own figure in the article.
+        examples:
+          - "Table 2 lists alpha for each of the nine variables."
+      - code: some_or_range
+        label: Some variables or a range
+        definition: >
+          Figures for some of the variables, a range, a lowest value, or a threshold that all of
+          them passed.
+        examples:
+          - "All variables reached an alpha above .75."
+      - code: overall
+        label: One overall figure
+        definition: One figure for all the coding together, an average included.
+        examples:
+          - "The average kappa across the variables was .83."
+      - code: none
+        label: None
+        definition: No figure is reported, or there was no human coding.
+
+  - name: reliability_lowest
+    label: Lowest figure
+    definition: >
+      The lowest figure of agreement that the article gives for the coding it uses, for the
+      index coded in reliability_index.
+    decision_rules:
+      - >-
+        Read a percentage as a share: 85% is .85. Take the figure as printed, without rounding:
+        .795 is from_70_to_79.
+      - >-
+        For a threshold, take the threshold: "all above .80" is from_80. With one overall
+        figure, take that figure.
+      - >-
+        When the test was done in rounds, take the last round. Variables that the article says
+        it dropped do not count.
+      - Code none if and only if reliability_reported is not figure.
+    categories:
+      - code: below_70
+        label: Below .70
+        definition: The lowest figure is below .70.
+        examples:
+          - "Alpha was .66 for tone and .90 for source."
+      - code: from_70_to_79
+        label: From .70 to below .80
+        definition: The lowest figure is at least .70 and below .80.
+        examples:
+          - "Kappa values ran from .74 to .98."
+      - code: from_80
+        label: .80 or higher
+        definition: The lowest figure is at least .80.
+        examples:
+          - "The coders agreed in 94% of the cases."
+      - code: none
+        label: None
+        definition: No figure is reported, or there was no human coding.
+
+  - name: reliability_sample
+    label: Material coded by more than one coder
+    definition: >
+      What the text says about the material on which agreement was tested or compared: how much
+      there was, and how it was chosen.
+    decision_rules:
+      - A share is a size ("10% of the posts").
+      - >-
+        When all the material was coded by more than one coder, code size_and_how_chosen: there
+        was nothing to choose.
+      - >-
+        "Random", "every tenth item" or "one week of each year" says how it was chosen. "A
+        subsample" alone does not.
+      - >-
+        When there was human coding but no material coded by more than one coder is described,
+        code not_reported.
+      - Code not_applicable if and only if human_coding is none.
+    categories:
+      - code: size_and_how_chosen
+        label: Size and how it was chosen
+        definition: The text gives the number or the share, and how the material was chosen.
+        examples:
+          - "Both coders coded a random 12% of the articles."
+          - "Two coders coded all 80 videos."
+      - code: size_only
+        label: Size only
+        definition: The text gives the number or the share, and not how it was chosen.
+        examples:
+          - "Reliability was tested on 50 stories."
+      - code: not_reported
+        label: Not reported
+        definition: The text gives no size.
+        examples:
+          - "Reliability was tested on a subsample."
+      - code: not_applicable
+        label: Not applicable
+        definition: There was no human coding.
+
+  - name: codebook_shared
+    label: Codebook shared
+    definition: >
+      Whether the article says that readers can get the codebook: the written categories and
+      rules that the human coders used, also called a coding scheme, frame or manual.
+    decision_rules:
+      - >-
+        Describing the variables in the methods section, or listing themes in a table of
+        results, is not sharing a codebook. A codebook printed as an appendix is. So is a table
+        of its own for the coding frame, anywhere in the article, that gives an explicit coding
+        rule for every category: code link_or_supplement.
+      - >-
+        The text must name the codebook or the coding instructions. "Materials are at this
+        link" alone is not_mentioned.
+      - When more than one category fits, code the first of them in the list.
+      - Code not_applicable if and only if human_coding is none.
+    categories:
+      - code: link_or_supplement
+        label: Link, supplement or appendix
+        definition: >
+          The article says that the codebook is at a link or in a repository, a supplement or an
+          appendix, or prints it in a table with a rule for every category.
+        examples:
+          - "The full codebook is in the online supplement."
+      - code: on_request
+        label: On request
+        definition: The article says that the codebook can be asked for.
+        examples:
+          - "The codebook is available from the author."
+      - code: not_mentioned
+        label: Not mentioned
+        definition: There was human coding, and the article does not say where the codebook is.
+        examples:
+          - "A codebook with 14 variables was developed."
+      - code: not_applicable
+        label: Not applicable
+        definition: There was no human coding.
+
+  - name: automated_coding
+    label: Automated coding of material
+    definition: >
+      Whether a program assigned categories, topics, scores or labels to material (text, images,
+      audio or video) for the study, and of what kind.
+    decision_rules:
+      - When a study uses several kinds, code the first of them in the list.
+      - >-
+        A fine-tuned classifier and a topic model are machine_learning. A chat model that gets
+        instructions is prompted_language_model.
+      - >-
+        A program that counts the terms of a list in the material is dictionary_or_rules, also
+        when people made or grouped the list.
+      - >-
+        Not automated coding: software that only stores or counts human codes, transcribes,
+        translates or collects material; keywords or a trained classifier that only select the
+        sample; statistics; and measures of networks or of user activity.
+      - >-
+        A language model that wrote stimuli, talked with participants or helped to write the
+        article did not code material.
+    categories:
+      - code: prompted_language_model
+        label: Prompted language model
+        definition: A generative language model coded the material by following instructions.
+        examples:
+          - "We asked a chat model to say whether each comment was uncivil."
+      - code: machine_learning
+        label: Machine learning
+        definition: >
+          A trained model coded the material: a supervised classifier, a fine-tuned or ready-made
+          one, a topic model, clustering or word embeddings.
+        examples:
+          - "A classifier trained on 2,000 coded tweets labeled the remaining 90,000."
+          - "A topic model with 30 topics was estimated on the speeches."
+      - code: dictionary_or_rules
+        label: Dictionary or rules
+        definition: >
+          Word lists, a sentiment dictionary, search strings or other fixed rules coded the
+          material.
+        examples:
+          - "We counted the words of an anger dictionary in each editorial."
+      - code: none
+        label: None
+        definition: No program coded material for the study.
+
+  - name: automated_validation
+    label: Check of the automated coding
+    definition: >
+      What the text reports about how well the automated coding worked on the study's own
+      material.
+    decision_rules:
+      - It describes the method that was coded in automated_coding.
+      - >-
+        A test on held-out material with human codes is human_codes_with_figure, also when the
+        same people made the training codes.
+      - >-
+        Saying that earlier work validated the tool, with no check of its own, is none_reported.
+      - When more than one category fits, code the first of them in the list.
+      - Code not_applicable if and only if automated_coding is none.
+    categories:
+      - code: human_codes_with_figure
+        label: Compared with human codes, with a figure
+        definition: >
+          The output was compared with codes made by people, and a number is given: accuracy, F1,
+          precision, recall, a correlation or a coefficient of agreement.
+        examples:
+          - "Compared with 400 hand-coded posts, the classifier reached an F1 of .82."
+      - code: other_check
+        label: Another check
+        definition: >
+          Some other check is described: reading examples, a comparison with human codes without
+          a number, coherence scores, or a comparison with another measure.
+        examples:
+          - "Two authors read the 20 top documents of each topic to judge whether it made sense."
+      - code: none_reported
+        label: None reported
+        definition: Material was coded by a program, and no check on it is described.
+        examples:
+          - "Sentiment was scored with a widely used dictionary."
+      - code: not_applicable
+        label: Not applicable
+        definition: There was no automated coding.
+
+  - name: data_sharing
+    label: Data sharing
+    definition: >
+      What the article says about how readers can get the data behind its results.
+    decision_rules:
+      - When more than one way is given, code the first of them in the list.
+      - Data shared only in part count as shared.
+      - >-
+        A list of the terms or values taken from the material, offered with or without the way
+        they were grouped, is data shared in part, and not only a codebook.
+      - >-
+        For existing data that the study took from elsewhere, a statement or a link that tells
+        readers where to get them counts. Only naming the data set does not.
+      - >-
+        Data that "will be made available by the authors" are on_request, with or without a
+        reason or a condition. Data "included in the article or its supplementary material" are
+        in_article_or_supplement.
+      - >-
+        A link only to the questionnaire, the stimuli, the codebook or the code is not data. A
+        repository described as holding the study's data and other materials counts.
+      - >-
+        A statement that no data were created, or that sharing does not apply, is
+        not_shared_with_reason.
+    categories:
+      - code: repository_or_link
+        label: Repository or link
+        definition: >
+          The article names a repository, a web address, a DOI or another identifier where the
+          data are.
+        examples:
+          - "The data are on the Open Science Framework at the address below."
+      - code: in_article_or_supplement
+        label: In the article or a supplement
+        definition: The article says that the data are in the article itself or a supplement.
+        examples:
+          - "All data are included in the article and its supplementary file."
+      - code: on_request
+        label: On request
+        definition: The article says that the data can be asked for.
+        examples:
+          - "The data are available from the corresponding author on reasonable request."
+      - code: not_shared_with_reason
+        label: Not shared, and it says so
+        definition: >
+          The article says that the data are not or cannot be shared, normally with the reason,
+          or that there are none to share.
+        examples:
+          - "To protect the participants, the transcripts are not available."
+      - code: not_mentioned
+        label: Not mentioned
+        definition: The article says nothing about getting the data.
+
+  - name: code_sharing
+    label: Code sharing
+    definition: >
+      What the article says about how readers can get the analysis code: the scripts, syntax or
+      programs written for the study.
+    decision_rules:
+      - When more than one way is given, code the first of them in the list.
+      - >-
+        Naming the software or citing a package that others wrote is not sharing code. The words
+        a language model was prompted with are not code either.
+      - >-
+        The text must name code, scripts, syntax or replication files. A link to data or to
+        "materials" alone is not_mentioned.
+    categories:
+      - code: repository_or_link
+        label: Repository or link
+        definition: >
+          The article names a repository, a web address, a DOI or another identifier where the
+          code is.
+        examples:
+          - "The R scripts are in a public repository."
+      - code: in_article_or_supplement
+        label: In the article or a supplement
+        definition: The article says that the code is in the article itself or a supplement.
+        examples:
+          - "Appendix C gives the full syntax."
+      - code: on_request
+        label: On request
+        definition: The article says that the code can be asked for.
+        examples:
+          - "The code can be obtained from the authors."
+      - code: not_mentioned
+        label: Not mentioned
+        definition: >
+          The article says nothing about getting the code, or says that it is not shared.
+
+  - name: preregistration
+    label: Preregistration
+    definition: >
+      Whether the article says that a study in it was registered before the data were collected
+      or analyzed. The registered protocol of a systematic review or a trial counts.
+    decision_rules:
+      - A registration number counts as a link.
+      - >-
+        A link hidden for peer review, or a registry named without a number or an address, is
+        claimed.
+      - >-
+        The registration of an earlier study, an approval by an ethics board and a statement
+        that the study was not preregistered are none.
+    categories:
+      - code: link
+        label: With a link or number
+        definition: The article gives an address, a DOI or a registration number.
+        examples:
+          - "The hypotheses were preregistered (registration number 00000)."
+      - code: claimed
+        label: Claimed without a link
+        definition: The article says that it was preregistered and gives no address or number.
+        examples:
+          - "We preregistered the design and the analysis plan."
+      - code: none
+        label: None
+        definition: The article reports no preregistration of its own.
