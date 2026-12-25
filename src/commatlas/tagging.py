@@ -537,9 +537,12 @@ def make_backend(settings: Settings, transport: Any = None) -> Any:
 
 def unit_rules(codebook: Any, names: Sequence[str]) -> list[Any]:
     """The codebook's cross-variable rules whose variables are all among ``names``."""
-    from commatlas.coding import cross_variable_rules
+    from commatlas import coding, reporting_coding
 
-    return [r for r in cross_variable_rules(codebook) if set(r.variables) <= set(names)]
+    # The reporting study's codebook has rules of its own; every other one has CommAtlas's.
+    study = codebook.name == reporting_coding.CODEBOOK_NAME
+    module: Any = reporting_coding if study else coding
+    return [r for r in module.cross_variable_rules(codebook) if set(r.variables) <= set(names)]
 
 
 def unit_prompt(codebook: Any, names: Sequence[str]) -> Any:

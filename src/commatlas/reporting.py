@@ -63,6 +63,8 @@ MIN_TEXT_SHARE = 0.80
 MAX_INELIGIBLE_SHARE = 0.15
 #: ... judged once this many of the study's texts were tried: a few early ones say little.
 MIN_TRIED = 40
+#: The pilot stops for a decision when a variable differs on more of its 20 works than this.
+MAX_PILOT_DIFFERENCES = 5
 
 FRAME_COLUMNS = (
     "id",

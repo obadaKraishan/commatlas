@@ -1,7 +1,10 @@
 """The ``commatlas reporting`` commands: the reporting study (``docs/reporting-study.md``).
 
 In the order of the study: ``frame`` counts the population, ``list`` asks OpenAlex which works
-have a text, ``draw`` fixes the orders. Nothing here prints a title or a text: ids, counts,
+have a text, ``draw`` fixes the orders, ``setup`` and ``download`` get the texts. Then the pilot:
+``kit`` writes its pages and sheets, ``check-sheet`` checks a coder's sheet, ``read`` is the
+model's reading, ``compare`` and ``decide`` settle the differences, ``freeze`` fixes the set-up.
+Nothing here prints a title or a text: ids, counts,
 codes and paths only.
 """
 
@@ -14,9 +17,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from commatlas import content, reporting
+from commatlas import content, reporting, tei
+from commatlas import reporting_coding as kit
 from commatlas.client import OpenAlexError, StopHarvest
-from commatlas.config import Paths, load_api_key
+from commatlas.config import Paths, load_api_key, load_named_secret
 from commatlas.usage import utc_now
 
 EXIT_ERROR, EXIT_INPUT, EXIT_BUDGET, EXIT_DRIVE, EXIT_STOP = 1, 2, 3, 4, 5
@@ -282,6 +286,291 @@ def cmd_key_scan(args: argparse.Namespace, paths: Paths) -> int:
     return 0 if not found["key"] and not found["parameter"] else 1
 
 
+# -- the pilot: pages, sheets, the model's reading, the differences --------------------------------
+
+
+def pilot_dir(paths: Paths) -> Path:
+    """The pilot's pages, sheets and checks: beside the texts, on the data drive."""
+    return store(paths).root / "pilot"
+
+
+def _pilot_ids(paths: Paths) -> list[str]:
+    ids = content.pilot_ids(reporting.read_orders(orders_path(paths)), store(paths).rows())
+    if len(ids) != sum(reporting.PILOT.values()):
+        raise reporting.ReportingError(f"{len(ids)} pilot works have an eligible text, not 20")
+    return kit.sheet_order(ids, "pilot")
+
+
+def _study_codebook() -> tuple[Any, str]:
+    from commatlas.codebook import label, load
+
+    codebook = load(kit.CODEBOOK)
+    return codebook, label(codebook)
+
+
+def _coders(paths: Paths) -> list[str]:
+    path = pilot_dir(paths) / "coders.json"
+    if not path.is_file():
+        raise reporting.ReportingError("no sheet was made yet: run `commatlas reporting kit`")
+    return list(json.loads(path.read_text(encoding="utf-8")))
+
+
+def _write_json(path: Path, value: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, indent=1) + "\n", encoding="utf-8")
+
+
+def cmd_kit(args: argparse.Namespace, paths: Paths) -> int:
+    """The pilot's reading pages, the coder guide and one sheet per coder."""
+    texts, folder, ids = store(paths), pilot_dir(paths), _pilot_ids(paths)
+    codebook, label = _study_codebook()
+    terms = kit.Terms(kit.read_terms(tracked(paths) / "terms_v1.csv"))
+    titles = {w.id: w.title for w in reporting.frame(Path(args.works))}
+    coders = sorted(set(args.coder))
+    for coder in coders:
+        sheet = folder / "sheets" / f"{coder}.xlsx"
+        kit.write_sheet(sheet, ids, codebook, coder=coder, label=label, pages="../pages")
+        print(f"  {coder}: {sheet}")
+    pages = folder / "pages"
+    pages.mkdir(parents=True, exist_ok=True)
+    for n, w in enumerate(ids, start=1):
+        page = kit.reading_page(w, n, titles.get(w, ""), tei.parse(texts.read(w)), terms)
+        (pages / f"{w}.html").write_text(page, encoding="utf-8")
+    (pages / "index.html").write_text(kit.index_page(ids), encoding="utf-8")
+    (folder / "guide.html").write_text(kit.guide_page(codebook, label), encoding="utf-8")
+    _write_json(folder / "coders.json", coders)
+    print(f"  {len(ids)} pages: {pages / 'index.html'}")
+    print(f"  the coder guide: {folder / 'guide.html'} ({label})")
+    return 0
+
+
+def cmd_check_sheet(args: argparse.Namespace, paths: Paths) -> int:
+    """Check a coder's sheet. Prints ids, variables and counts; never a note."""
+    from commatlas.coding import read_sheet
+
+    folder = pilot_dir(paths)
+    sheet = folder / "sheets" / f"{args.coder}.xlsx"
+    if not sheet.is_file():
+        raise reporting.ReportingError(f"there is no sheet of {args.coder}")
+    codebook, label = _study_codebook()
+    done = kit.check_sheet(read_sheet(sheet), _pilot_ids(paths), codebook)
+    if done.coder and done.coder != args.coder:
+        done.problems.append(f"the sheet is {done.coder}'s, not {args.coder}'s")
+    if done.label != label:
+        done.problems.append("the sheet was made for another version of the codebook")
+    for problem in done.problems:
+        print(f"  {problem}")
+    complete = not done.problems
+    record = {
+        "coder": args.coder,
+        "complete": complete,
+        "checked_utc": f"{utc_now():%Y-%m-%dT%H:%M:%SZ}",
+        "sheet_sha256": _sha(sheet),
+        "codebook": done.label,
+        "works": len(done.codes),
+        "cannot_code": done.cannot_code,
+        "cells_filled_by_the_rules": done.filled,
+        "works_with_a_note": done.notes,
+        "minutes": done.minutes,
+        "median_minutes": done.median_minutes(),
+    }
+    checks = folder / "checks"
+    _write_json(checks / f"{args.coder}.check.json", record)
+    if complete:
+        _write_json(checks / f"{args.coder}.codes.json", done.codes)
+    print(
+        f"{args.coder}: {len(done.codes)} works coded, {len(done.cannot_code)} not codable, "
+        f"{done.filled} cells filled by the rules, median {record['median_minutes']} minutes; "
+        + ("complete" if complete else f"{len(done.problems)} problems")
+    )
+    return 0 if complete else EXIT_ERROR
+
+
+def runs_dir(paths: Paths) -> Path:
+    return local(paths) / "runs"
+
+
+def cmd_read(args: argparse.Namespace, paths: Paths) -> int:
+    """The model reads the pilot's works, after every coder's sheet has passed its check."""
+    from commatlas import reporting_model as model
+    from commatlas import tagging
+
+    texts, folder, ids = store(paths), pilot_dir(paths), _pilot_ids(paths)
+    codebook, label = _study_codebook()
+    settings = model.frozen_settings(Path(args.freeze), args.run_id)
+    prices = tagging.load_prices(Path(args.prices))
+    titles = {w.id: w.title for w in reporting.frame(Path(args.works))}
+    units = [(w, tei.full_text(titles.get(w, ""), tei.parse(texts.read(w)))) for w in ids]
+    prompt = tagging.unit_prompt(codebook, tagging.variable_names(codebook, settings))
+    lengths = sorted(len(t) for _, t in units)
+    print(
+        f"run {args.run_id}: {len(units)} works, {lengths[len(lengths) // 2]:,} characters in the "
+        f"middle one and {lengths[-1]:,} in the longest; {label}; unit prompt {prompt.hash}"
+    )
+    waiting = model.waiting_for(_coders(paths), folder / "checks", folder / "sheets")
+    if args.dry_run:
+        print(f"dry run: nothing is sent; waiting for: {', '.join(waiting) or 'nobody'}")
+        return 0
+    if not waiting and not load_named_secret(settings.api_key_env or ""):
+        raise reporting.ReportingError(f"{settings.api_key_env} is not in the secrets file")
+    try:
+        done = model.read_works(
+            codebook,
+            units,
+            runs_dir(paths),
+            settings,
+            prices,
+            kind="reporting pilot",
+            waiting=waiting,
+            echo=lambda line: print(line, flush=True),
+        )
+    except tagging.TaggingError as exc:
+        raise reporting.ReportingError(str(exc)) from exc
+    counts = model.run_counts(done.run_dir)
+    tokens = [w["prompt_tokens"] for w in counts["works"].values()]
+    print(
+        f"{done.outcome.pairs_done} of {done.outcome.pairs_total} codes, missing "
+        f"{counts['missing'] or 0}; cut off at the answer limit: "
+        f"{len(counts['cut_off_at_the_limit'])}; prompt tokens {sum(tokens):,}, the longest "
+        f"{max(tokens, default=0):,}; cost ${counts['cost_usd']:.4f}"
+    )
+    if done.outcome.stopped:
+        print(f"stopped ({done.outcome.stopped}: {done.outcome.detail}); run it again to resume")
+        return EXIT_BUDGET
+    return 0
+
+
+def _sides(paths: Paths, run_id: str) -> dict[str, Any]:
+    """Every checked coder's codes, and the model's."""
+    from commatlas import reporting_model as model
+
+    checks = pilot_dir(paths) / "checks"
+    waiting = model.waiting_for(_coders(paths), checks, pilot_dir(paths) / "sheets")
+    if waiting:
+        raise reporting.ReportingError(f"no checked sheet from {', '.join(waiting)}")
+    sides: dict[str, Any] = {
+        c: json.loads((checks / f"{c}.codes.json").read_text(encoding="utf-8"))
+        for c in _coders(paths)
+    }
+    sides[kit.MODEL] = model.run_codes(runs_dir(paths) / run_id)
+    if not sides[kit.MODEL]:
+        raise reporting.ReportingError(f"run {run_id} has no codes yet")
+    return sides
+
+
+def _print_table(rows: list[dict[str, Any]], one: str, two: str) -> None:
+    print(f"  {'variable':<22}{'works':>6}{'both n/a':>10}{'differ':>8}   {one} | {two}")
+    for r in rows:
+        shown = [", ".join(f"{c} {n}" for c, n in r[k].items()) for k in ("one", "two")]
+        print(
+            f"  {r['variable']:<22}{r['works']:>6}{r['both_not_applicable']:>10}{r['differ']:>8}   "
+            f"{shown[0]} | {shown[1]}" + (f", no code {r['two_no_code']}" * bool(r["two_no_code"]))
+        )
+
+
+def cmd_compare(args: argparse.Namespace, paths: Paths) -> int:
+    """The people's codes beside the model's, in counts, and the sheet of differences; with
+    ``--decided``, the decided codes beside a later reading."""
+    codebook, _ = _study_codebook()
+    names = [v.name for v in codebook.variables]
+    folder, sides = pilot_dir(paths), _sides(paths, args.run_id)
+    if args.decided:
+        path = folder / "checks" / "decided.codes.json"
+        if not path.is_file():
+            raise reporting.ReportingError("no decided codes yet: run `commatlas reporting decide`")
+        decided = json.loads(path.read_text(encoding="utf-8"))
+        rows = kit.table(decided, sides[kit.MODEL], codebook)
+        _print_table(rows, "decided", "model")
+        _write_json(folder / "checks" / f"{args.run_id}.against_decided.json", rows)
+        far = [r["variable"] for r in rows if r["differ"] > reporting.MAX_PILOT_DIFFERENCES]
+        if far:
+            print(f"stop for a decision: more than 5 of the works differ in {', '.join(far)}")
+            return EXIT_STOP
+        return 0
+    for coder in [s for s in sides if s != kit.MODEL]:
+        rows = kit.table(sides[coder], sides[kit.MODEL], codebook)
+        _print_table(rows, coder, "model")
+        _write_json(folder / "checks" / f"{args.run_id}.against_{coder}.json", rows)
+    found = kit.differences(sides, names)
+    out = folder / "sheets" / "differences.xlsx"
+    kit.write_differences(out, found, codebook, list(sides), pages="../pages")
+    works = len({d.id for d in found})
+    print(f"{len(found)} cells to decide, in {works} works: {out}")
+    return 0
+
+
+def cmd_decide(args: argparse.Namespace, paths: Paths) -> int:
+    """Check the decided differences and write the final codes of the pilot."""
+    from commatlas.coding import read_sheet
+
+    codebook, _ = _study_codebook()
+    names = [v.name for v in codebook.variables]
+    folder, sides = pilot_dir(paths), _sides(paths, args.run_id)
+    sheet = folder / "sheets" / "differences.xlsx"
+    if not sheet.is_file():
+        raise reporting.ReportingError("there is no sheet of differences yet")
+    found = kit.differences(sides, names)
+    decided, kinds, problems = kit.check_decisions(read_sheet(sheet), found, codebook)
+    final, still_open = kit.settle(sides, names, decided)
+    if not problems:
+        problems = [f"{w} {v}: a decision made it apply; it needs a code" for w, v in still_open]
+        for w, row in final.items():
+            problems += [f"{w}: {v} {why}" for v, why in kit.rule_problems(row)]
+    for problem in problems:
+        print(f"  {problem}")
+    by_kind = {k: sum(n for (_, kind), n in kinds.items() if kind == k) for k in kit.DECISIONS}
+    print(f"{len(decided)} of {len(found)} decided: {by_kind}; {len(problems)} problems")
+    if problems:
+        return EXIT_ERROR
+    _write_json(folder / "checks" / "decided.codes.json", final)
+    counts = [{"variable": v, "decision": k, "cells": n} for (v, k), n in sorted(kinds.items())]
+    _write_json(folder / "checks" / "decisions.json", counts)
+    return 0
+
+
+def cmd_freeze(args: argparse.Namespace, paths: Paths) -> int:
+    """Write the study's frozen set-up, once, after the last reading of the pilot."""
+    import subprocess
+
+    from commatlas import reporting_model as model
+
+    codebook, label = _study_codebook()
+    run_dir = runs_dir(paths) / args.run_id
+    manifest_path = run_dir / "manifest.json"
+    if not manifest_path.is_file():
+        raise reporting.ReportingError(f"there is no run {args.run_id}")
+    if json.loads(manifest_path.read_text(encoding="utf-8"))["codebook"] != label:
+        raise reporting.ReportingError(f"run {args.run_id} was not made with {label}")
+    compared = pilot_dir(paths) / "checks" / f"{args.run_id}.against_decided.json"
+    if not compared.is_file():
+        raise reporting.ReportingError("compare the run with the decided codes first (--decided)")
+    today = f"{utc_now():%Y-%m-%d}"
+    out = tracked(paths) / f"freeze_{today}.json"
+    if list(tracked(paths).glob("freeze_*.json")):
+        raise reporting.ReportingError("the set-up is frozen already")
+    commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    counts = model.run_counts(run_dir)
+    rows = json.loads(compared.read_text(encoding="utf-8"))
+    record = model.freeze_record(
+        codebook,
+        model.frozen_settings(Path(args.freeze), args.run_id),
+        today=today,
+        commit=commit,
+        prices=Path(args.prices),
+        pilot={
+            "run_id": args.run_id,
+            "works": len(counts["works"]),
+            "cells_that_differ_from_the_decided_codes": {r["variable"]: r["differ"] for r in rows},
+            "note": "development figures: they decide nothing and are no result",
+        },
+    )
+    _write_json(out, record)
+    print(f"wrote {out}")
+    return 0
+
+
 def _sha(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
@@ -346,6 +635,37 @@ def add_parser(sub: Any) -> None:
     p = rsub.add_parser("status", help="how far the downloads are (counts, no request)")
     p.add_argument("--json", action="store_true", help="print the counts as JSON")
     p.set_defaults(func=guarded(cmd_status))
+    freeze = "data/gold/freeze_2026-11-25.json"
+    table = "data/evidence/anthropic_prices_2026-11-25.json"
+
+    def run_arg(p: argparse.ArgumentParser, *, model: bool = False) -> None:
+        p.add_argument("--run-id", required=True, help="the model's reading")
+        if model:
+            p.add_argument("--freeze", default=freeze, help=f"the set-up (default {freeze})")
+            p.add_argument("--prices", default=table, help=f"the price table (default {table})")
+
+    p = rsub.add_parser("kit", help="the pilot's reading pages, the guide and the coders' sheets")
+    works_arg(p)
+    p.add_argument("--coder", action="append", required=True, choices=kit.CODERS)
+    p.set_defaults(func=guarded(cmd_kit))
+    p = rsub.add_parser("check-sheet", help="check a coder's sheet (ids and counts only)")
+    p.add_argument("coder", choices=kit.CODERS)
+    p.set_defaults(func=guarded(cmd_check_sheet))
+    p = rsub.add_parser("read", help="the model reads the pilot, after the sheets are checked")
+    works_arg(p)
+    run_arg(p, model=True)
+    p.add_argument("--dry-run", action="store_true", help="print the sizes; send nothing")
+    p.set_defaults(func=guarded(cmd_read))
+    p = rsub.add_parser("compare", help="people's codes and the model's; the differences sheet")
+    run_arg(p)
+    p.add_argument("--decided", action="store_true", help="compare the decided codes instead")
+    p.set_defaults(func=guarded(cmd_compare))
+    p = rsub.add_parser("decide", help="check the decided differences; write the final codes")
+    run_arg(p)
+    p.set_defaults(func=guarded(cmd_decide))
+    p = rsub.add_parser("freeze", help="write the study's frozen set-up (once)")
+    run_arg(p, model=True)
+    p.set_defaults(func=guarded(cmd_freeze))
     p = rsub.add_parser("key-scan", help="look for the API key in files; prints counts only")
     p.add_argument("paths", nargs="+", help="files or folders")
     p.set_defaults(func=guarded(cmd_key_scan))
