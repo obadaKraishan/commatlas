@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +23,18 @@ from commatlas.reporting import ReportingError
 
 #: The most that one reading may cost, and all of the pilot's readings together (USD).
 RUN_LIMIT_USD = 0.45
-PILOT_LIMIT_USD = 1.00
+PILOT_LIMIT_USD = 2.00
+
+#: The set-ups compared on the pilot (docs/reporting-study.md, section 10, item 15): what each one
+#: changes in the frozen set-up of CommAtlas's tags.
+SETUPS: dict[str, dict[str, Any]] = {
+    "a": {},
+    "b": {"effort": "high", "max_tokens": 8000},
+    "c": {"model": "claude-sonnet-5-6", "max_tokens": 8000},
+}
+#: Sonnet costs twenty times as much, and reliacode keeps back the worst case before it sends: its
+#: one reading may use what is left of the pilot's limit.
+RUN_LIMITS = {"a": RUN_LIMIT_USD, "b": RUN_LIMIT_USD, "c": PILOT_LIMIT_USD}
 
 #: The settings taken from the frozen set-up as they are.
 FROZEN = (
@@ -51,10 +62,22 @@ FROZEN = (
 )
 
 
-def frozen_settings(freeze: Path, run_id: str) -> tagging.Settings:
-    """The settings of the frozen set-up under a run id of the study's own."""
+def frozen_settings(freeze: Path, run_id: str, setup: str = "a") -> tagging.Settings:
+    """The settings of the frozen set-up under a run id of the study's own, with what one of the
+    compared set-ups changes."""
     fields = json.loads(Path(freeze).read_text(encoding="utf-8"))["manifest_fixed_fields"]
-    return tagging.Settings(run_id=run_id, **{name: fields[name] for name in FROZEN})
+    settings = tagging.Settings(run_id=run_id, **{name: fields[name] for name in FROZEN})
+    return replace(settings, **SETUPS[setup])
+
+
+def made_with(run_dir: Path, settings: tagging.Settings) -> bool:
+    """Whether a reading's manifest holds these settings."""
+    path = Path(run_dir) / "manifest.json"
+    if not path.is_file():
+        return False
+    held = json.loads(path.read_text(encoding="utf-8"))
+    names = [n for n in FROZEN if n in tagging.FIXED]
+    return all(held.get(n, tagging.FIXED_DEFAULTS.get(n)) == getattr(settings, n) for n in names)
 
 
 def spent(runs: Path) -> float:
@@ -65,7 +88,8 @@ def spent(runs: Path) -> float:
         costs = [e["ledger_cost"] for e in ends if e.get("event") == "end"]
         if len(costs) < sum(e.get("event") == "start" for e in ends) or None in costs:
             # A start with no end on record: its whole limit counts as spent.
-            total += RUN_LIMIT_USD
+            starts = [e.get("budget") or {} for e in ends if e.get("event") == "start"]
+            total += max((b.get("cost_limit") or RUN_LIMIT_USD for b in starts), default=0.0)
         elif costs:
             total += max(costs)
     return total
@@ -96,6 +120,7 @@ def read_works(
     *,
     kind: str,
     waiting: Sequence[str],
+    run_limit: float = RUN_LIMIT_USD,
     echo: Callable[[str], object] = print,
     backend_factory: Callable[..., Any] = tagging.make_backend,
 ) -> tagging.Execution:
@@ -107,7 +132,7 @@ def read_works(
         )
     run_dir = Path(runs) / settings.run_id
     others = spent(runs) - (spent_by(run_dir) if run_dir.is_dir() else 0.0)
-    limit = round(min(RUN_LIMIT_USD, PILOT_LIMIT_USD - others), 4)
+    limit = round(min(run_limit, PILOT_LIMIT_USD - others), 4)
     if limit <= 0:
         raise ReportingError(f"nothing is sent: ${others:.2f} of ${PILOT_LIMIT_USD:.2f} is spent")
     manifest = tagging.manifest_for(
@@ -137,6 +162,14 @@ def spent_by(run_dir: Path) -> float:
     ends = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
     costs = [e["ledger_cost"] for e in ends if e.get("event") == "end"]
     return max((c for c in costs if c is not None), default=0.0)
+
+
+def cost_per_work(run_dir: Path) -> float:
+    """What one work cost in a reading by batches, the warm-ups left out (USD)."""
+    path = Path(run_dir) / tagging.INVOCATIONS
+    events = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    warm = sum(e.get("cost") or 0.0 for e in events if e.get("event") == "warm_up")
+    return (spent_by(run_dir) - warm) / max(len(run_codes(run_dir)), 1)
 
 
 def run_codes(run_dir: Path) -> dict[str, dict[str, str | None]]:

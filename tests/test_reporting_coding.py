@@ -12,7 +12,7 @@ import pytest
 import reliacode
 
 from commatlas import codebook as codebooks
-from commatlas import coding, content, reporting, reporting_cli, tagging, tei
+from commatlas import coding, content, reporting, reporting_choice, reporting_cli, tagging, tei
 from commatlas import reporting_coding as kit
 from commatlas import reporting_model as model
 from commatlas.config import Paths
@@ -452,13 +452,14 @@ def test_the_pilot_from_the_kit_to_the_freeze(study, monkeypatch, capsys, codebo
     assert run(paths, "freeze", "--run-id", "p2") == reporting_cli.EXIT_INPUT  # once
 
 
-def test_the_readings_have_one_limit_together(tmp_path, codebook):
+def test_the_readings_have_one_limit_together(tmp_path, monkeypatch, codebook):
     for n, cost in enumerate((0.40, 0.45)):
         folder = tmp_path / f"r{n}"
         folder.mkdir()
         lines = [{"event": "start"}, {"event": "end", "ledger_cost": cost}]
         (folder / tagging.INVOCATIONS).write_text("".join(json.dumps(x) + "\n" for x in lines))
     assert model.spent(tmp_path) == pytest.approx(0.85)
+    monkeypatch.setattr(model, "PILOT_LIMIT_USD", 1.30)
     (tmp_path / "r2").mkdir()
     (tmp_path / "r2" / tagging.INVOCATIONS).write_text('{"event": "start"}\n')
     assert model.spent(tmp_path) == pytest.approx(1.30)  # no end on record: its whole limit
@@ -467,3 +468,153 @@ def test_the_readings_have_one_limit_together(tmp_path, codebook):
     with pytest.raises(reporting.ReportingError, match="is spent"):
         model.read_works(codebook, [("W1", "x")], tmp_path, settings, prices, kind="t", waiting=[])
     assert isinstance(prices, reliacode.PriceTable)
+
+
+def test_the_limit_of_an_unfinished_reading_is_its_own(tmp_path):
+    (tmp_path / "r1").mkdir()
+    line = {"event": "start", "budget": {"cost_limit": 1.9}}
+    (tmp_path / "r1" / tagging.INVOCATIONS).write_text(json.dumps(line) + "\n")
+    assert model.spent(tmp_path) == pytest.approx(1.9)
+
+
+# -- the choice among the set-ups -----------------------------------------------------------------
+
+
+def test_the_set_ups_differ_only_in_what_the_plan_says():
+    a, b, c = (model.frozen_settings(FREEZE, "r", s) for s in "abc")
+    changed = {
+        s: {n: getattr(x, n) for n in model.FROZEN if getattr(x, n) != getattr(a, n)}
+        for s, x in (("b", b), ("c", c))
+    }
+    assert (a.model, a.effort, a.max_tokens) == ("claude-haiku-5-5", "medium", 4000)
+    assert changed["b"] == {"effort": "high", "max_tokens": 8000}
+    assert changed["c"] == {"model": "claude-sonnet-5-6", "max_tokens": 8000}
+
+
+def test_the_price_table_holds_both_models_and_haikus_prices_as_before():
+    new = tagging.load_prices(ROOT / "data" / "evidence" / "anthropic_prices_2026-12-25.json")
+    old = tagging.load_prices(PRICES)
+    assert new.prices["claude-haiku-5-5"] == old.prices["claude-haiku-5-5"]
+    sonnet = new.prices["claude-sonnet-5-6"]
+    assert (sonnet.input_per_million, sonnet.output_per_million) == (2.0, 10.0)
+    assert (sonnet.cache_write_1h_per_million, sonnet.batch_discount) == (4.0, 0.5)
+
+
+def test_only_new_codes_are_asked_and_nobody_is_named(tmp_path, codebook):
+    decided = {"W1": CODED, "W2": CODED, "W3": CODED}
+    a = {"W1": {**CODED, "coders": "one"}, "W2": {**CODED, "data_sharing": None}, "W3": CODED}
+    off = {n: "not_applicable" for n in kit.FOLLOW_HUMAN_CODING}
+    b = {
+        "W1": {**CODED, "coders": "three_or_more"},
+        "W2": CODED,
+        "W3": {**CODED, "human_coding": "none", **off, **dict.fromkeys(kit.FOLLOW_FIGURE, "none")},
+    }
+    asked = reporting_choice.new_differences(decided, [a, b], codebook, {})
+    # A missing code and the codes that follow from human_coding are not asked.
+    assert [(x.id, x.variable, x.now, x.others) for x in asked] == [
+        ("W1", "coders", "two", ("one", "three_or_more")),
+        ("W3", "human_coding", "quantitative", ("none",)),
+    ]
+    assert reporting_choice.new_differences(decided, [b, a], codebook, {}) == asked
+    seen = {("W1", "coders"): {"two", "one"}}
+    again = reporting_choice.new_differences(decided, [a, b], codebook, seen)
+    assert again[0].others == ("three_or_more",)
+    path = tmp_path / "s.xlsx"
+    reporting_choice.write_sheet(path, asked, codebook, pages="../pages")
+    rows = coding.read_sheet(path)
+    head = {"id", "variable", "decided_now", "other_codes", "decision", "decided_code"}
+    assert set(rows[0]) == head | {"codebook_should_say", "notes"}
+    assert rows[0]["other_codes"] == "one; three_or_more"
+
+
+def test_a_decision_that_opens_a_cell_takes_no_models_code(names):
+    none = kit.fill(EMPTY, names)[0]
+    final, still_open = reporting_choice.settle(
+        {"W1": none}, names, {("W1", "automated_coding"): "machine_learning"}
+    )
+    assert still_open == [("W1", "automated_validation")]
+    decisions = {
+        ("W1", "automated_coding"): "machine_learning",
+        ("W1", "automated_validation"): "none_reported",
+    }
+    final, still_open = reporting_choice.settle({"W1": none}, names, decisions)
+    assert still_open == [] and final["W1"]["automated_validation"] == "none_reported"
+    assert kit.rule_problems(final["W1"]) == []
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "c", "better", "dearer"),
+    [
+        ((8, 20), (8, 20), (7, 1), "a", False),  # equal: a stays; one fewer work is not enough
+        ((8, 20), (8, 19), (6, 30), "b", True),
+        ((8, 20), (7, 40), (6, 6), "b", False),
+        ((8, 20), (9, 9), (6, 25), "a", True),
+    ],
+)
+def test_the_rule_for_choosing(a, b, c, better, dearer):
+    scores = [reporting_choice.Score(*x) for x in (a, b, c)]
+    assert reporting_choice.choose(*scores) == (better, dearer)
+
+
+def test_a_missing_code_counts_as_a_difference():
+    got = reporting_choice.score({"W1": CODED, "W2": CODED}, {"W1": {**CODED, "coders": None}})
+    assert got == reporting_choice.Score(works=2, cells=1 + len(CODED))
+
+
+def test_the_test_of_the_set_ups_stays_blind_until_the_decisions(study, monkeypatch, capsys):
+    paths, ids = study
+    folder = reporting_cli.pilot_dir(paths)
+
+    def reply(body):
+        sonnet = body["model"] == "claude-sonnet-5-6"
+        high = body["output_config"]["effort"] == "high"
+        assert body["max_tokens"] == (8000 if sonnet or high else 4000)
+        return answer(CODED if sonnet else {**CODED, "coders": "one" if high else "three_or_more"})(
+            body
+        )
+
+    api = FakeAnthropic(reply)
+    real = tagging.make_backend
+    kwargs = {
+        **model.read_works.__kwdefaults__,
+        "backend_factory": lambda settings, transport=None: real(
+            settings, transport=httpx.MockTransport(api.handler)
+        ),
+    }
+    monkeypatch.setattr(model.read_works, "__kwdefaults__", kwargs)
+    monkeypatch.setattr(tagging.Settings, "poll_every", 0.0)
+    assert run(paths, "kit", "--works", "w", "--coder", "coder_1") == 0
+    fill_sheet(folder / "sheets" / "coder_1.xlsx", {w: {**CODED, "minutes": 3} for w in ids})
+    assert run(paths, "check-sheet", "coder_1") == 0
+    assert run(paths, "choose", "sheet") == reporting_cli.EXIT_INPUT  # nothing decided yet
+    first = [kit.Difference("W1", "data_sharing", {"coder_1": "on_request", "model": "one"})]
+    book, _ = reporting_cli._study_codebook()
+    kit.write_differences(
+        folder / "sheets" / "differences.xlsx", first, book, ["coder_1", "model"], pages="../pages"
+    )
+    reporting_cli._write_json(folder / "checks" / "decided.codes.json", {w: CODED for w in ids})
+    for setup in "abc":
+        assert run(paths, "choose", "sheet") == reporting_cli.EXIT_INPUT  # a reading is missing
+        reading = ("read", "--works", "w", "--run-id", f"setup-{setup}", "--setup", setup)
+        assert run(paths, *reading) == 0
+    capsys.readouterr()
+    assert run(paths, "choose", "sheet") == 0
+    assert "20 cells to decide, in 20 works" in capsys.readouterr().out
+    assert run(paths, "choose", "table") == reporting_cli.EXIT_INPUT  # blind until decided
+    shown = capsys.readouterr()
+    assert "no set-up is shown" in shown.err and "coders" not in shown.out
+    assert run(paths, "choose", "decide") == reporting_cli.EXIT_ERROR
+    sheet = folder / "sheets" / "new_differences.xlsx"
+    fill_sheet(sheet, {w: {"decision": "model_error", "decided_code": "two"} for w in ids})
+    assert run(paths, "choose", "sheet") == reporting_cli.EXIT_INPUT  # never written over
+    assert run(paths, "choose", "decide") == 0
+    capsys.readouterr()
+    assert run(paths, "choose", "table") == 0
+    out = capsys.readouterr().out
+    assert re.search(r"works that differ\s+20\s+20\s+0", out) and "c may replace it" in out
+    wrong = ("freeze", "--run-id", "setup-c", "--setup", "b")
+    assert run(paths, *wrong) == reporting_cli.EXIT_INPUT
+    assert run(paths, "freeze", "--run-id", "setup-c", "--setup", "c") == 0
+    frozen = json.loads(next(reporting_cli.tracked(paths).glob("freeze_*.json")).read_text())
+    assert frozen["settings"]["model"] == "claude-sonnet-5-6"
+    assert frozen["pilot"]["choice"]["setups"]["c"]["works"] == 0

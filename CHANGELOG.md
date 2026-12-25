@@ -26,6 +26,10 @@ All notable changes to this project are recorded here. The format follows
   that came back; `read` has Claude Haiku 5.5 code the works with the frozen set-up of CommAtlas's
   tags, and sends nothing before every coder's sheet has passed its check; `compare` and `decide`
   settle the differences; `freeze` writes the study's set-up once.
+- **`commatlas reporting read --setup a|b|c` and `choose`** compare three set-ups on the pilot: Claude
+  Haiku 5.5 at medium and at high effort, and Claude Sonnet 5.6. The sheet of new differences names
+  no set-up, and no result is shown before every one of them is decided. The rule for choosing is in
+  the plan. `data/evidence/anthropic_prices_2026-12-25.json` holds both models' prices.
 - **`commatlas tag` and the batch runs** take the cross-variable rules of the codebook they are given.
   The prompt of the CommAtlas codebook is unchanged.
 

@@ -430,7 +430,7 @@ def cmd_read(args: argparse.Namespace, paths: Paths) -> int:
 
     texts, folder, ids = store(paths), pilot_dir(paths), _pilot_ids(paths)
     codebook, label = _study_codebook()
-    settings = model.frozen_settings(Path(args.freeze), args.run_id)
+    settings = model.frozen_settings(Path(args.freeze), args.run_id, args.setup)
     prices = tagging.load_prices(Path(args.prices))
     titles = {w.id: w.title for w in reporting.frame(Path(args.works))}
     units = [(w, tei.full_text(titles.get(w, ""), tei.parse(texts.read(w)))) for w in ids]
@@ -438,7 +438,8 @@ def cmd_read(args: argparse.Namespace, paths: Paths) -> int:
     lengths = sorted(len(t) for _, t in units)
     print(
         f"run {args.run_id}: {len(units)} works, {lengths[len(lengths) // 2]:,} characters in the "
-        f"middle one and {lengths[-1]:,} in the longest; {label}; unit prompt {prompt.hash}"
+        f"middle one and {lengths[-1]:,} in the longest; {label}; unit prompt {prompt.hash}; "
+        f"{settings.model}, effort {settings.effort}, answers up to {settings.max_tokens:,} tokens"
     )
     waiting = model.waiting_for(_coders(paths), folder / "checks", folder / "sheets")
     if args.dry_run:
@@ -455,6 +456,7 @@ def cmd_read(args: argparse.Namespace, paths: Paths) -> int:
             prices,
             kind="reporting pilot",
             waiting=waiting,
+            run_limit=model.RUN_LIMITS[args.setup],
             echo=lambda line: print(line, flush=True),
         )
     except tagging.TaggingError as exc:
@@ -561,6 +563,125 @@ def cmd_decide(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def _setup_runs(args: argparse.Namespace, paths: Paths) -> dict[str, dict[str, Any]]:
+    """The codes of the three readings, each checked against its set-up and the codebook."""
+    from commatlas import reporting_model as model
+
+    _, label = _study_codebook()
+    runs = {}
+    for setup in model.SETUPS:
+        run_dir = runs_dir(paths) / f"setup-{setup}"
+        settings = model.frozen_settings(Path(args.freeze), run_dir.name, setup)
+        if not model.made_with(run_dir, settings):
+            raise reporting.ReportingError(
+                f"there is no reading {run_dir.name} with set-up {setup}"
+            )
+        held = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
+        if held["codebook"] != label:
+            raise reporting.ReportingError(f"{run_dir.name} was not made with {label}")
+        runs[setup] = model.run_codes(run_dir)
+    return runs
+
+
+def cmd_choose(args: argparse.Namespace, paths: Paths) -> int:
+    """The choice among the set-ups: the sheet of new differences, which names no set-up; its
+    check; and, only after it, the table and what the rule says."""
+    from commatlas import reporting_choice as choice
+    from commatlas import reporting_model as model
+    from commatlas.coding import read_sheet
+
+    codebook, _ = _study_codebook()
+    names = [v.name for v in codebook.variables]
+    checks = pilot_dir(paths) / "checks"
+    sheet = pilot_dir(paths) / "sheets" / "new_differences.xlsx"
+    first = pilot_dir(paths) / "sheets" / "differences.xlsx"
+    before, final_path = checks / "decided.codes.json", checks / "setups.decided.codes.json"
+    if not before.is_file() or not first.is_file():
+        raise reporting.ReportingError("the first differences are not decided yet")
+    runs = _setup_runs(args, paths)
+    decided = json.loads(before.read_text(encoding="utf-8"))
+    seen: dict[tuple[str, str], set[str]] = {}
+    for r in read_sheet(first):
+        sides = [r.get(s) or "" for s in (*_coders(paths), kit.MODEL)]
+        seen[(r["id"], r["variable"])] = set(sides)
+    asked = choice.new_differences(decided, runs.values(), codebook, seen)
+    if args.step == "sheet":
+        choice.write_sheet(sheet, asked, codebook, pages="../pages")
+        print(f"{len(asked)} cells to decide, in {len({a.id for a in asked})} works: {sheet}")
+        return 0
+    if args.step == "decide":
+        if not sheet.is_file():
+            raise reporting.ReportingError("there is no sheet of new differences yet")
+        rows = read_sheet(sheet)
+        known = {(a.id, a.variable) for a in asked}
+        added = [
+            choice.Asked(r["id"], r["variable"], "", ())
+            for r in rows
+            if (r["id"], r["variable"]) not in known and r["id"] in decided
+        ]
+        decisions, kinds, problems = choice.check_sheet(rows, [*asked, *added], codebook)
+        final, still_open = choice.settle(decided, names, decisions)
+        new = [c for c in still_open if c not in {(a.id, a.variable) for a in added}]
+        if not problems and new:
+            more = [*asked, *added, *(choice.Asked(w, v, "", ()) for w, v in new)]
+            kept = {(r["id"], r["variable"]): r for r in rows}
+            choice.write_sheet(sheet, more, codebook, pages="../pages", kept=kept)
+            problems = [
+                f"{w} {v}: a decision made it apply; its row is on the sheet" for w, v in new
+            ]
+        if not problems:
+            for w, row in final.items():
+                problems += [f"{w}: {v} {why}" for v, why in kit.rule_problems(row)]
+        for problem in problems:
+            print(f"  {problem}")
+        by_kind = {k: sum(n for (_, kind), n in kinds.items() if kind == k) for k in kit.DECISIONS}
+        print(f"{len(decisions)} decided: {by_kind}; {len(problems)} problems")
+        if problems:
+            return EXIT_ERROR
+        _write_json(final_path, final)
+        counts = [{"variable": v, "decision": k, "cells": n} for (v, k), n in sorted(kinds.items())]
+        _write_json(checks / "setups.decisions.json", counts)
+        return 0
+    if not final_path.is_file():
+        raise reporting.ReportingError(
+            "the new differences are not decided yet: no set-up is shown"
+        )
+    final = json.loads(final_path.read_text(encoding="utf-8"))
+    tables = {s: kit.table(final, codes, codebook) for s, codes in runs.items()}
+    scores = {s: choice.score(final, codes) for s, codes in runs.items()}
+    print(f"  {'differ / count':<24}" + "".join(f"{s:>10}" for s in runs))
+    for i, name in enumerate(names):
+        cells = [
+            f"{t[i]['differ']} / {t[i]['works'] - t[i]['both_not_applicable']}"
+            for t in tables.values()
+        ]
+        print(f"  {name:<24}" + "".join(f"{c:>10}" for c in cells))
+    print(f"  {'works that differ':<24}" + "".join(f"{s.works:>10}" for s in scores.values()))
+    print(f"  {'cells that differ':<24}" + "".join(f"{s.cells:>10}" for s in scores.values()))
+    dirs = {s: runs_dir(paths) / f"setup-{s}" for s in runs}
+    size = sum(sum(n) for n in reporting.SAMPLE.values())
+    prices = {s: model.cost_per_work(d) * size for s, d in dirs.items()}
+    print(f"  {f'USD for {size:,} works':<24}" + "".join(f"{p:>10.2f}" for p in prices.values()))
+    better, dearer = choice.choose(scores["a"], scores["b"], scores["c"])
+    print(f"the better of a and b is {better}; c " + ("may replace it" if dearer else "does not"))
+    for s, rows in tables.items():
+        _write_json(checks / f"setup-{s}.against_decided.json", rows)
+        far = [r["variable"] for r in rows if r["differ"] > reporting.MAX_PILOT_DIFFERENCES]
+        if far:
+            print(f"{s}: more than 5 of the works differ in {', '.join(far)}")
+    summary = {
+        s: {
+            "works": scores[s].works,
+            "cells": scores[s].cells,
+            "usd_for_the_sample": round(prices[s], 2),
+        }
+        for s in runs
+    }
+    record = {"setups": summary, "better_of_a_and_b": better, "c_may_replace_it": dearer}
+    _write_json(checks / "setups.choice.json", record)
+    return 0
+
+
 def cmd_freeze(args: argparse.Namespace, paths: Paths) -> int:
     """Write the study's frozen set-up, once, after the last reading of the pilot."""
     import subprocess
@@ -577,6 +698,9 @@ def cmd_freeze(args: argparse.Namespace, paths: Paths) -> int:
     compared = pilot_dir(paths) / "checks" / f"{args.run_id}.against_decided.json"
     if not compared.is_file():
         raise reporting.ReportingError("compare the run with the decided codes first (--decided)")
+    settings = model.frozen_settings(Path(args.freeze), args.run_id, args.setup)
+    if not model.made_with(run_dir, settings):
+        raise reporting.ReportingError(f"run {args.run_id} was not made with set-up {args.setup}")
     today = f"{utc_now():%Y-%m-%d}"
     out = tracked(paths) / f"freeze_{today}.json"
     if list(tracked(paths).glob("freeze_*.json")):
@@ -588,7 +712,7 @@ def cmd_freeze(args: argparse.Namespace, paths: Paths) -> int:
     rows = json.loads(compared.read_text(encoding="utf-8"))
     record = model.freeze_record(
         codebook,
-        model.frozen_settings(Path(args.freeze), args.run_id),
+        settings,
         today=today,
         commit=commit,
         prices=Path(args.prices),
@@ -596,12 +720,19 @@ def cmd_freeze(args: argparse.Namespace, paths: Paths) -> int:
             "run_id": args.run_id,
             "works": len(counts["works"]),
             "cells_that_differ_from_the_decided_codes": {r["variable"]: r["differ"] for r in rows},
+            **_choice_record(paths),
             "note": "development figures: they decide nothing and are no result",
         },
     )
     _write_json(out, record)
     print(f"wrote {out}")
     return 0
+
+
+def _choice_record(paths: Paths) -> dict[str, Any]:
+    """The three set-ups in counts, for the frozen record, when they were compared."""
+    path = pilot_dir(paths) / "checks" / "setups.choice.json"
+    return {"choice": json.loads(path.read_text(encoding="utf-8"))} if path.is_file() else {}
 
 
 def _sha(path: Path) -> str:
@@ -677,7 +808,11 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--works", help="the works table: also count other languages by journal")
     p.set_defaults(func=guarded(cmd_status))
     freeze = "data/gold/freeze_2026-11-25.json"
-    table = "data/evidence/anthropic_prices_2026-11-25.json"
+    table = "data/evidence/anthropic_prices_2026-12-25.json"
+
+    def setup_arg(p: argparse.ArgumentParser) -> None:
+        help_ = "the set-up: a (as CommAtlas's tags), b (effort high) or c (Sonnet)"
+        p.add_argument("--setup", choices=("a", "b", "c"), default="a", help=help_)
 
     def run_arg(p: argparse.ArgumentParser, *, model: bool = False) -> None:
         p.add_argument("--run-id", required=True, help="the model's reading")
@@ -695,6 +830,7 @@ def add_parser(sub: Any) -> None:
     p = rsub.add_parser("read", help="the model reads the pilot, after the sheets are checked")
     works_arg(p)
     run_arg(p, model=True)
+    setup_arg(p)
     p.add_argument("--dry-run", action="store_true", help="print the sizes; send nothing")
     p.set_defaults(func=guarded(cmd_read))
     p = rsub.add_parser("compare", help="people's codes and the model's; the differences sheet")
@@ -704,8 +840,13 @@ def add_parser(sub: Any) -> None:
     p = rsub.add_parser("decide", help="check the decided differences; write the final codes")
     run_arg(p)
     p.set_defaults(func=guarded(cmd_decide))
+    p = rsub.add_parser("choose", help="the choice among the set-ups: sheet, decide, table")
+    p.add_argument("step", choices=("sheet", "decide", "table"))
+    p.add_argument("--freeze", default=freeze, help=f"the set-up (default {freeze})")
+    p.set_defaults(func=guarded(cmd_choose))
     p = rsub.add_parser("freeze", help="write the study's frozen set-up (once)")
     run_arg(p, model=True)
+    setup_arg(p)
     p.set_defaults(func=guarded(cmd_freeze))
     p = rsub.add_parser("key-scan", help="look for the API key in files; prints counts only")
     p.add_argument("paths", nargs="+", help="files or folders")
