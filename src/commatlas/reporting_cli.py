@@ -683,24 +683,29 @@ def cmd_choose(args: argparse.Namespace, paths: Paths) -> int:
 
 
 def cmd_freeze(args: argparse.Namespace, paths: Paths) -> int:
-    """Write the study's frozen set-up, once, after the last reading of the pilot."""
+    """Write the study's frozen set-up, once, after the last reading of the pilot. A set-up that
+    the rule for choosing does not give is refused, unless ``--departure`` says where the plan
+    names it."""
     import subprocess
 
     from commatlas import reporting_model as model
 
     codebook, label = _study_codebook()
-    run_dir = runs_dir(paths) / args.run_id
-    manifest_path = run_dir / "manifest.json"
-    if not manifest_path.is_file():
-        raise reporting.ReportingError(f"there is no run {args.run_id}")
-    if json.loads(manifest_path.read_text(encoding="utf-8"))["codebook"] != label:
-        raise reporting.ReportingError(f"run {args.run_id} was not made with {label}")
-    compared = pilot_dir(paths) / "checks" / f"{args.run_id}.against_decided.json"
-    if not compared.is_file():
-        raise reporting.ReportingError("compare the run with the decided codes first (--decided)")
-    settings = model.frozen_settings(Path(args.freeze), args.run_id, args.setup)
-    if not model.made_with(run_dir, settings):
-        raise reporting.ReportingError(f"run {args.run_id} was not made with set-up {args.setup}")
+    choice = _choice_record(paths)
+    if choice is not None:
+        allowed = {choice["better_of_a_and_b"], *("c" if choice["c_may_replace_it"] else "")}
+        if args.setup not in allowed and not args.departure:
+            raise reporting.ReportingError(
+                f"the rule for choosing does not give set-up {args.setup}: --departure names the "
+                "place in the plan that says why it is taken"
+            )
+    if args.comparison == args.setup:
+        raise reporting.ReportingError("the comparison is the study's set-up itself")
+    study = _setup_record(args, paths, codebook, label, args.run_id, args.setup)
+    comparison = None
+    if args.comparison:
+        run_id = f"setup-{args.comparison}"
+        comparison = _setup_record(args, paths, codebook, label, run_id, args.comparison)
     today = f"{utc_now():%Y-%m-%d}"
     out = tracked(paths) / f"freeze_{today}.json"
     if list(tracked(paths).glob("freeze_*.json")):
@@ -708,31 +713,62 @@ def cmd_freeze(args: argparse.Namespace, paths: Paths) -> int:
     commit = subprocess.run(
         ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
     ).stdout.strip()
-    counts = model.run_counts(run_dir)
-    rows = json.loads(compared.read_text(encoding="utf-8"))
     record = model.freeze_record(
         codebook,
-        settings,
+        study,
+        comparison,
         today=today,
         commit=commit,
         prices=Path(args.prices),
-        pilot={
-            "run_id": args.run_id,
-            "works": len(counts["works"]),
-            "cells_that_differ_from_the_decided_codes": {r["variable"]: r["differ"] for r in rows},
-            **_choice_record(paths),
-            "note": "development figures: they decide nothing and are no result",
-        },
+        choice=choice,
+        departure=args.departure,
+        sample_limit_usd=args.sample_limit,
     )
     _write_json(out, record)
     print(f"wrote {out}")
     return 0
 
 
-def _choice_record(paths: Paths) -> dict[str, Any]:
-    """The three set-ups in counts, for the frozen record, when they were compared."""
+def _setup_record(
+    args: argparse.Namespace, paths: Paths, codebook: Any, label: str, run_id: str, setup: str
+) -> dict[str, Any]:
+    """One set-up for the frozen record, from its reading of the pilot, which must be complete,
+    made with this codebook and these settings, and compared with the decided codes."""
+    from commatlas import reporting_model as model
+
+    run_dir = runs_dir(paths) / run_id
+    manifest_path = run_dir / "manifest.json"
+    if not manifest_path.is_file():
+        raise reporting.ReportingError(f"there is no run {run_id}")
+    if json.loads(manifest_path.read_text(encoding="utf-8"))["codebook"] != label:
+        raise reporting.ReportingError(f"run {run_id} was not made with {label}")
+    compared = pilot_dir(paths) / "checks" / f"{run_id}.against_decided.json"
+    if not compared.is_file():
+        raise reporting.ReportingError("compare the run with the decided codes first (--decided)")
+    settings = model.frozen_settings(Path(args.freeze), run_id, setup)
+    if not model.made_with(run_dir, settings):
+        raise reporting.ReportingError(f"run {run_id} was not made with set-up {setup}")
+    rows = json.loads(compared.read_text(encoding="utf-8"))
+    size = sum(sum(n) for n in reporting.SAMPLE.values())
+    return model.setup_record(
+        codebook,
+        settings,
+        setup=setup,
+        prices=json.loads(Path(args.prices).read_text(encoding="utf-8"))["table"]["prices"],
+        usd_for_the_sample=model.cost_per_work(run_dir) * size,
+        pilot={
+            "run_id": run_id,
+            "works": len(model.run_counts(run_dir)["works"]),
+            "cells_that_differ_from_the_decided_codes": {r["variable"]: r["differ"] for r in rows},
+            "note": "development figures: they decide nothing else and are no result",
+        },
+    )
+
+
+def _choice_record(paths: Paths) -> dict[str, Any] | None:
+    """The three set-ups in counts, and what the rule gives, when they were compared."""
     path = pilot_dir(paths) / "checks" / "setups.choice.json"
-    return {"choice": json.loads(path.read_text(encoding="utf-8"))} if path.is_file() else {}
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
 
 
 def _sha(path: Path) -> str:
@@ -847,6 +883,11 @@ def add_parser(sub: Any) -> None:
     p = rsub.add_parser("freeze", help="write the study's frozen set-up (once)")
     run_arg(p, model=True)
     setup_arg(p)
+    p.add_argument("--comparison", choices=("a", "b", "c"), help="a set-up that stands beside it")
+    p.add_argument(
+        "--departure", help="where the plan names a departure from the rule for choosing"
+    )
+    p.add_argument("--sample-limit", type=float, metavar="USD", help="the most the sample may cost")
     p.set_defaults(func=guarded(cmd_freeze))
     p = rsub.add_parser("key-scan", help="look for the API key in files; prints counts only")
     p.add_argument("paths", nargs="+", help="files or folders")

@@ -448,7 +448,9 @@ def test_the_pilot_from_the_kit_to_the_freeze(study, monkeypatch, capsys, codebo
     assert run(paths, "freeze", "--run-id", "p2") == 0
     frozen = json.loads(next(reporting_cli.tracked(paths).glob("freeze_*.json")).read_text())
     assert frozen["codebook"]["hash"] == codebook.content_hash()
-    assert frozen["settings"]["model"] == "claude-haiku-5-5" and frozen["pilot"]["works"] == 20
+    held = frozen["study"]
+    assert held["settings"]["model"] == "claude-haiku-5-5" and held["pilot"]["works"] == 20
+    assert not {"comparison", "choice", "departure_from_the_rule"} & set(frozen)
     assert run(paths, "freeze", "--run-id", "p2") == reporting_cli.EXIT_INPUT  # once
 
 
@@ -616,5 +618,46 @@ def test_the_test_of_the_set_ups_stays_blind_until_the_decisions(study, monkeypa
     assert run(paths, *wrong) == reporting_cli.EXIT_INPUT
     assert run(paths, "freeze", "--run-id", "setup-c", "--setup", "c") == 0
     frozen = json.loads(next(reporting_cli.tracked(paths).glob("freeze_*.json")).read_text())
-    assert frozen["settings"]["model"] == "claude-sonnet-5-6"
-    assert frozen["pilot"]["choice"]["setups"]["c"]["works"] == 0
+    assert frozen["study"]["model"] == "claude-sonnet-5-6"
+    assert frozen["choice"]["setups"]["c"]["works"] == 0
+
+
+def test_a_set_up_that_the_rule_does_not_give_needs_a_departure(
+    study, monkeypatch, capsys, codebook
+):
+    """The rule keeps a; the maintainer takes c, and the record says so and holds both."""
+    paths, _ = study
+    checks = reporting_cli.pilot_dir(paths) / "checks"
+    choice = {"setups": {}, "better_of_a_and_b": "a", "c_may_replace_it": False}
+    reporting_cli._write_json(checks / "setups.choice.json", choice)
+    for setup in "ac":
+        settings = model.frozen_settings(FREEZE, f"setup-{setup}", setup)
+        run_dir = reporting_cli.runs_dir(paths) / f"setup-{setup}"
+        run_dir.mkdir(parents=True)
+        manifest = tagging.manifest_for(codebook, settings, {}, codebooks.label(codebook))
+        reporting_cli._write_json(run_dir / "manifest.json", manifest)
+        rows = [{"variable": "coders", "differ": 2 if setup == "a" else 0}]
+        reporting_cli._write_json(checks / f"setup-{setup}.against_decided.json", rows)
+    price = {"setup-a": 0.0013, "setup-c": 0.025}
+    monkeypatch.setattr(model, "cost_per_work", lambda run_dir: price[run_dir.name])
+    monkeypatch.setattr(model, "run_counts", lambda _: {"works": {"W1": {}}})
+    take_c = ("freeze", "--run-id", "setup-c", "--setup", "c")
+    assert run(paths, *take_c) == reporting_cli.EXIT_INPUT
+    assert "the rule for choosing does not give set-up c" in capsys.readouterr().err
+    departure = ("--departure", "the plan, item 19", "--sample-limit", "35")
+    assert run(paths, *take_c, *departure, "--comparison", "c") == reporting_cli.EXIT_INPUT
+    assert not list(reporting_cli.tracked(paths).glob("freeze_*.json"))
+    assert run(paths, *take_c, *departure, "--comparison", "a") == 0
+    frozen = json.loads(next(reporting_cli.tracked(paths).glob("freeze_*.json")).read_text())
+    assert frozen["departure_from_the_rule"] == "the plan, item 19"
+    assert frozen["choice"] == choice and frozen["limit_for_the_sample_usd"] == 35
+    c, a = frozen["study"], frozen["comparison"]
+    assert (c["setup"], c["model"], c["settings"]["max_tokens"]) == ("c", "claude-sonnet-5-6", 8000)
+    assert (a["setup"], a["model"], a["settings"]["max_tokens"]) == ("a", "claude-haiku-5-5", 4000)
+    assert c["settings"]["effort"] == a["settings"]["effort"] == "medium"
+    assert (c["price"]["usd_for_the_sample"], a["price"]["usd_for_the_sample"]) == (25.0, 1.3)
+    assert c["price"]["usd_per_million_tokens"]["output_per_million"] == 10.0
+    # Both models get the same prompt, and each record says which.
+    assert c["unit_prompt"]["hash"] == a["unit_prompt"]["hash"]
+    for held in (a, c):
+        assert held["manifest_fixed_fields"]["model"] == held["model"]

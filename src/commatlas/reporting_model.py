@@ -206,26 +206,69 @@ def run_counts(run_dir: Path) -> dict[str, Any]:
     }
 
 
-def freeze_record(
+def setup_record(
     codebook: Any,
     settings: tagging.Settings,
+    *,
+    setup: str,
+    prices: Mapping[str, Any],
+    usd_for_the_sample: float,
+    pilot: Mapping[str, Any],
+) -> dict[str, Any]:
+    """One frozen set-up: its settings, its price and the hash of its prompt."""
+    manifest = tagging.manifest_for(codebook, settings, {}, label(codebook))
+    return {
+        "setup": setup,
+        "model": settings.model,
+        "unit_prompt": manifest["unit_prompt"],
+        "settings": {k: v for k, v in asdict(settings).items() if k in FROZEN},
+        "price": {
+            "usd_per_million_tokens": dict(prices[settings.model]),
+            "usd_for_the_sample": round(usd_for_the_sample, 2),
+            "note": "the sample's price is the pilot's price per work, the warm-up left out",
+        },
+        "pilot": dict(pilot),
+        "manifest_fixed_fields": {
+            k: manifest.get(k) for k in tagging.FIXED if k not in tagging.OWN_FIELDS
+        },
+    }
+
+
+def freeze_record(
+    codebook: Any,
+    study: Mapping[str, Any],
+    comparison: Mapping[str, Any] | None = None,
     *,
     today: str,
     commit: str,
     prices: Path,
-    pilot: Mapping[str, Any],
+    choice: Mapping[str, Any] | None = None,
+    departure: str | None = None,
+    sample_limit_usd: float | None = None,
 ) -> dict[str, Any]:
-    """The frozen set-up of the study: what a later reading must equal."""
-    manifest = tagging.manifest_for(codebook, settings, {}, label(codebook))
-    fixed = {k: manifest.get(k) for k in tagging.FIXED if k not in tagging.OWN_FIELDS}
-    return {
+    """The frozen record of the study: what a later reading must equal. ``study`` is the set-up
+    whose codes are the study's; ``comparison`` reads the same works, and only stands beside it."""
+    record: dict[str, Any] = {
         "what": "The frozen set-up of the reporting study (docs/reporting-study.md, section 5), "
-        "fixed after the pilot and before any gold work is read by the model.",
+        "fixed after the pilot and before any gold work is read by a model.",
         "frozen_on": today,
         "codebook": {"label": label(codebook), "hash": codebook.content_hash()},
-        "unit_prompt": manifest["unit_prompt"],
-        "settings": {k: v for k, v in asdict(settings).items() if k in FROZEN},
         "text": "the whole text as commatlas.tei.full_text writes it; nothing is cut",
+        "study": dict(study),
+    }
+    if comparison is not None:
+        record["comparison"] = dict(comparison)
+        record["comparison_note"] = (
+            "It codes the same works and is scored against the gold codes at the same time, once. "
+            "The study's set-up stays whatever the gold set shows."
+        )
+    if choice is not None:
+        record["choice"] = dict(choice)
+    if departure is not None:
+        record["departure_from_the_rule"] = departure
+    if sample_limit_usd is not None:
+        record["limit_for_the_sample_usd"] = sample_limit_usd
+    return record | {
         "reliacode": {
             "commit": tagging.installed_reliacode_commit(),
             "version": reliacode.__version__,
@@ -235,6 +278,4 @@ def freeze_record(
             "file": prices.as_posix(),
             "sha256": hashlib.sha256(prices.read_bytes()).hexdigest(),
         },
-        "pilot": dict(pilot),
-        "manifest_fixed_fields": fixed,
     }
