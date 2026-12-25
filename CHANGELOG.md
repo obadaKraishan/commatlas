@@ -17,8 +17,9 @@ All notable changes to this project are recorded here. The format follows
 - **`commatlas reporting setup`, `download`, `recheck` and `status`** get the texts from OpenAlex's
   content address, at most 90 files and $0.90 a day inside the free allowance, one at a time. The
   downloader goes on by itself (`--detach`), takes no file on the 11th and 12th of a month, never
-  asks twice for a file it has, and stops when its drive is gone. The texts are read and never
-  shipped.
+  asks twice for a file it has, and stops when its drive is gone. It also stops for a decision when
+  more than 25% of the study's texts are in another language, or more than 15% of the English ones
+  cannot be used. The texts are read and never shipped.
 - **`commatlas reporting key-scan`** looks for the OpenAlex key in files and prints counts only.
 - **The pilot's commands:** `commatlas reporting kit` writes local reading pages, with the fixed
   list's terms marked, the coder guide and one `.xlsx` sheet per coder; `check-sheet` checks a sheet

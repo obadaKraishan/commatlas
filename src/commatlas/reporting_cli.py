@@ -182,7 +182,10 @@ def cmd_download(args: argparse.Namespace, paths: Paths) -> int:
             return EXIT_INPUT
         pid = content.detach(
             content.own_command(
-                paths.data.resolve(), Path(args.works).resolve(), args.max_ineligible
+                paths.data.resolve(),
+                Path(args.works).resolve(),
+                args.max_ineligible,
+                args.max_other_language,
             ),
             log,
         )
@@ -207,6 +210,7 @@ def cmd_download(args: argparse.Namespace, paths: Paths) -> int:
             wait=not args.no_wait,
             stop_file=local(paths) / "STOP",
             max_ineligible=args.max_ineligible,
+            max_other_language=args.max_other_language,
         )
         runner.say(f"start: {len(runner.queue())} works of the {part} part to go")
         ended = runner.run()
@@ -248,6 +252,22 @@ def cmd_recheck(args: argparse.Namespace, paths: Paths) -> int:
     return 0
 
 
+def _other_language_by_journal(rows: Any, works: Path, paths: Paths) -> dict[str, int]:
+    """How many of the study's texts in another language each journal has, by its name."""
+    import csv
+    from collections import Counter
+
+    source = {w.id: w.source_id for w in reporting.frame(works)}
+    with paths.journals.open(newline="", encoding="utf-8") as handle:
+        names = {r["openalex_source_id"]: r["name"] for r in csv.DictReader(handle)}
+    found = [
+        source[r["id"]]
+        for r in rows.values()
+        if r["part"] == "study" and r["reason"] == reporting.NOT_ENGLISH
+    ]
+    return dict(Counter(names.get(s, s) for s in found).most_common())
+
+
 def cmd_status(args: argparse.Namespace, paths: Paths) -> int:
     """How far the downloads are: counts only, no request."""
     now = utc_now()
@@ -258,6 +278,10 @@ def cmd_status(args: argparse.Namespace, paths: Paths) -> int:
     today = f"{now:%Y-%m-%d}"
     done["running"] = bool(holder)
     done["files_today_utc"] = usage.files_on(today)
+    if args.works:
+        done["other_language_by_journal"] = _other_language_by_journal(
+            texts.rows(), Path(args.works), paths
+        )
     if args.json:
         print(json.dumps(done, indent=2))
         return 0
@@ -267,6 +291,15 @@ def cmd_status(args: argparse.Namespace, paths: Paths) -> int:
     )
     print(f"  today (UTC): {done['files_today_utc']} files of at most {content.MAX_FILES}")
     print(f"  replaced: {done['replaced_by_reason'] or 'none'}")
+    share = done["unusable"]
+    print(
+        f"  the study's texts: {share['other_language']} of {share['tried']} in another language "
+        f"({share['other_language_share']:.1%}, limit 25%); {share['ineligible']} of the English "
+        f"ones not eligible ({share['ineligible_share']:.1%}, limit 15%)"
+    )
+    for name in ("other_language_by_cell", "other_language_by_journal"):
+        if done.get(name):
+            print(f"  {name.replace('_', ' ')}: {done[name]}")
     print(f"  the last day is expected on {done['expected_last_day_utc']} (UTC)")
     print(f"  the downloader is {f'running (process {holder})' if holder else 'NOT running'}")
     log = local(paths) / "download.log"
@@ -624,8 +657,15 @@ def add_parser(sub: Any) -> None:
         type=float,
         default=reporting.MAX_INELIGIBLE_SHARE,
         metavar="SHARE",
-        help="stop when more of the study's texts are not eligible (default 0.15); a higher "
-        "share only after a decision",
+        help="stop when more of the study's English texts are not eligible (default 0.15); a "
+        "higher share only after a decision",
+    )
+    p.add_argument(
+        "--max-other-language",
+        type=float,
+        default=reporting.MAX_OTHER_LANGUAGE_SHARE,
+        metavar="SHARE",
+        help="stop when more of the study's texts are in another language (default 0.25)",
     )
     p.set_defaults(func=guarded(cmd_download))
     p = rsub.add_parser("recheck", help="judge the files on the drive again (no request)")
@@ -634,6 +674,7 @@ def add_parser(sub: Any) -> None:
     p.set_defaults(func=guarded(cmd_recheck))
     p = rsub.add_parser("status", help="how far the downloads are (counts, no request)")
     p.add_argument("--json", action="store_true", help="print the counts as JSON")
+    p.add_argument("--works", help="the works table: also count other languages by journal")
     p.set_defaults(func=guarded(cmd_status))
     freeze = "data/gold/freeze_2026-11-25.json"
     table = "data/evidence/anthropic_prices_2026-11-25.json"

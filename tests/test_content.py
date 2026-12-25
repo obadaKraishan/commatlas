@@ -6,6 +6,7 @@ import itertools
 import json
 import logging
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
 import requests
@@ -422,10 +423,32 @@ def test_too_many_ineligible_texts_stop_the_study_for_a_decision(mocked, tmp_pat
     assert made.run() == "stopped"
     # 7 of 40 is 17.5%: the run ends at the first file that is judged, not at the first seven.
     assert len(server.gets) == reporting.MIN_TRIED == 40
-    assert "7 of 40 study texts are not eligible" in lines[-1]
+    assert "7 of 40 English study texts are not eligible" in lines[-1]
     decided, _ = runner(tmp_path, clock, store, orders({cell: 90}), method_b, max_ineligible=0.2)
     assert decided.run() == "done"
     assert "0.2" in content.own_command(tmp_path, tmp_path / "w.parquet", 0.2)
+
+
+def test_texts_in_another_language_have_a_limit_of_their_own(tmp_path, store, method_b):
+    def rows(other_language, short, good):
+        kinds = [("0", "not_english")] * other_language + [("0", "too_short")] * short
+        kinds += [("1", "")] * good
+        return {
+            f"W{n}": {"part": "study", "eligible": e, "reason": r} for n, (e, r) in enumerate(kinds)
+        }
+
+    made, _ = runner(tmp_path, Clock(), store, [], method_b)
+    held = {}
+    made.store = SimpleNamespace(rows=lambda: held)
+    for counts, said in (
+        ((10, 4, 26), ""),  # 25% in another language, and 4 of the 30 English ones
+        ((11, 0, 29), "11 of 40 study texts are not English: the maintainer decides"),
+        ((10, 5, 25), "5 of 30 English study texts are not eligible: the maintainer decides"),
+        ((20, 5, 14), ""),  # 39 tried: too early to say
+    ):
+        held = rows(*counts)
+        assert made.too_many_ineligible() == said
+    assert content.unusable([])["ineligible_share"] == 0.0
 
 
 def test_one_downloader_at_a_time(tmp_path):

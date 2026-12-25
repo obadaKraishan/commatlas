@@ -60,7 +60,9 @@ PILOT_PERIODS = ("2025-2026", "2023-2024", "2020-2022", "2015-2019")
 #: The study stops for a decision when fewer of the frame's works have a text.
 MIN_TEXT_SHARE = 0.80
 #: The study stops for a decision when more of the texts are not eligible.
+#: It is counted without the texts in another language, which have a limit of their own.
 MAX_INELIGIBLE_SHARE = 0.15
+MAX_OTHER_LANGUAGE_SHARE = 0.25
 #: ... judged once this many of the study's texts were tried: a few early ones say little.
 MIN_TRIED = 40
 #: The pilot stops for a decision when a variable differs on more of its 20 works than this.

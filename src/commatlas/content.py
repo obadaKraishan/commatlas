@@ -479,8 +479,10 @@ class Runner:
     wait: bool = True
     pace: float = PACE_SECONDS
     stop_file: Path | None = None
-    #: The share of ineligible study texts that ends the run, for a decision.
+    #: The shares of study texts that cannot be used that end the run, for a decision: of the
+    #: texts in another language, and of the others.
     max_ineligible: float = reporting.MAX_INELIGIBLE_SHARE
+    max_other_language: float = reporting.MAX_OTHER_LANGUAGE_SHARE
 
     def queue(self) -> list[dict[str, Any]]:
         index = self.store.rows()
@@ -533,11 +535,16 @@ class Runner:
 
     def too_many_ineligible(self) -> str:
         """Why the run must stop for a decision, or nothing: too few study texts can be used."""
-        tried = [r["eligible"] for r in self.store.rows().values() if r["part"] == "study"]
-        bad = sum(e != "1" for e in tried)
-        if len(tried) < reporting.MIN_TRIED or bad / len(tried) <= self.max_ineligible:
+        found = unusable(self.store.rows().values())
+        if found["tried"] < reporting.MIN_TRIED:
             return ""
-        return f"{bad} of {len(tried)} study texts are not eligible: the maintainer decides"
+        out = []
+        if found["other_language_share"] > self.max_other_language:
+            out.append(f"{found['other_language']} of {found['tried']} study texts are not English")
+        if found["ineligible_share"] > self.max_ineligible:
+            rest = found["tried"] - found["other_language"]
+            out.append(f"{found['ineligible']} of {rest} English study texts are not eligible")
+        return " and ".join(out) + ": the maintainer decides" if out else ""
 
     def room(self, probe: str) -> datetime | None:
         """None when one more file may be asked for now; else when to look again."""
@@ -683,7 +690,10 @@ def detach(command: Sequence[str], log: Path) -> int:
 
 
 def own_command(
-    paths_data: Path, works: Path, max_ineligible: float = reporting.MAX_INELIGIBLE_SHARE
+    paths_data: Path,
+    works: Path,
+    max_ineligible: float = reporting.MAX_INELIGIBLE_SHARE,
+    max_other_language: float = reporting.MAX_OTHER_LANGUAGE_SHARE,
 ) -> list[str]:
     """The downloader's own command line. It holds no key: the process reads it by name."""
     return [
@@ -698,10 +708,28 @@ def own_command(
         str(works),
         "--max-ineligible",
         str(max_ineligible),
+        "--max-other-language",
+        str(max_other_language),
     ]
 
 
 # -- how far it is ---------------------------------------------------------------------------------
+
+
+def unusable(rows: Iterable[Mapping[str, str]]) -> dict[str, Any]:
+    """The study texts that cannot be used, in two shares: those in another language, of all the
+    texts tried, and the other ineligible ones, of the texts in English."""
+    study = [r for r in rows if r["part"] == "study"]
+    other_language = sum(r["reason"] == reporting.NOT_ENGLISH for r in study)
+    ineligible = sum(r["eligible"] != "1" for r in study) - other_language
+    english = len(study) - other_language
+    return {
+        "tried": len(study),
+        "other_language": other_language,
+        "other_language_share": round(other_language / len(study), 4) if study else 0.0,
+        "ineligible": ineligible,
+        "ineligible_share": round(ineligible / english, 4) if english else 0.0,
+    }
 
 
 def progress(
@@ -730,7 +758,12 @@ def progress(
         "gz_megabytes": round(sum(int(r["gz_bytes"] or 0) for r in index.values()) / 1e6, 2),
         "xml_megabytes": round(sum(int(r["xml_bytes"] or 0) for r in index.values()) / 1e6, 2),
         "credits_per_file": dict(sorted(credits.items())),
-        "ineligible_share": round(share, 4),
+        "unusable": unusable(study),
+        "other_language_by_cell": dict(
+            Counter(
+                f"{r['group']} {r['period']}" for r in study if r["reason"] == reporting.NOT_ENGLISH
+            )
+        ),
         "replaced_by_reason": dict(Counter(r["reason"] for r in replaced).most_common()),
         "replaced_by_part": dict(Counter(r["part"] for r in replaced)),
         "expected_last_day_utc": f"{last:%Y-%m-%d}",
