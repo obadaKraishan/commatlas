@@ -6,6 +6,21 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added (the reporting study: what articles say about reliability, data, code and preregistration)
+- **The plan** ([docs/reporting-study.md](docs/reporting-study.md)), fixed before anyone read a
+  text, and **the codebook** (`codebooks/commatlas_reporting.yaml`), with fourteen variables coded
+  from full texts.
+- **The lists** (`data/reporting/`): the seeded orders of 16,169 open-license works in 15 cells,
+  with the sample of 1,000 and the pilot of 20, the frame's counts, and the fixed list of terms.
+- **`commatlas reporting frame`, `list` and `draw`** count the frame, read which works have a full
+  text and which license, and draw the orders.
+- **`commatlas reporting setup`, `download`, `recheck` and `status`** get the texts from OpenAlex's
+  content address, at most 90 files and $0.90 a day inside the free allowance, one at a time. The
+  downloader goes on by itself (`--detach`), takes no file on the 11th and 12th of a month, never
+  asks twice for a file it has, and stops when its drive is gone. The texts are read and never
+  shipped.
+- **`commatlas reporting key-scan`** looks for the OpenAlex key in files and prints counts only.
+
 ### Added (a monthly draft closed without a merge)
 - **`commatlas monthly withdraw --version V --pr N --reason TEXT`** takes back the last delivered
   version, when its draft pull request was closed without a merge: the next run then compares

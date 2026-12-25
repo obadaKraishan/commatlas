@@ -1,0 +1,248 @@
+# The reporting study: what communication articles say about reliability, data, code and preregistration
+
+**Status:** the plan, fixed on 2026-12-25, before anyone read a text. Changes are listed in
+[section 10](#10-changes-to-this-plan) with their date and reason.
+
+**The question.** Of the open-license, English-language empirical works in CommAtlas, how many
+report the agreement between their coders, share their codebook, data and analysis code, check
+their automated coding, and say that they were preregistered? How do these shares differ by kind
+of study and by period?
+
+**The result** will be a table with one row per work and one code per variable, and the shares
+computed from it. No text of any work is published.
+
+## 1. What was known when this plan was written
+- **The tags.** CommAtlas's own tags, made from titles and abstracts, are public for every work
+  in the frame. They define the groups below.
+- **The texts.** The lists of works were public before the first download. The first downloads
+  were the pilot's. A program had checked whether each could be used (section 4), and nobody had
+  read one.
+- **One rule changed on the pilot's first files,** before any text of the sample was downloaded.
+  At first only the title had to match. Two texts with an empty title field failed, so a match
+  with the published abstract now counts as well.
+- **Earlier audits.** Of the audits in section 8, only Kruijt et al. (2026) had been read, its
+  results included.
+
+## 2. The population
+**The frame** is every work in CommAtlas 1.2.0 that meets five conditions:
+- it is tagged, and its tag `empirical` is `empirical`;
+- `primary_license` is `cc-by`, `cc-by-sa` or `public-domain`;
+- `record_status` is `current`;
+- `language` is `en`.
+
+That is **18,149 works in 333 journals**. **It is not the whole field.** Works that are closed,
+under another license, or in another language are outside it, and so are journals that CommAtlas
+does not cover. Every result is about this frame, and every report of it says so.
+
+## 3. The sample
+**Three groups,** from CommAtlas's tags, and five periods. The sample is 1,000 works:
+
+| Group | 2000 to 2014 | 2015 to 2019 | 2020 to 2022 | 2023 to 2024 | 2025 to 2026 | Sample |
+|---|---|---|---|---|---|---|
+| Content analysis (`method_manual_content_analysis` = 1) | 100 of 131 | 100 of 363 | 100 of 611 | 100 of 690 | 100 of 939 | 500 |
+| Computational (`primary_method` = `computational`, and not above) | 20 of 34 | 40 of 147 | 40 of 317 | 50 of 347 | 50 of 456 | 200 |
+| Other empirical works | 60 of 959 | 60 of 2,093 | 60 of 3,178 | 60 of 3,348 | 60 of 4,536 | 300 |
+
+- **Who can be drawn.** A work whose full text OpenAlex holds as TEI XML, and whose license was
+  still open when it was read again on 2026-12-25. 16,519 works (91%) have a text, and 16,169
+  were put in order.
+- **The order.** In each of the 15 cells, works are ordered by the SHA-256 of `20261225:ID`.
+  Anyone can compute it again.
+- **The sample of a cell** is its first eligible works. An ineligible work is replaced by the
+  next in the order. A cell with too few works is taken whole, and nothing moves to another cell.
+- **The download list** joins the cells by (rank - 0.5) / the cell's sample. So any first part of
+  the list is a stratified sample with the same shares.
+- **The pilot** is 20 works from the ends of the orders, from 2015 on: 10 content analyses, 5
+  computational and 5 other. A replaced pilot work gives way to the next from the end. No pilot
+  work enters the sample, the gold set or an estimate.
+- **The files:** `data/reporting/orders_v1.csv` (id, group, period, rank, place in the list, use)
+  and `data/reporting/frame_v1.json` (counts by cell, seed, hashes). Both were public before the
+  first download.
+
+**Expected precision** (95%): ±4.5 points for a practice in half of the content analyses, and ±5
+to 9 points in one period; ±7 points for the computational works; ±3 to 4 points over all works
+for a practice in one of five or one of ten.
+
+## 4. The texts, and who is eligible
+- **The source** is OpenAlex's content address and nothing else. Its files are made from PDFs by
+  a program (GROBID), so parts of an article can be missing or misplaced. Section 7 measures that.
+- **What is read:** title, abstract, body with headings, tables with captions and cells, notes,
+  and the back matter (availability, funding, acknowledgments, appendices). The reference list
+  is left out. No text is cut.
+- **Eligible** is a text that meets every condition, checked in this order. The first that fails
+  is the recorded reason:
+  1. the file can be read, and has a body;
+  2. the body is in English by both methods of CommAtlas's language check;
+  3. it is the work's text: its title matches the work's, or at least 30% of the five-word
+     sequences of the published abstract stand in it (for abstracts with at least 20);
+  4. the body has at least 1,500 words;
+  5. no statement in it says that the article itself is under a NonCommercial or NoDerivatives
+     license.
+- **Each replaced work** keeps its id and its reason, and the results count them.
+- **If more than 15% are ineligible,** the downloads stop and the maintainer decides.
+- **The texts are read and never published** ([licenses.md](licenses.md)).
+
+## 5. The codebook and the coding
+**The codebook** is `codebooks/commatlas_reporting.yaml`, with fourteen variables. Version 1.0 is
+fixed after the pilot. Its content hash is recorded with every code.
+
+**Four rules join the variables,** for the human coders and for the model alike:
+1. when `empirical` is `not_empirical`, `human_coding` and `automated_coding` are `none`;
+2. `coders`, `reliability_reported`, `reliability_sample` and `codebook_shared` are
+   `not_applicable` if and only if `human_coding` is `none`;
+3. `reliability_index`, `reliability_level` and `reliability_lowest` are `none` if and only if
+   `reliability_reported` is not `figure`;
+4. `automated_validation` is `not_applicable` if and only if `automated_coding` is `none`.
+
+**The model** is Claude Haiku 5.5, with the set-up that CommAtlas's tags are made with: one call
+for each work, with all variables and the four rules. It reads the whole text. The set-up is
+frozen after the pilot in `data/reporting/`.
+
+**The human coders** read the same text as local pages, in which the terms of a fixed list
+(`data/reporting/terms_v1.csv`) are highlighted. The list is the same for every work. The pages
+never show a model's answer. Coders are named `coder_1` and `coder_2`.
+
+**The pilot,** in this order:
+1. the coders code its 20 works alone;
+2. the model reads them only after a complete sheet is back;
+3. the maintainer decides each difference: the coder's slip, the model's error, or a gap in the
+   codebook;
+4. the codebook becomes 1.0, the model reads the 20 once more, and the set-up is frozen.
+
+If the model and the decided codes still differ on more than 5 of the 20 works in a variable,
+the work stops for the maintainer's decision. The pilot's figures are development. They decide
+nothing else and are not results.
+
+## 6. The gold set
+**What it is.** Works of the sample, coded by hand, blind to the model's codes. The model reads
+them only after the human sheets are back.
+
+**Its size** follows from the median minutes per work in the pilot, and from nothing else:
+
+| Median minutes per work | Gold set | Content analysis | Computational | Other |
+|---|---|---|---|---|
+| up to 4 | 150 | 75 | 38 | 37 |
+| more than 4, up to 6 | 120 | 60 | 30 | 30 |
+| more than 6 | 100 | 50 | 25 | 25 |
+
+**How it is drawn:**
+- From the eligible works of the sample whose texts are there on the day of the draw. Any first
+  part of the list has the sample's shares (section 3).
+- In each group, half come from works where the word rule finds a term, and half from the others.
+  An odd work goes to the first half. **The word rule:** at least one term with `gold_rule` = 1 in
+  `data/reporting/terms_v1.csv` (terms on data, code and registration) stands in the text. So
+  rare practices are in the gold set.
+- In each half, works are ordered by the SHA-256 of `20261225:gold:ID`, and the first are taken.
+  When a half has too few, the other fills the group.
+
+**A second person** codes at least 50 of these works alone: the first 50 when the gold works are
+put in the order of `20261225:second:ID`. If there is no second person, the first coder codes the
+same 50 again at least two weeks later, without seeing the first codes, and every report says so.
+
+**The gold codes.** Where two people coded a work, the cells on which they agree. A cell on which
+they differ is left out, and counted. Elsewhere, the one coder's codes. The agreement between the
+two is reported for each variable beside the model's.
+
+**The bar** is that of the [validation plan](validation-plan.md): a variable passes when
+Krippendorff's alpha (nominal) between the model and the gold codes is at least 0.70, on the point
+estimate. When its interval (2,000 bootstrap resamples of works, seed 20261225) goes below 0.70,
+the results say so. There are three additions:
+- **Works to which a variable does not apply.** A work that both sides call `not_applicable` does
+  not count for that variable. For `reliability_index`, `reliability_level` and
+  `reliability_lowest`, `none` has that role.
+- **Too few works.** A variable is "not validated" when, among the works that count, fewer than 5
+  on either side have a code other than that side's most common one. A single category with fewer
+  than 5 gold works is marked in the results.
+- **One coarser version of each variable,** named here. It is scored only if the full variable
+  fails or is not validated, and it has to pass the same bar:
+
+| Variable | The coarser version |
+|---|---|
+| `empirical` | none: if it fails, it is not used |
+| `human_coding` | `quantitative`, or not (`qualitative`, `none`) |
+| `coders` | `one`; `two_or_more` (`two`, `three_or_more`); `not_reported` |
+| `reliability_reported` | `figure`, or no figure (`words_only`, `discussion_only`, `not_mentioned`) |
+| `reliability_index` | a coefficient that corrects for chance (the first four), or `agreement_only` |
+| `reliability_level` | `every_variable`, or less (`some_or_range`, `overall`) |
+| `reliability_lowest` | `below_70`, or .70 and higher |
+| `reliability_sample` | a size (`size_and_how_chosen`, `size_only`), or `not_reported` |
+| `codebook_shared` | `link_or_supplement`, or not (`on_request`, `not_mentioned`) |
+| `automated_coding` | any, or `none` |
+| `automated_validation` | `human_codes_with_figure`, or not (`other_check`, `none_reported`) |
+| `data_sharing` | shared (`repository_or_link`, `in_article_or_supplement`), or not (the other three) |
+| `code_sharing` | shared (`repository_or_link`, `in_article_or_supplement`), or not (the other two) |
+| `preregistration` | reported (`link`, `claimed`), or `none` |
+
+A variable that fails in both versions is not used in any result. The results say which.
+
+**The gold set is scored once.** A set-up changed afterwards needs new gold codes, or its results
+are called exploratory.
+
+## 7. The check of the source
+The files are made from PDFs by a program, so a statement can stand in the article and be missing
+in the text. **For 30 gold works,** the maintainer opens the article's own page and marks whether
+something that a variable needs stands there and is missing in the text, and for which variable.
+- **The draw:** the first 15 content analyses, 8 computational and 7 other gold works in the
+  order of `20261225:source:ID`.
+- **The share of such works** is reported with the results, with a 95% Wilson interval. No code is
+  changed because of it.
+
+## 8. The figures
+**The main figures,** each overall and by period:
+1. of the works with quantitative human coding: the share that gives a figure for the agreement
+   between coders, and the share that gives one for every variable;
+2. of the works with human coding: the share that says where its codebook is;
+3. of the works with automated coding: the share that compares it with human codes and gives a
+   figure;
+4. of all empirical works: the share that shares its data (repository, link, article or
+   supplement), the share that shares its code, and the share that reports a preregistration.
+
+Every other table by group, period and category is descriptive.
+
+**How a share is computed:**
+- **The codes** are the model's, for every work of the sample. A work that the model calls
+  `not_empirical` leaves the denominators and is counted. A code that the model could not give is
+  missing, is left out, and is counted.
+- **Weights.** Each work stands for (works of the frame in its cell) / (works coded in its cell).
+  This takes works without an eligible text to be like the others in their cell. Their number by
+  cell is reported.
+- **Intervals.** 95% Wilson intervals with an effective sample size, n = p(1 - p) / v. Here v is
+  the variance of the stratified estimate, with the finite population correction: the sum over
+  cells of W²(1 - f) p(1 - p) / (n - 1), with W the cell's share of the frame, f its sampled
+  share, and p and n its own share and number of works. For a share inside a subgroup, v is the
+  linearized variance of the ratio. When p is 0 or 1, p(1 - p) is taken as equal in every cell,
+  and it cancels.
+- **Between periods,** the difference between the first and the last with its 95% interval. There
+  is no other test.
+
+**Beside the main figures:**
+- **the same without the largest journal** (1,893 works of the frame), taken out of both the
+  sample and the frame's counts;
+- **the same corrected for the model's errors:** the model's share plus the weighted mean
+  difference between gold and model codes on the gold works;
+- **the abstract-based tags against the full-text codes:** `method_manual_content_analysis` with
+  `human_coding` = `quantitative`, `primary_method` = `computational` with `automated_coding`
+  other than `none`, and `empirical` with `empirical`;
+- **earlier audits,** only beside the matching groups and years, and only after each has been
+  read in full. Lovejoy et al. (2016) covers the reliability of content analyses to 2014 in three
+  journals. Kruijt et al. (2026) covers data, code and preregistration in 20 journals in 2025.
+  Their populations and definitions differ from this study's, so no difference is tested.
+
+## 9. What is published, and what is not
+- **Published:** the ids, the codes with their provenance, the reliability table, the lists, the
+  codebook, this plan and the code.
+- **Not published:** the texts, any passage from them, and the reading pages.
+- **Provenance.** The model's codes are `llm_generated_unreviewed`, with the model's name. The
+  gold codes are `human_written`.
+- **What the codes are not.** They say what an article reports. They do not judge its quality, and
+  an article that reports nothing may still have done the work.
+- **People.** No author is named, and nothing is recorded about one.
+
+## 10. Changes to this plan
+None yet.
+
+## References
+- Kruijt et al. (2026). *Media and Communication, 14*. https://doi.org/10.17645/mac.12178. The
+  article was read; its codebook on OSF was not.
+- Lovejoy et al. (2016). https://doi.org/10.1177/1077699016644558. Not read yet. What is said of
+  it above is only its scope.
