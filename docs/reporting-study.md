@@ -1,7 +1,7 @@
 # The reporting study: what communication articles say about reliability, data, code and preregistration
 
 **Status:** the plan, fixed on 2026-12-25, before anyone read a text. Changes are listed in
-[section 10](#10-changes-to-this-plan) with their date and reason.
+[section 10](#10-changes-to-this-plan) with their date and reason, and marked where they apply.
 
 **The question.** Of the open-license, English-language empirical works in CommAtlas, how many
 report the agreement between their coders, share their codebook, data and analysis code, check
@@ -79,7 +79,8 @@ for a practice in one of five or one of ten.
   5. no statement in it says that the article itself is under a NonCommercial or NoDerivatives
      license.
 - **Each replaced work** keeps its id and its reason, and the results count them.
-- **If more than 15% are ineligible,** the downloads stop and the maintainer decides.
+- **If more than 15% are ineligible,** the downloads stop and the maintainer decides (changed:
+  [section 10](#10-changes-to-this-plan), 3).
 - **The texts are read and never published** ([licenses.md](licenses.md)).
 
 ## 5. The codebook and the coding
@@ -162,7 +163,7 @@ the results say so. There are three additions:
 | `human_coding` | `quantitative`, or not (`qualitative`, `none`) |
 | `coders` | `one`; `two_or_more` (`two`, `three_or_more`); `not_reported` |
 | `reliability_reported` | `figure`, or no figure (`words_only`, `discussion_only`, `not_mentioned`) |
-| `reliability_index` | a coefficient that corrects for chance (the first four), or `agreement_only` |
+| `reliability_index` | a coefficient that corrects for chance (the first four), or not (`agreement_only`, `not_named`) |
 | `reliability_level` | `every_variable`, or less (`some_or_range`, `overall`) |
 | `reliability_lowest` | `below_70`, or .70 and higher |
 | `reliability_sample` | a size (`size_and_how_chosen`, `size_only`), or `not_reported` |
@@ -190,7 +191,8 @@ something that a variable needs stands there and is missing in the text, and for
 ## 8. The figures
 **The main figures,** each overall and by period:
 1. of the works with quantitative human coding: the share that gives a figure for the agreement
-   between coders, and the share that gives one for every variable;
+   between coders, and the share that gives one for every variable (changed:
+   [section 10](#10-changes-to-this-plan), 1);
 2. of the works with human coding: the share that says where its codebook is;
 3. of the works with automated coding: the share that compares it with human codes and gives a
    figure;
@@ -203,7 +205,8 @@ Every other table by group, period and category is descriptive.
 - **The codes** are the model's, for every work of the sample. A work that the model calls
   `not_empirical` leaves the denominators and is counted. A code that the model could not give is
   missing, is left out, and is counted.
-- **Weights.** Each work stands for (works of the frame in its cell) / (works coded in its cell).
+- **Weights** (changed: [section 10](#10-changes-to-this-plan), 2). Each work stands for (works of
+  the frame in its cell) / (works coded in its cell).
   This takes works without an eligible text to be like the others in their cell. Their number by
   cell is reported.
 - **Intervals.** 95% Wilson intervals with an effective sample size, n = p(1 - p) / v. Here v is
@@ -219,7 +222,8 @@ Every other table by group, period and category is descriptive.
 - **the same without the largest journal** (1,893 works of the frame), taken out of both the
   sample and the frame's counts;
 - **the same corrected for the model's errors:** the model's share plus the weighted mean
-  difference between gold and model codes on the gold works;
+  difference between gold and model codes on the gold works (its interval:
+  [section 10](#10-changes-to-this-plan), 4);
 - **the abstract-based tags against the full-text codes:** `method_manual_content_analysis` with
   `human_coding` = `quantitative`, `primary_method` = `computational` with `automated_coding`
   other than `none`, and `empirical` with `empirical`;
@@ -239,7 +243,28 @@ Every other table by group, period and category is descriptive.
 - **People.** No author is named, and nothing is recorded about one.
 
 ## 10. Changes to this plan
-None yet.
+**2026-12-25, before anyone read a text** (the maintainer's decisions). 46 texts of the sample had
+been downloaded by then, and only a program had looked at them.
+1. **One coder who coded twice.** A figure from one coder who coded the same material twice
+   (`coders` = `one`) is counted apart. It is not in main figure 1, which is about agreement
+   between coders. Those works stay in its denominator.
+2. **Works outside the population.** A work whose text is not in English, or says that the article
+   is NonCommercial or NoDerivatives, is outside the population by the definition in section 2,
+   whatever its record says. So in the weights, "works of the frame in its cell" becomes that
+   number times the share of the cell's tried texts that are inside. The same number replaces it
+   in W and f. The interval takes this share as known. Texts that are unreadable, of another work
+   or too short count as missing, as before.
+3. **When the downloads stop.** The 15% is counted without the texts in another language. For
+   these alone the limit is 25% of the texts tried. The results report them by cell and by journal.
+4. **The shares corrected for the model's errors** get an interval too. Its formula is added here
+   before any gold work is coded.
+5. **The codebook** is version 0.2. `reliability_index` has a category of its own for a figure
+   whose index is not named (`not_named`). In the coarser version it stands with `agreement_only`.
+   A Cronbach's alpha or a correlation between coders is `agreement_only`. In
+   `reliability_level`, facts copied from the material (date, outlet, length) need no figure.
+6. **The second person.** Whether there is one is open. The pilot does not wait: `coder_1` codes it.
+   A second person who joins later codes the same 20 works alone with version 1.0, as training
+   before the gold set.
 
 ## References
 - Kruijt et al. (2026). *Media and Communication, 14*. https://doi.org/10.17645/mac.12178. The
