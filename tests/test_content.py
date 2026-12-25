@@ -414,6 +414,20 @@ def test_the_stop_file_ends_a_run(mocked, tmp_path, store, method_b):
     assert made.run() == "stopped" and store.rows() == {}
 
 
+def test_too_many_ineligible_texts_stop_the_study_for_a_decision(mocked, tmp_path, store, method_b):
+    clock = Clock()
+    cell = ("other", "2000-2014")  # a sample of 60
+    server = Server(mocked, clock, short={f"W{n}" for n in range(1, 8)})
+    made, lines = runner(tmp_path, clock, store, orders({cell: 90}), method_b)
+    assert made.run() == "stopped"
+    # 7 of 40 is 17.5%: the run ends at the first file that is judged, not at the first seven.
+    assert len(server.gets) == reporting.MIN_TRIED == 40
+    assert "7 of 40 study texts are not eligible" in lines[-1]
+    decided, _ = runner(tmp_path, clock, store, orders({cell: 90}), method_b, max_ineligible=0.2)
+    assert decided.run() == "done"
+    assert "0.2" in content.own_command(tmp_path, tmp_path / "w.parquet", 0.2)
+
+
 def test_one_downloader_at_a_time(tmp_path):
     one, two = Lock(tmp_path / "x" / "lock"), Lock(tmp_path / "x" / "lock")
     assert one.take() and not two.take()
@@ -437,7 +451,10 @@ def test_the_pilots_works_come_from_the_ends_and_never_enter_the_study(
     assert pilot.run() == "done"
     index = store.rows()
     assert {i: r["eligible"] for i, r in index.items()} == {"W70": "0", "W69": "1", "W68": "1"}
-    assert sorted(content.eligible_ids(index.values(), "pilot")) == ["W68", "W69"]
+    assert sorted(content.pilot_ids(rows, index)) == ["W68", "W69"]
+    # A later check lets W70 in: the pilot is its first two works again, and W68 is a spare.
+    judged_again = {**index, "W70": {**index["W70"], "eligible": "1"}}
+    assert sorted(content.pilot_ids(rows, judged_again)) == ["W69", "W70"]
     # Every study text is ineligible in turn: the replacements never reach the pilot's works.
     dead = {f"W{n}": {"eligible": "0", "part": "study"} for n in range(1, 11)}
     left = [r["id"] for r in content.wanted(rows, {**index, **dead})]

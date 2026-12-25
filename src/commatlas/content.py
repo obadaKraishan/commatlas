@@ -479,6 +479,8 @@ class Runner:
     wait: bool = True
     pace: float = PACE_SECONDS
     stop_file: Path | None = None
+    #: The share of ineligible study texts that ends the run, for a decision.
+    max_ineligible: float = reporting.MAX_INELIGIBLE_SHARE
 
     def queue(self) -> list[dict[str, Any]]:
         index = self.store.rows()
@@ -529,6 +531,14 @@ class Runner:
             )
         return entry
 
+    def too_many_ineligible(self) -> str:
+        """Why the run must stop for a decision, or nothing: too few study texts can be used."""
+        tried = [r["eligible"] for r in self.store.rows().values() if r["part"] == "study"]
+        bad = sum(e != "1" for e in tried)
+        if len(tried) < reporting.MIN_TRIED or bad / len(tried) <= self.max_ineligible:
+            return ""
+        return f"{bad} of {len(tried)} study texts are not eligible: the maintainer decides"
+
     def room(self, probe: str) -> datetime | None:
         """None when one more file may be asked for now; else when to look again."""
         now = self.clock()
@@ -565,6 +575,9 @@ class Runner:
             self.store.check()
             if self.stop_file is not None and self.stop_file.exists():
                 self.say("stopped: the stop file is there")
+                return "stopped"
+            if self.part == "study" and (why := self.too_many_ineligible()):
+                self.say(f"stopped: {why}")
                 return "stopped"
             queue = self.queue()
             if not queue:
@@ -669,7 +682,9 @@ def detach(command: Sequence[str], log: Path) -> int:
     return process.pid
 
 
-def own_command(paths_data: Path, works: Path) -> list[str]:
+def own_command(
+    paths_data: Path, works: Path, max_ineligible: float = reporting.MAX_INELIGIBLE_SHARE
+) -> list[str]:
     """The downloader's own command line. It holds no key: the process reads it by name."""
     return [
         sys.executable,
@@ -681,6 +696,8 @@ def own_command(paths_data: Path, works: Path) -> list[str]:
         "download",
         "--works",
         str(works),
+        "--max-ineligible",
+        str(max_ineligible),
     ]
 
 
@@ -720,11 +737,17 @@ def progress(
     }
 
 
-def eligible_ids(index: Iterable[Mapping[str, str]], part: str) -> list[str]:
-    return [r["id"] for r in index if r["part"] == part and r["eligible"] == "1"]
+def pilot_ids(
+    orders: Sequence[Mapping[str, Any]], index: Mapping[str, Mapping[str, str]]
+) -> list[str]:
+    """The pilot's works that have an eligible text. A spare (a text downloaded in the place of
+    one that a later check let in) is not among them, and never enters the study either."""
+    return [
+        r["id"]
+        for r in wanted_pilot(orders, index)
+        if index.get(r["id"], {}).get("eligible") == "1"
+    ]
 
-
-# -- the key is nowhere ----------------------------------------
 
 _PARAMETER = re.compile(
     rb"(?i)[?&](?:api_key|key|token|sig|signature|x-amz-[a-z-]+)=(?!REDACTED)[A-Za-z0-9%_\-.]{8,}"

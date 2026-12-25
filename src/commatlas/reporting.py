@@ -61,6 +61,8 @@ PILOT_PERIODS = ("2025-2026", "2023-2024", "2020-2022", "2015-2019")
 MIN_TEXT_SHARE = 0.80
 #: The study stops for a decision when more of the texts are not eligible.
 MAX_INELIGIBLE_SHARE = 0.15
+#: ... judged once this many of the study's texts were tried: a few early ones say little.
+MIN_TRIED = 40
 
 FRAME_COLUMNS = (
     "id",

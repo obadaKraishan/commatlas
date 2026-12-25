@@ -177,7 +177,10 @@ def cmd_download(args: argparse.Namespace, paths: Paths) -> int:
             print(f"a downloader is running already (process {holder}); nothing was started")
             return EXIT_INPUT
         pid = content.detach(
-            content.own_command(paths.data.resolve(), Path(args.works).resolve()), log
+            content.own_command(
+                paths.data.resolve(), Path(args.works).resolve(), args.max_ineligible
+            ),
+            log,
         )
         print(f"started on its own (process {pid}); its log is {log}")
         return 0
@@ -199,6 +202,7 @@ def cmd_download(args: argparse.Namespace, paths: Paths) -> int:
             echo=lambda line: print(line, flush=True),
             wait=not args.no_wait,
             stop_file=local(paths) / "STOP",
+            max_ineligible=args.max_ineligible,
         )
         runner.say(f"start: {len(runner.queue())} works of the {part} part to go")
         ended = runner.run()
@@ -326,6 +330,14 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--detach", action="store_true", help="start it on its own and return")
     p.add_argument("--no-wait", action="store_true", help="stop at the day's limit (exit 3)")
     p.add_argument("--max-files", type=int, default=content.MAX_FILES, help="files a UTC day")
+    p.add_argument(
+        "--max-ineligible",
+        type=float,
+        default=reporting.MAX_INELIGIBLE_SHARE,
+        metavar="SHARE",
+        help="stop when more of the study's texts are not eligible (default 0.15); a higher "
+        "share only after a decision",
+    )
     p.set_defaults(func=guarded(cmd_download))
     p = rsub.add_parser("recheck", help="judge the files on the drive again (no request)")
     works_arg(p)
