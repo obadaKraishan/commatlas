@@ -156,6 +156,12 @@ def _study_client(paths: Paths, run: str, cap: float) -> content.ContentClient:
     )
 
 
+def _titles_and_abstracts(works: Path) -> tuple[dict[str, str], dict[str, str]]:
+    """What a text is checked against, from the public version (kept in memory only)."""
+    titles = {w.id: w.title for w in reporting.frame(works)}
+    return titles, reporting.read_abstracts(works.with_name("abstracts.parquet"), titles)
+
+
 def cmd_download(args: argparse.Namespace, paths: Paths) -> int:
     """Download the pilot's or the study's texts, slowly (see ``commatlas.content``)."""
     from commatlas.language import MethodB
@@ -179,13 +185,14 @@ def cmd_download(args: argparse.Namespace, paths: Paths) -> int:
         print(f"error: a downloader is running already (process {lock.holder()})", file=sys.stderr)
         return EXIT_INPUT
     try:
-        titles = {w.id: w.title for w in reporting.frame(Path(args.works))}
+        titles, abstracts = _titles_and_abstracts(Path(args.works))
         part = "pilot" if args.pilot else "study"
         runner = content.Runner(
             client=_study_client(paths, f"reporting-{part}", content.CAP_USD),
             store=texts,
             orders=reporting.read_orders(orders_path(paths)),
             titles=titles,
+            abstracts=abstracts,
             method_b=MethodB(),
             part=part,
             max_files=args.max_files,
@@ -207,6 +214,30 @@ def cmd_download(args: argparse.Namespace, paths: Paths) -> int:
         return EXIT_ERROR
     finally:
         lock.free()
+
+
+def cmd_recheck(args: argparse.Namespace, paths: Paths) -> int:
+    """Judge every file on the drive again, without a request. Only before the study's own
+    texts: later, a changed verdict would change the sample."""
+    from commatlas.language import MethodB
+
+    texts = store(paths)
+    if any(r["part"] == "study" for r in texts.rows().values()) and not args.study_too:
+        raise reporting.ReportingError(
+            "study texts are on the drive: a changed verdict would change the sample "
+            "(--study-too, and say so in the study's plan)"
+        )
+    lock = content.Lock(local(paths) / "download.lock")
+    if not lock.take():
+        raise reporting.ReportingError("the downloader is running: stop it first")
+    try:
+        changed = content.recheck(texts, *_titles_and_abstracts(Path(args.works)), MethodB())
+    finally:
+        lock.free()
+    for change, ids in changed.items():
+        print(f"  {change}: {', '.join(ids)}")
+    print(f"judged again: {len(texts.rows())} files, {sum(map(len, changed.values()))} changed")
+    return 0
 
 
 def cmd_status(args: argparse.Namespace, paths: Paths) -> int:
@@ -296,6 +327,10 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--no-wait", action="store_true", help="stop at the day's limit (exit 3)")
     p.add_argument("--max-files", type=int, default=content.MAX_FILES, help="files a UTC day")
     p.set_defaults(func=guarded(cmd_download))
+    p = rsub.add_parser("recheck", help="judge the files on the drive again (no request)")
+    works_arg(p)
+    p.add_argument("--study-too", action="store_true", help="also when study texts are there")
+    p.set_defaults(func=guarded(cmd_recheck))
     p = rsub.add_parser("status", help="how far the downloads are (counts, no request)")
     p.add_argument("--json", action="store_true", help="print the counts as JSON")
     p.set_defaults(func=guarded(cmd_status))

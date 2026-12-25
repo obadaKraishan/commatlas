@@ -217,6 +217,9 @@ SPANISH = (
 
 
 class Doc:
+    abstract = ()
+    notes = ()
+
     def __init__(self, title="", body="", opening="", statements=()):
         self.title, self._b, self._o, self._s = title, body, opening, statements
 
@@ -276,22 +279,49 @@ def test_the_rules_of_eligibility_in_their_order(method_b):
     long = SENTENCE * 80
 
     def reason(**kw):
-        return reporting.eligibility(title, Doc(**{"title": title, "body": long, **kw}), method_b)
+        return reporting.eligibility(
+            title, "", Doc(**{"title": title, "body": long, **kw}), method_b
+        )
 
     ok = reason()
     assert ok.eligible and ok.words > 1500 and ok.english == "english"
     assert reason(title="Something else entirely").reason == "title_differs"
     assert reason(body="").reason == "no_body"
     assert reason(body=SPANISH * 80).reason == "not_english"
+    assert reason(title="", body=SPANISH * 80).reason == "not_english"  # before the title
     assert reason(body=SENTENCE * 20).reason == "too_short"
     assert reason(statements=["This article is licensed under CC BY-NC."]).reason == (
         "nc_or_nd_statement"
     )
-    assert reporting.eligibility("", Doc(title=title, body=long), method_b).reason == "no_title"
+    assert reporting.eligibility("", "", Doc(title=title, body=long), method_b).reason == "no_title"
 
 
 def test_an_english_article_that_quotes_another_language_is_eligible(method_b):
     title = "News sharing among friends"
     body = SENTENCE * 80 + SPANISH * 3
-    verdict = reporting.eligibility(title, Doc(title=title, body=body), method_b)
+    verdict = reporting.eligibility(title, "", Doc(title=title, body=body), method_b)
     assert verdict.eligible and verdict.blocks == language.MIXED  # recorded, not decisive
+
+
+def test_a_text_without_its_title_is_known_by_its_abstract(method_b):
+    abstract = (
+        "We asked four hundred invented readers which stories they pass on to friends. Readers "
+        "who trust a source pass on more of its stories, and the effect is larger for local "
+        "news. We discuss what this means for invented newsrooms."
+    )
+    other = "This study looks at the history of an invented radio station in a small town. " * 3
+    doc = Doc(title="", body=f"Abstract {abstract} {SENTENCE * 80}")
+    title = "News sharing among friends"
+    found = reporting.eligibility(title, abstract, doc, method_b)
+    assert found.eligible and found.matched_by == "abstract"
+    assert reporting.eligibility(title, other, doc, method_b).reason == "title_differs"
+    assert reporting.eligibility(title, "Too short to say.", doc, method_b).reason == (
+        "title_differs"
+    )
+
+
+def test_the_abstracts_come_from_the_public_table(tmp_path):
+    path = tmp_path / "abstracts.parquet"
+    rows = [{"id": "W1", "abstract": "One."}, {"id": "W2", "abstract": None}]
+    pq.write_table(pa.Table.from_pylist([*rows, {"id": "W3", "abstract": "Three."}]), path)
+    assert reporting.read_abstracts(path, ["W1", "W2"]) == {"W1": "One."}

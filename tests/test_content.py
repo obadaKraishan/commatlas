@@ -2,6 +2,7 @@
 request is mocked, and every work and text is invented."""
 
 import gzip
+import itertools
 import json
 import logging
 from datetime import datetime, timedelta, timezone
@@ -137,11 +138,13 @@ OLD = ("computational", "2000-2014")  # a sample of 20 and no pilot work
 
 def runner(tmp_path, clock, store, rows, method_b, **kwargs):
     lines = []
+    kwargs.setdefault("pace", 0.0)
     made = Runner(
         client=client(tmp_path, clock),
         store=store,
         orders=rows,
         titles={r["id"]: f"Title of {r['id']}" for r in rows},
+        abstracts={},
         method_b=method_b,
         clock=clock,
         sleep=clock.sleep,
@@ -206,6 +209,14 @@ def test_a_redirect_to_an_address_that_is_not_https_is_refused(mocked, tmp_path)
         ({"status": 500, "body": KEY}, RetriesExhausted),
         ({"status": 401, "json": {"error": f"bad key {KEY}"}}, HTTPStatusError),
         ({"status": 429, "json": {"error": f"daily budget of {KEY}"}}, BudgetExhausted),
+        (
+            {
+                "status": 429,
+                "json": {"error": f"budget pace of {KEY}"},
+                "headers": {"X-RateLimit-Remaining": "8718"},
+            },
+            RetriesExhausted,
+        ),
     ],
 )
 def test_no_failure_repeats_the_key_or_the_work(mocked, tmp_path, caplog, answer, error):
@@ -332,6 +343,25 @@ def test_a_file_dearer_than_planned_stops_the_run_and_is_kept(mocked, tmp_path, 
     assert len(store.rows()) == 1
 
 
+def test_a_refusal_for_the_pace_is_waited_out_and_files_are_spaced(
+    mocked, tmp_path, store, method_b
+):
+    clock = Clock()
+    url = "https://content.openalex.org/works/W5.grobid-xml"
+    left = {"X-RateLimit-Limit": "10000", "X-RateLimit-Remaining": "8718"}
+    mocked.get(url, status=429, json={"error": "budget"}, headers=left)
+    mocked.get(url, body=tei_file("T"), headers={**left, "X-RateLimit-Credits-Used": "100"})
+    c = client(tmp_path, clock)
+    assert c.ask("GET", "W5", purpose="t", credits=100)[1].credits_used == 100
+    assert clock.waits == [content.PACE_WAIT_SECONDS]
+    mocked.reset()
+    server = Server(mocked, clock)
+    made, _ = runner(tmp_path, clock, store, orders({OLD: 20}), method_b, pace=35.0)
+    assert made.run() == "done"
+    times = [at for _, at in server.gets]
+    assert min(b - a for a, b in itertools.pairwise(times)) >= timedelta(seconds=35)
+
+
 # -- the drive and a new start ----------------------------------------
 
 
@@ -426,3 +456,25 @@ def test_the_counts_of_the_progress(mocked, tmp_path, store, method_b):
     assert got["replaced_by_reason"] == {"too_short": 1}
     assert got["expected_last_day_utc"] == "2026-12-26"
     assert content.next_day(datetime(2027, 1, 10, 3, tzinfo=timezone.utc)).day == 13
+
+
+def test_the_files_on_the_drive_can_be_judged_again_without_a_request(mocked, tmp_path, store):
+    clock = Clock()
+    Server(mocked, clock, short={"W2"})
+    rows = orders({OLD: 20})
+    b = language.MethodB()
+    made, _ = runner(tmp_path, clock, store, rows, b, max_files=4, wait=False)
+    made.run()
+    before, calls = store.rows(), len(mocked.calls)
+    titles = {r["id"]: f"Title of {r['id']}" for r in rows}
+    assert content.recheck(store, titles, {}, b) == {} and store.rows() == before
+    titles["W3"] = "Quite another title for this one"
+    assert content.recheck(store, titles, {}, b) == {"eligible -> title_differs": ["W3"]}
+    # The published abstract stands in the text word for word: the text is the work's after all.
+    abstracts = {"W3": SENTENCE * 2}
+    changed = content.recheck(store, titles, abstracts, b)
+    assert changed == {"title_differs -> eligible": ["W3"]}
+    after = store.rows()
+    assert (after["W3"]["matched_by"], after["W4"]["matched_by"]) == ("abstract", "title")
+    assert after["W3"]["xml_sha256"] == before["W3"]["xml_sha256"] and after["W2"] == before["W2"]
+    assert len(mocked.calls) == calls

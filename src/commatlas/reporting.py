@@ -377,10 +377,17 @@ MIN_WORDS = 1500
 MIN_TITLE_SIMILARITY = 0.85
 #: A title found inside the other one counts from this many words (a subtitle left out).
 MIN_TITLE_WORDS = 4
+#: When the title does not decide (the parser often leaves it out), the text is the work's if this
+#: share of the abstract's five-word sequences stands in it. On the first eleven texts a work's
+#: own abstract had 0.47 to 1.00 and any other work's at most 0.01.
+MIN_ABSTRACT_SHARE = 0.30
+ABSTRACT_SEQUENCE = 5
+MIN_ABSTRACT_SEQUENCES = 20
+BY_TITLE, BY_ABSTRACT = "title", "abstract"
 NO_TITLE, TITLE_DIFFERS, NO_BODY = "no_title", "title_differs", "no_body"
 NOT_ENGLISH, TOO_SHORT, NC_OR_ND = "not_english", "too_short", "nc_or_nd_statement"
 UNREADABLE = "unreadable_xml"
-REASONS = (UNREADABLE, NO_TITLE, TITLE_DIFFERS, NO_BODY, NOT_ENGLISH, TOO_SHORT, NC_OR_ND)
+REASONS = (UNREADABLE, NO_TITLE, NO_BODY, NOT_ENGLISH, TITLE_DIFFERS, TOO_SHORT, NC_OR_ND)
 
 #: The terms of a NonCommercial or NoDerivatives license, as articles write them.
 _NC_ND = re.compile(
@@ -418,6 +425,32 @@ def title_matches(title: str, text_title: str, opening: str) -> bool:
     return f" {a} " in f" {normalized(opening) or ''} "
 
 
+def _sequences(text: str) -> set[tuple[str, ...]]:
+    words = (normalized(text) or "").split()
+    n = ABSTRACT_SEQUENCE
+    return {tuple(words[i : i + n]) for i in range(len(words) - n + 1)}
+
+
+def abstract_matches(abstract: str, text: str) -> bool:
+    """Whether enough of the work's published abstract stands in the text, word for word."""
+    own = _sequences(abstract)
+    if len(own) < MIN_ABSTRACT_SEQUENCES:
+        return False
+    return len(own & _sequences(text)) / len(own) >= MIN_ABSTRACT_SHARE
+
+
+def read_abstracts(table: Path, ids: Iterable[str]) -> dict[str, str]:
+    """The published abstracts of these works, from the version's abstracts table. They stay in
+    memory: they are only compared with the texts."""
+    wanted = set(ids)
+    out = {}
+    for batch in pq.read_table(table, columns=["id", "abstract"]).to_batches():
+        for r in batch.to_pylist():
+            if r["id"] in wanted and r["abstract"]:
+                out[r["id"]] = r["abstract"]
+    return out
+
+
 def nc_or_nd(statements: Iterable[str]) -> bool:
     """Whether a sentence says that the article itself is under a NonCommercial or
     NoDerivatives license. A sentence that only names such a license (an image's, a data
@@ -440,16 +473,20 @@ class Verdict:
     words: int
     english: str
     blocks: str
+    matched_by: str = ""
 
     @property
     def eligible(self) -> bool:
         return not self.reason
 
 
-def eligibility(title: str, document: Any, method_b: Any) -> Verdict:
-    """The rules, in order: the title is the work's, there is a body, the body is English by both
-    methods of the language check, it has at least ``MIN_WORDS`` words, and no statement says
-    that the article is NonCommercial or NoDerivatives.
+def eligibility(title: str, abstract: str, document: Any, method_b: Any) -> Verdict:
+    """The rules, in order: the work has a title, there is a body, the body is English by both
+    methods of the language check, the text is the work's (by its title, or else by its abstract),
+    the body has at least ``MIN_WORDS`` words, and no statement says that the article is
+    NonCommercial or NoDerivatives. The first rule that fails is the reason; the language
+    comes before the title, because an article in
+    another language often carries its English title further in.
 
     The language check calls an abstract mixed when one block of 40 words is in another
     language. An English article may quote other languages at length, so here both methods must
@@ -458,8 +495,6 @@ def eligibility(title: str, document: Any, method_b: Any) -> Verdict:
     words = len(language.words(body))
     if not (title or "").strip():
         return Verdict(NO_TITLE, words, "", "")
-    if not title_matches(title, document.title, document.opening()):
-        return Verdict(TITLE_DIFFERS, words, "", "")
     if not words:
         return Verdict(NO_BODY, 0, "", "")
     result = language.check(body, method_b)
@@ -467,8 +502,14 @@ def eligibility(title: str, document: Any, method_b: Any) -> Verdict:
     english = language.ENGLISH if both else language.NOT_ENGLISH
     if not both:
         return Verdict(NOT_ENGLISH, words, english, result.status)
+    if title_matches(title, document.title, document.opening()):
+        by = BY_TITLE
+    elif abstract_matches(abstract, "\n".join([*document.abstract, body, *document.notes])):
+        by = BY_ABSTRACT
+    else:
+        return Verdict(TITLE_DIFFERS, words, english, result.status)
     if words < MIN_WORDS:
-        return Verdict(TOO_SHORT, words, english, result.status)
+        return Verdict(TOO_SHORT, words, english, result.status, by)
     if nc_or_nd(document.statements()):
-        return Verdict(NC_OR_ND, words, english, result.status)
-    return Verdict("", words, english, result.status)
+        return Verdict(NC_OR_ND, words, english, result.status, by)
+    return Verdict("", words, english, result.status, by)

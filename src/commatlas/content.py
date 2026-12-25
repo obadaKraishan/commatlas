@@ -7,6 +7,8 @@ Every account has $1 of free usage a day, so the study's files come over about t
   OpenAlex's own budget window, which begins at a time of day fixed for each account. What
   anything else spent with the key counts too: the downloader's own log, the public usage log
   and the server's figure, whichever is higher.
+- **Slowly:** ``PACE_SECONDS`` between two files. A refusal while the server still counts enough
+  budget is about the pace: the client waits and asks again.
 - **Quiet days** (``QUIET_DAYS``): no file on the 11th and the 12th of a month (UTC). The
   dataset's monthly update runs on the 12th with the same key and stops at $0.80 a day.
 - **The key** goes in the ``Authorization`` header, never in an address. A redirect is followed
@@ -66,6 +68,11 @@ FILE_CREDITS = 100
 MAX_FILES = 90
 CAP_USD = 0.90
 QUIET_DAYS = (11, 12)
+#: Seconds between two files. OpenAlex also limits the pace ("up to $0.10 every 5 minutes", its
+#: help page says of new accounts; ten files in four seconds were refused on 2026-12-25).
+PACE_SECONDS = 35.0
+#: How long to wait when a file is refused for the pace and the answer names no time.
+PACE_WAIT_SECONDS = 300.0
 #: What every log and message shows instead of a file's address.
 MASKED = f"{CONTENT_BASE}/works/W-masked.grobid-xml"
 MARKER = ".commatlas-reporting"
@@ -86,6 +93,7 @@ INDEX_COLUMNS = (
     "words",
     "english",
     "blocks",
+    "matched_by",
 )
 NO_FILE = "no_file"
 
@@ -139,6 +147,14 @@ class StudyUsage:
         return sum(
             1 for r in self.rows() if r["date_utc"] == day and int(r["credits_used"] or 0) > 0
         )
+
+
+def _left(record: UsageRecord) -> int:
+    """The credits the server says are left in its budget window; 0 when it does not say."""
+    try:
+        return int(float(record.remaining))
+    except ValueError:
+        return 0
 
 
 class ContentClient(OpenAlexClient):
@@ -243,10 +259,13 @@ class ContentClient(OpenAlexClient):
                 kind = classify_429(payload, headers, self.retry_after_max)
                 if kind == "plan":
                     raise PlanRequired(f"{MASKED}: a paid plan is needed")
-                if kind == "budget":
-                    raise BudgetExhausted(f"{MASKED}: OpenAlex says the budget is used up")
                 retry_after = _retry_after_seconds(headers)
-                wait = retry_after if retry_after is not None else self._backoff(attempt)
+                if kind == "budget" and _left(record) >= max(credits, 1):
+                    wait = min(retry_after or PACE_WAIT_SECONDS, 3 * PACE_WAIT_SECONDS)
+                elif kind == "budget":
+                    raise BudgetExhausted(f"{MASKED}: OpenAlex says the budget is used up")
+                else:
+                    wait = retry_after if retry_after is not None else self._backoff(attempt)
                 problem = "HTTP 429"
             elif status in RETRY_STATUSES:
                 wait, problem = self._backoff(attempt), f"HTTP {status}"
@@ -328,6 +347,56 @@ class Store:
             writer.writerow(row)
 
 
+def recheck(
+    store: Store, titles: Mapping[str, str], abstracts: Mapping[str, str], method_b: Any
+) -> dict[str, list[str]]:
+    """Every file on the drive judged again by the rules as they stand (no request); the index is
+    written again, its download fields kept. Returns the works whose verdict or reason changed,
+    by "old -> new"."""
+    rows = store.rows()
+    changed: dict[str, list[str]] = defaultdict(list)
+    for wid, row in rows.items():
+        if not store.has(wid):
+            continue
+        new = verdict_fields(titles.get(wid, ""), abstracts.get(wid, ""), store.read(wid), method_b)
+        old = (row["eligible"], row["reason"])
+        row.update({k: str(v) for k, v in new.items()})
+        if (row["eligible"], row["reason"]) != old:
+            changed[f"{old[1] or 'eligible'} -> {row['reason'] or 'eligible'}"].append(wid)
+    store.check()
+    tmp = store.index.with_suffix(".tmp")
+    with tmp.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=INDEX_COLUMNS, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows.values())
+    tmp.replace(store.index)
+    return dict(changed)
+
+
+def verdict_fields(title: str, abstract: str, xml: bytes, method_b: Any) -> dict[str, Any]:
+    """The verdict on a text, as index fields."""
+    try:
+        document = tei.parse(xml)
+    except tei.TeiError:
+        return {
+            "eligible": 0,
+            "reason": reporting.UNREADABLE,
+            "words": 0,
+            "english": "",
+            "blocks": "",
+            "matched_by": "",
+        }
+    v = reporting.eligibility(title, abstract, document, method_b)
+    return {
+        "eligible": int(v.eligible),
+        "reason": v.reason,
+        "words": v.words,
+        "english": v.english,
+        "blocks": v.blocks,
+        "matched_by": v.matched_by,
+    }
+
+
 def make_store(root: Path) -> Store:
     """Create the study's folder inside an existing one on the drive, with its marker."""
     if not root.parent.is_dir():
@@ -399,6 +468,7 @@ class Runner:
     store: Store
     orders: Sequence[Mapping[str, Any]]
     titles: Mapping[str, str]
+    abstracts: Mapping[str, str]
     method_b: Any
     part: str = "study"
     max_files: int = MAX_FILES
@@ -407,6 +477,7 @@ class Runner:
     echo: Callable[[str], None] = print
     #: Whether to wait for the next day at a limit, or to stop there.
     wait: bool = True
+    pace: float = PACE_SECONDS
     stop_file: Path | None = None
 
     def queue(self) -> list[dict[str, Any]]:
@@ -427,19 +498,8 @@ class Runner:
         }
         if not xml:
             return {**base, "eligible": 0, "reason": NO_FILE, "words": 0}
-        try:
-            document = tei.parse(xml)
-        except tei.TeiError:
-            return {**base, "eligible": 0, "reason": reporting.UNREADABLE, "words": 0}
-        v = reporting.eligibility(self.titles.get(row["id"], ""), document, self.method_b)
-        return {
-            **base,
-            "eligible": int(v.eligible),
-            "reason": v.reason,
-            "words": v.words,
-            "english": v.english,
-            "blocks": v.blocks,
-        }
+        title, abstract = (t.get(row["id"], "") for t in (self.titles, self.abstracts))
+        return {**base, **verdict_fields(title, abstract, xml, self.method_b)}
 
     def one(self, row: Mapping[str, Any]) -> dict[str, Any]:
         """Get one work's text, or take it from the drive if it is there, and index it."""
@@ -519,6 +579,8 @@ class Runner:
                     entry = self.one(on_drive or queue[0])
                     troubles = 0
                     self.say(self.line(entry, len(queue) - 1))
+                    if on_drive is None and self.queue():
+                        self.sleep(self.pace)
                     continue
                 why = "the day's limit, a quiet day or the budget window"
             except (BudgetStop, BudgetExhausted):
