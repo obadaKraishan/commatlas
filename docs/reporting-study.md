@@ -230,7 +230,9 @@ Every other table by group, period and category is descriptive.
 - **earlier audits,** only beside the matching groups and years, and only after each has been
   read in full. Lovejoy et al. (2016) covers the reliability of content analyses to 2014 in three
   journals. Kruijt et al. (2026) covers data, code and preregistration in 20 journals in 2025.
-  Their populations and definitions differ from this study's, so no difference is tested.
+  Their populations and definitions differ from this study's, so no difference is tested. The
+  differences in definition, listed in the codebook's header, stand beside the figures they touch
+  (added: [section 10](#10-changes-to-this-plan), 7).
 
 ## 9. What is published, and what is not
 - **Published:** the ids, the codes with their provenance, the reliability table, the lists, the
@@ -266,8 +268,23 @@ been downloaded by then, and only a program had looked at them.
    A second person who joins later codes the same 20 works alone with version 1.0, as training
    before the gold set.
 
+**2026-12-25, later that day,** when the pilot's sheet was out. No variable, code, figure or rule
+changed.
+
+7. **The sources.** Three more were read: Hardwicke et al. (2020), the definitions of the PLOS Open
+   Science Indicators, and the preprint of TeBlunthuis et al. (2024). How this codebook differs from
+   each is in its header. One difference with a source not read yet is known: in Lovejoy et al.
+   (2014) a share of the material without a number did not count as a sample size. Here it does.
+
 ## References
 - Kruijt et al. (2026). *Media and Communication, 14*. https://doi.org/10.17645/mac.12178. The
   article was read; its codebook on OSF was not.
+- Hardwicke et al. (2020). *Royal Society Open Science*. https://doi.org/10.1098/rsos.190806. The
+  article was read; its coding form on OSF was not.
+- PLOS Open Science Indicators, principles and definitions, version 1 (2022).
+  https://doi.org/10.6084/m9.figshare.21640889. Read.
+- TeBlunthuis et al. (2024). https://doi.org/10.1080/19312458.2023.2293713. The preprint
+  (arXiv:2307.06483) was read in part: its review of published studies and its recommendations.
+- Lovejoy et al. (2014). https://doi.org/10.1080/19312458.2014.937528. Not read yet.
 - Lovejoy et al. (2016). https://doi.org/10.1177/1077699016644558. Not read yet. What is said of
   it above is only its scope.

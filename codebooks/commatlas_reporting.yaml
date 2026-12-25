@@ -16,33 +16,56 @@
 #   earlier audits). A Cronbach's alpha or a correlation given for the agreement between coders
 #   is agreement_only. In reliability_level, facts copied from the material need no figure.
 #
-# Sources. Each was tried once, on 2026-12-25, at its DOI.
-# - Opened and read: Kruijt et al. 2026 (10.17645/mac.12178, CC BY): its article, not its
-#   codebook, which is on OSF.
-# - NOT opened (the publisher's site refused the request), so nothing here is taken from them
-#   or cites them as read:
+# Sources, on 2026-12-25.
+# - Read:
+#     Kruijt et al. 2026 (10.17645/mac.12178, CC BY): the article, not its codebook on OSF.
+#     Hardwicke et al. 2020 (10.1098/rsos.190806, CC BY): the article, from Europe PMC, not its
+#       coding form on OSF.
+#     The PLOS Open Science Indicators' definitions (10.6084/m9.figshare.21640889), version 1.
+#     TeBlunthuis, Hase and Chan 2024 (10.1080/19312458.2023.2293713): the arXiv preprint
+#       2307.06483, its review of published studies and its recommendations. The journal's
+#       version may differ.
+# - NOT read, so nothing here is taken from them:
 #     Lombard, Snyder-Duch and Bracken 2002 (10.1111/j.1468-2958.2002.tb00826.x)
 #     Lovejoy et al. 2014 (10.1080/19312458.2014.937528)
 #     Lovejoy et al. 2016 (10.1177/1077699016644558)
-#     Hardwicke et al. 2020 (10.1098/rsos.190806)
 #     Song et al. 2020 (10.1080/10584609.2020.1723752)
-#     TeBlunthuis, Hase and Chan 2024 (10.1080/19312458.2023.2293713)
-#     the definitions of the PLOS Open Science Indicators (10.6084/m9.figshare.21640889)
-# - Where each variable comes from:
-#     empirical: the CommAtlas codebook 1.0, its definition and rules, adapted to full texts.
-#     human_coding, automated_coding: written for this study.
-#     coders, reliability_reported, reliability_index, reliability_level, reliability_lowest,
-#     reliability_sample: written for this study; the subject of Lombard et al. 2002 and
-#     Lovejoy et al. 2014 and 2016, to be compared with them once they are read.
-#     codebook_shared: written for this study; Kruijt et al. 2026 count a codebook as one
-#     kind of shared material.
-#     automated_validation: written for this study; the subject of Song et al. 2020 and
-#     TeBlunthuis et al. 2024, to be compared with them once they are read.
-#     data_sharing, code_sharing: categories near those of Kruijt et al. 2026, who also keep
-#     data on request and data withheld for a reason apart from shared data. They differ:
-#     here a link is not opened, partly shared data count as shared, and silence is apart
-#     from a refusal. Also the subject of Hardwicke et al. 2020 and of the PLOS indicators.
-#     preregistration: the three categories of Kruijt et al. 2026 (linked, claimed, none).
+#
+# Where each variable comes from, and how it differs from the sources. A share from this study
+# never stands beside one of theirs without the difference that touches it.
+# - empirical: the CommAtlas codebook 1.0, its definition and rules, adapted to full texts.
+# - human_coding, automated_coding: written for this study. TeBlunthuis et al. review only
+#     supervised machine learning on text. Here machine_learning also holds topic models,
+#     clustering and embeddings, so the two groups are not the same.
+# - coders and the reliability variables: written for this study; to be compared with Lombard
+#     et al. 2002 and Lovejoy et al. 2014 and 2016 once they are read. One difference is known
+#     from the maintainer: in Lovejoy et al. 2014 a share of the material without a number did
+#     not count as a sample size. Here it does (reliability_sample).
+# - codebook_shared: written for this study. Kruijt et al. count a codebook as one kind of shared
+#     material. Hardwicke et al. have one item for all materials, and name no codebook.
+# - automated_validation: written for this study. TeBlunthuis et al. also code the size of the
+#     training and the test data, and whether error is mentioned or corrected; none of that is
+#     coded here. They argue that a performance figure does not show that results are free of
+#     bias. So human_codes_with_figure means that a comparison is reported, not that the
+#     automated coding is valid.
+# - data_sharing:
+#     On request is a category of its own here and in Kruijt et al., who count it as not shared.
+#       Hardwicke et al. count it as reported to be available. PLOS does not count it.
+#     Links are not opened here. Hardwicke et al. opened them and the files; Kruijt et al. have a
+#       category for shared data that could not be found.
+#     Partly shared data count as shared here, and the part is not recorded. Kruijt et al. and
+#       Hardwicke et al. record it.
+#     An existing data set that is only named is not_mentioned here. Hardwicke et al. count it
+#       apart, and ask for instructions that lead to the data used. Here an address is enough.
+#     Silence is apart from a refusal here. Kruijt et al. join silence and a refusal without a
+#       reason.
+# - code_sharing: a statement that the code is not shared is not_mentioned here; Kruijt et al. have
+#     categories for it. Hardwicke et al. define scripts more widely, as any step-by-step
+#     description of the analysis.
+# - preregistration: the three categories of Kruijt et al. (linked, claimed, none). Here a
+#     registration before the data were collected or analyzed counts. For Hardwicke et al. it is
+#     before the study starts, and for PLOS before the data are collected. Neither says how a claim
+#     without a link is counted.
 #
 # Every example is invented. No text or title of a real work appears in this file.
 
