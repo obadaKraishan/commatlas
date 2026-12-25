@@ -30,6 +30,11 @@ All notable changes to this project are recorded here. The format follows
   Haiku 5.5 at medium and at high effort, and Claude Sonnet 5.6. The sheet of new differences names
   no set-up, and no result is shown before every one of them is decided. The rule for choosing is in
   the plan. `data/evidence/anthropic_prices_2026-12-25.json` holds both models' prices.
+- **The study's set-up** (`data/reporting/freeze_2026-12-25.json`) is Claude Sonnet 5.6 at medium
+  effort. By the rule fixed before the test Claude Haiku 5.5 stays; the maintainer departed from it
+  after seeing the counts, and the plan says why (section 10, items 18 and 19). Haiku codes the same
+  1,000 works, and its results stand beside Sonnet's. `freeze` records both set-ups, and refuses one
+  that the rule does not give unless `--departure` names the place in the plan.
 - **`commatlas tag` and the batch runs** take the cross-variable rules of the codebook they are given.
   The prompt of the CommAtlas codebook is unchanged.
 

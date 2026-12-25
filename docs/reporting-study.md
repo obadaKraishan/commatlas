@@ -84,8 +84,9 @@ for a practice in one of five or one of ten.
 - **The texts are read and never published** ([licenses.md](licenses.md)).
 
 ## 5. The codebook and the coding
-**The codebook** is `codebooks/commatlas_reporting.yaml`, with fourteen variables. Version 1.0 is
-fixed after the pilot. Its content hash is recorded with every code.
+**The codebook** is `codebooks/commatlas_reporting.yaml`, with fourteen variables. Version 1.1 is
+the study's, fixed after the pilot (changed: [section 10](#10-changes-to-this-plan), 11 and 13). Its
+content hash is recorded with every code.
 
 **Four rules join the variables,** for the human coders and for the model alike:
 1. when `empirical` is `not_empirical`, `human_coding` and `automated_coding` are `none`;
@@ -95,9 +96,13 @@ fixed after the pilot. Its content hash is recorded with every code.
    `reliability_reported` is not `figure`;
 4. `automated_validation` is `not_applicable` if and only if `automated_coding` is `none`.
 
-**The model** is Claude Haiku 5.5, with the set-up that CommAtlas's tags are made with: one call
+**The model** is Claude Sonnet 5.6 at medium effort (changed: [section 10](#10-changes-to-this-plan),
+19; it was Claude Haiku 5.5). The rest is the set-up that CommAtlas's tags are made with: one call
 for each work, with all variables and the four rules. It reads the whole text. The set-up is
 frozen after the pilot in `data/reporting/`.
+
+**The comparison** (added: [section 10](#10-changes-to-this-plan), 19) is Claude Haiku 5.5 at medium
+effort, with the same prompt. It codes the same works. Its codes are not the study's.
 
 **The human coders** read the same text as local pages, in which the terms of a fixed list
 (`data/reporting/terms_v1.csv`) are highlighted. The list is the same for every work. The pages
@@ -109,14 +114,14 @@ never show a model's answer. Coders are named `coder_1` and `coder_2`.
 3. the maintainer decides each difference: the coder's slip, the model's error, or a gap in the
    codebook;
 4. the codebook becomes 1.0, the model reads the 20 once more, and the set-up is frozen
-   (changed: [section 10](#10-changes-to-this-plan), 14 to 16).
+   (changed: [section 10](#10-changes-to-this-plan), 13 to 19).
 
 If the model and the decided codes still differ on more than 5 of the 20 works in a variable,
 the work stops for the maintainer's decision. The pilot's figures are development. They decide
 nothing else and are not results.
 
 ## 6. The gold set
-**What it is.** Works of the sample, coded by hand, blind to the model's codes. The model reads
+**What it is.** Works of the sample, coded by hand, blind to the models' codes. Both models read
 them only after the human sheets are back.
 
 **Its size** follows from the median minutes per work in the pilot, and from nothing else:
@@ -177,8 +182,10 @@ the results say so. There are three additions:
 
 A variable that fails in both versions is not used in any result. The results say which.
 
-**The gold set is scored once.** A set-up changed afterwards needs new gold codes, or its results
-are called exploratory.
+**The gold set is scored once,** for the study's set-up and the comparison at the same time
+(changed: [section 10](#10-changes-to-this-plan), 19). The bar is applied to the study's set-up alone:
+it decides which variables are used, and in which version. The comparison's agreement stands
+beside it. A set-up changed afterwards needs new gold codes, or its results are called exploratory.
 
 ## 7. The check of the source
 The files are made from PDFs by a program, so a statement can stand in the article and be missing
@@ -203,7 +210,7 @@ something that a variable needs stands there and is missing in the text, and for
 Every other table by group, period and category is descriptive.
 
 **How a share is computed:**
-- **The codes** are the model's, for every work of the sample. A work that the model calls
+- **The codes** are the study's model's, for every work of the sample. A work that the model calls
   `not_empirical` leaves the denominators and is counted. A code that the model could not give is
   missing, is left out, and is counted.
 - **Weights** (changed: [section 10](#10-changes-to-this-plan), 2). Each work stands for (works of
@@ -220,6 +227,8 @@ Every other table by group, period and category is descriptive.
   is no other test.
 
 **Beside the main figures:**
+- **the same main figures from the comparison's codes,** for the same variables in the same versions
+  (added: [section 10](#10-changes-to-this-plan), 19);
 - **main figure 1 for the works whose `automated_coding` is `none`** (added:
   [section 10](#10-changes-to-this-plan), 17);
 - **the same without the largest journal** (1,893 works of the frame), taken out of both the
@@ -241,7 +250,7 @@ Every other table by group, period and category is descriptive.
 - **Published:** the ids, the codes with their provenance, the reliability table, the lists, the
   codebook, this plan and the code.
 - **Not published:** the texts, any passage from them, and the reading pages.
-- **Provenance.** The model's codes are `llm_generated_unreviewed`, with the model's name. The
+- **Provenance.** A model's codes are `llm_generated_unreviewed`, with the model's name. The
   gold codes are `human_written`.
 - **What the codes are not.** They say what an article reports. They do not judge its quality, and
   an article that reports nothing may still have done the work.
@@ -337,6 +346,78 @@ codes in more than 4 of the 20 works.
     - After this there is no other model, no other setting and no other reading of the pilot. A gap
       in the codebook that shows up now is written down as a limit, and the codebook stays at 1.1.
 17. **Main figure 1** is also given for the works whose `automated_coding` is `none`.
+
+**2026-12-25, after the three readings,** before any text of the sample was read and before any
+gold work was coded (the maintainer's decisions).
+
+18. **The result of the test.** By the rule of item 16, **a stays.** The maintainer first decided the
+    17 new differences without knowing which set-up gave a code: 11 as errors of a model, 3 as slips
+    in the codes decided before, and 3 as gaps in the codebook. The counts were shown only then.
+    - a differs from the decided codes in 4 works and 18 cells, b in 11 works and 16 cells, and c in
+      5 works and 6 cells.
+    - b has more such works than a, so it does not replace it. c has one more than a, and the rule
+      asks for at least 2 fewer.
+    - No set-up differs in a variable on more than 5 works.
+    - The rule gives the same result with the codes decided before this sheet, and without the
+      three cells that are gaps in the codebook.
+
+    Works that differ / works that count. A work that both sides call `not_applicable` does not
+    count, nor, for the three figure variables, one that both call `none`:
+
+    | Variable | a: Haiku 5.5, medium | b: Haiku 5.5, high | c: Sonnet 5.6, medium |
+    |---|---|---|---|
+    | `empirical` | 0 / 20 | 0 / 20 | 0 / 20 |
+    | `human_coding` | 1 / 20 | 2 / 20 | 0 / 20 |
+    | `coders` | 2 / 15 | 0 / 15 | 0 / 15 |
+    | `reliability_reported` | 3 / 15 | 2 / 15 | 1 / 15 |
+    | `reliability_index` | 1 / 4 | 0 / 4 | 0 / 4 |
+    | `reliability_level` | 2 / 4 | 2 / 4 | 1 / 4 |
+    | `reliability_lowest` | 2 / 4 | 0 / 4 | 0 / 4 |
+    | `reliability_sample` | 3 / 15 | 3 / 15 | 2 / 15 |
+    | `codebook_shared` | 1 / 15 | 0 / 15 | 0 / 15 |
+    | `automated_coding` | 1 / 20 | 3 / 20 | 0 / 20 |
+    | `automated_validation` | 1 / 4 | 3 / 6 | 0 / 4 |
+    | `data_sharing` | 1 / 20 | 1 / 20 | 1 / 20 |
+    | `code_sharing` | 0 / 20 | 0 / 20 | 1 / 20 |
+    | `preregistration` | 0 / 20 | 0 / 20 | 0 / 20 |
+    | **Works that differ** | **4** | **11** | **5** |
+    | **Cells that differ** | **18** | **16** | **6** |
+    | **Price for 1,000 works** | **$1.31** | **$1.40** | **$25.37** |
+
+19. **A departure from item 16: the study's set-up is c.** The rule keeps a. The maintainer takes c,
+    Claude Sonnet 5.6 at medium effort with codebook 1.1, **after seeing the counts in item 18.**
+    The reasons:
+    - **What the rule counts.** It counts a work with one small difference like a work that is read
+      wrong altogether. By cells, a differs three times as often as c. c has no difference in
+      `human_coding` and `automated_coding`, the two variables that decide which others apply. a
+      missed the human coding in one work and a reported alpha in another. The main figures use the
+      model's codes directly, so such errors go straight into them.
+    - **Haiku's answers vary.** Between two readings of the same 20 texts with the same settings, the
+      second one and a, 28 of the 280 codes changed. The codebook changed between them too, from 1.0
+      to 1.1, by the two rules in items 13 and 14, so not all of this need be chance. A difference of
+      4 against 5 works is within such variation.
+    - **The two possible mistakes don't cost the same.** c costs about $24 more. A model that misses
+      the bar in the gold set would cost the hand coding of that set.
+
+    **So that readers can judge this departure, a codes all 1,000 works too.** Its agreement with the
+    gold codes and its main figures stand beside c's. Both are scored against the gold set at the
+    same time, once. c stays the study's set-up whatever the gold set shows. The two readings of the
+    1,000 works, about $25 for c and $1.31 for a, may cost at most $35 together.
+
+    There is no other model, no other setting and no other reading of the pilot, and no further
+    departure.
+20. **Three gaps in the codebook, written down as limits.** The pilot's last sheet showed them, and
+    the codebook stays at 1.1. Codes of such works can depend on the coder's or the model's reading,
+    and the results say so beside these variables:
+    - **`reliability_sample`:** several people rate the same material, and the mean of their ratings
+      is used to check an automated method, but no agreement between them is tested. The codebook
+      does not say whether such material is a reliability sample. In the pilot: `not_reported`.
+    - **`reliability_lowest`:** an article gives figures for the whole material and also for parts of
+      it. The codebook does not say which of them the lowest figure is taken from. In the pilot: from
+      the parts, `below_70`.
+    - **`reliability_reported`:** one coder looks at a few units again during the revision, settles
+      some discrepancies without giving a figure, and says that this was no test of reliability. In
+      the pilot: `discussion_only`.
 
 ## References
 - Kruijt et al. (2026). *Media and Communication, 14*. https://doi.org/10.17645/mac.12178. The
