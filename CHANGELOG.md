@@ -9,7 +9,7 @@ All notable changes to this project are recorded here. The format follows
 ### Added (the reporting study: what articles say about reliability, data, code and preregistration)
 - **The plan** ([docs/reporting-study.md](docs/reporting-study.md)), fixed before anyone read a
   text, and **the codebook** (`codebooks/commatlas_reporting.yaml`), with fourteen variables coded
-  from full texts.
+  from full texts. It is version 1.0 since the pilot of 20 works.
 - **The lists** (`data/reporting/`): the seeded orders of 16,169 open-license works in 15 cells,
   with the sample of 1,000 and the pilot of 20, the frame's counts, and the fixed list of terms.
 - **`commatlas reporting frame`, `list` and `draw`** count the frame, read which works have a full

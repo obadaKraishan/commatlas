@@ -285,6 +285,17 @@ maintainer's decisions, for codebook 1.0):
    codes", never that it was "validated". A reported comparison does not show that the codes are
    valid. The variable keeps its name, `automated_validation`, and its categories.
 
+**2026-12-25, after the maintainer had decided the pilot's differences** and before the model's
+second reading.
+
+10. **The first comparison.** `coder_1` and the model differed in 14 cells that needed a decision, in
+    10 of the 20 works. The maintainer, who is `coder_1`, decided 10 as errors of the model, 4 as
+    gaps in the codebook and none as slips of the coder.
+11. **Codebook 1.0** has a rule for each of the four gaps, and the rule of item 8. They are listed in
+    its header. No variable and no category changed.
+12. **The gold set has 150 works,** by the table in section 6: the median in the pilot was 3 minutes
+    a work.
+
 ## References
 - Kruijt et al. (2026). *Media and Communication, 14*. https://doi.org/10.17645/mac.12178. The
   article was read; its codebook on OSF was not.
