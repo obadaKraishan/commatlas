@@ -276,6 +276,15 @@ changed.
    each is in its header. One difference with a source not read yet is known: in Lovejoy et al.
    (2014) a share of the material without a number did not count as a sample size. Here it does.
 
+**2026-12-25, after `coder_1` had coded the pilot** and before a code of the model was seen (the
+maintainer's decisions, for codebook 1.0):
+
+8. **A classifier that only selects the sample.** `automated_coding` leaves out keywords that only
+   select the sample. A trained classifier used only for that is left out too.
+9. **The name of main figure 3.** The results say that automated coding was "compared with human
+   codes", never that it was "validated". A reported comparison does not show that the codes are
+   valid. The variable keeps its name, `automated_validation`, and its categories.
+
 ## References
 - Kruijt et al. (2026). *Media and Communication, 14*. https://doi.org/10.17645/mac.12178. The
   article was read; its codebook on OSF was not.
