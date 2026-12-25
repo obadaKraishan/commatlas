@@ -1,4 +1,4 @@
-# CommAtlas reporting codebook 0.2: what a communication article reports about its coders,
+# CommAtlas reporting codebook 1.0: what a communication article reports about its coders,
 # their agreement, its data, its code and its registration.
 #
 # Format: reliacode's codebook format (github.com/obadaKraishan/reliacode, commit b73f389).
@@ -6,15 +6,23 @@
 # `uv run commatlas codebook --path codebooks/commatlas_reporting.yaml`.
 # The study that uses it is described in docs/reporting-study.md.
 #
-# Provenance: drafted with Claude Code (Claude Opus 5.6) on 2026-12-25, with the maintainer's
-# changes in 0.2; llm_drafted_human_edited from the version that the maintainer has read whole.
+# Provenance: llm_drafted_human_edited. Drafted with Claude Code (Claude Opus 5.6) on 2026-12-25,
+# with the maintainer's changes in 0.2. The maintainer coded the pilot's 20 works with 0.2 and
+# decided what changed in 1.0.
 #
-# Versions, both of 2026-12-25 and both before anyone read a text:
+# Versions, all of 2026-12-25; 0.1 and 0.2 before anyone read a text:
 # - 0.1: the first draft.
 # - 0.2: the maintainer's three changes. reliability_index has a category for a figure whose
 #   index is not named, apart from agreement_only (the two can be joined to compare with
 #   earlier audits). A Cronbach's alpha or a correlation given for the agreement between coders
 #   is agreement_only. In reliability_level, facts copied from the material need no figure.
+# - 1.0: after the pilot. Five rules, for the four gaps that the maintainer found when deciding
+#   where coder and model differed, and for one found in the sources. No category changed.
+#     human_coding: people who sort a program's terms or labels into categories code
+#       quantitatively, and so do people who classify items by what their records say.
+#     codebook_shared: a table in the article with a rule for every category is a shared codebook.
+#     data_sharing: an offered list of the terms or values taken from the material is data.
+#     automated_coding: a trained classifier that only selects the sample is not automated coding.
 #
 # Sources, on 2026-12-25.
 # - Read:
@@ -70,7 +78,7 @@
 # Every example is invented. No text or title of a real work appears in this file.
 
 name: commatlas_reporting
-version: "0.2"
+version: "1.0"
 title: What communication articles report about reliability, data, code and preregistration
 description: >
   Whether an article reports human or automated coding, how it reports the agreement between
@@ -144,6 +152,12 @@ variables:
         Coding the features of prior studies for a systematic review or a meta-analysis is
         quantitative. Only screening which studies to include is not coding.
       - >-
+        People who group the terms or labels that a program took from the material into the
+        study's own categories are coding: quantitative.
+      - >-
+        People who classify items by what their records say, such as a local or an outside source
+        or the genre, and tabulate them are coding: quantitative.
+      - >-
         Qualitative coding needs a sign of a coding step: codes, themes or categories that
         somebody assigned to the material. A close reading, a discourse analysis or a case
         description without such a step is none.
@@ -213,8 +227,9 @@ variables:
     decision_rules:
       - >-
         Cronbach's alpha and other figures about the items of a survey scale are not about
-        coders. The same alpha given for the agreement between coders is a figure. A figure that compares a program's or a model's output with
-        human codes is not one: it belongs to automated_validation.
+        coders. The same alpha given for the agreement between coders is a figure. A figure that
+        compares a program's or a model's output with human codes is not one: it belongs to
+        automated_validation.
       - >-
         A test of one coder who coded the same material twice counts like a test between coders
         when the study has no other.
@@ -427,7 +442,9 @@ variables:
     decision_rules:
       - >-
         Describing the variables in the methods section, or listing themes in a table of
-        results, is not sharing a codebook. A codebook printed as an appendix is.
+        results, is not sharing a codebook. A codebook printed as an appendix is. So is a table
+        of its own for the coding frame, anywhere in the article, that gives an explicit coding
+        rule for every category: code link_or_supplement.
       - >-
         The text must name the codebook or the coding instructions. "Materials are at this
         link" alone is not_mentioned.
@@ -438,7 +455,7 @@ variables:
         label: Link, supplement or appendix
         definition: >
           The article says that the codebook is at a link or in a repository, a supplement or an
-          appendix.
+          appendix, or prints it in a table with a rule for every category.
         examples:
           - "The full codebook is in the online supplement."
       - code: on_request
@@ -467,8 +484,8 @@ variables:
         instructions is prompted_language_model.
       - >-
         Not automated coding: software that only stores or counts human codes, transcribes,
-        translates or collects material; keywords that only select the sample; statistics; and
-        measures of networks or of user activity.
+        translates or collects material; keywords or a trained classifier that only select the
+        sample; statistics; and measures of networks or of user activity.
       - >-
         A language model that wrote stimuli, talked with participants or helped to write the
         article did not code material.
@@ -542,6 +559,9 @@ variables:
     decision_rules:
       - When more than one way is given, code the first of them in the list.
       - Data shared only in part count as shared.
+      - >-
+        A list of the terms or values taken from the material, offered with or without the way
+        they were grouped, is data shared in part, and not only a codebook.
       - >-
         For existing data that the study took from elsewhere, a statement or a link that tells
         readers where to get them counts. Only naming the data set does not.
