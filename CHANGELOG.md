@@ -20,6 +20,13 @@ All notable changes to this project are recorded here. The format follows
   asks twice for a file it has, and stops when its drive is gone. The texts are read and never
   shipped.
 - **`commatlas reporting key-scan`** looks for the OpenAlex key in files and prints counts only.
+- **The pilot's commands:** `commatlas reporting kit` writes local reading pages, with the fixed
+  list's terms marked, the coder guide and one `.xlsx` sheet per coder; `check-sheet` checks a sheet
+  that came back; `read` has Claude Haiku 5.5 code the works with the frozen set-up of CommAtlas's
+  tags, and sends nothing before every coder's sheet has passed its check; `compare` and `decide`
+  settle the differences; `freeze` writes the study's set-up once.
+- **`commatlas tag` and the batch runs** take the cross-variable rules of the codebook they are given.
+  The prompt of the CommAtlas codebook is unchanged.
 
 ### Added (a monthly draft closed without a merge)
 - **`commatlas monthly withdraw --version V --pr N --reason TEXT`** takes back the last delivered
