@@ -108,7 +108,8 @@ never show a model's answer. Coders are named `coder_1` and `coder_2`.
 2. the model reads them only after a complete sheet is back;
 3. the maintainer decides each difference: the coder's slip, the model's error, or a gap in the
    codebook;
-4. the codebook becomes 1.0, the model reads the 20 once more, and the set-up is frozen.
+4. the codebook becomes 1.0, the model reads the 20 once more, and the set-up is frozen
+   (changed: [section 10](#10-changes-to-this-plan), 14 to 16).
 
 If the model and the decided codes still differ on more than 5 of the 20 works in a variable,
 the work stops for the maintainer's decision. The pilot's figures are development. They decide
@@ -219,6 +220,8 @@ Every other table by group, period and category is descriptive.
   is no other test.
 
 **Beside the main figures:**
+- **main figure 1 for the works whose `automated_coding` is `none`** (added:
+  [section 10](#10-changes-to-this-plan), 17);
 - **the same without the largest journal** (1,893 works of the frame), taken out of both the
   sample and the frame's counts;
 - **the same corrected for the model's errors:** the model's share plus the weighted mean
@@ -295,6 +298,45 @@ second reading.
     its header. No variable and no category changed.
 12. **The gold set has 150 works,** by the table in section 6: the median in the pilot was 3 minutes
     a work.
+
+**2026-12-25, after the model's second reading** and before any text of the sample was read (the
+maintainer's decisions). In that reading, with codebook 1.0, no variable differed from the decided
+codes in more than 4 of the 20 works.
+
+13. **People who name topics.** In codebook 1.1, people who only name the topics or clusters that a
+    model found are not coding, also when they read top words or texts first, and also when the
+    article reports how far several people agreed on the names. So the denominator of main figure 1
+    never depends on what an article reports. People who then sort the topics into the study's own
+    broader categories that are counted are coding: `quantitative`. The pilot's decided codes were
+    checked against this rule and none changes: none of the 20 texts mentions a topic model, and
+    the one work whose authors sorted a program's labels into counted categories is `quantitative`
+    already.
+14. **Lists that a program counts.** The model had missed `dictionary_or_rules` in two works. In one,
+    the authors had made the search terms that a program then counted, and codebook 1.1 says that
+    this is `dictionary_or_rules`. In the other, a program searched for a punctuation mark, a small
+    step in a study coded by hand. No rule was added for it.
+15. **A test of three set-ups before the freeze.** The gold set is scored only once, and another model
+    after that would need new hand coding. So the 20 works are read with codebook 1.1 by:
+    - **a:** Claude Haiku 5.5 as before, effort medium;
+    - **b:** Claude Haiku 5.5, effort high;
+    - **c:** Claude Sonnet 5.6, effort medium.
+
+    For b and c an answer may have 8,000 tokens, for a 4,000 as before. Nothing else differs. All of
+    the pilot's readings together may cost at most $2.00.
+16. **The rule for choosing,** fixed before the three readings:
+    - The maintainer first decides every new difference, on a sheet that does not say which set-up,
+      or how many of them, gave a code. A difference is new when its code was not on the first sheet
+      for that work and variable. A code that follows from another variable's is not asked.
+    - Then, for each set-up, the works are counted that have at least one cell unlike the decided
+      codes. All fourteen variables count, and so does a missing code.
+    - b replaces a if it has fewer such works, or as many works and fewer such cells.
+    - c replaces the better of a and b only if it has at least 2 fewer such works, and only after the
+      maintainer has accepted its price for the 1,000 works.
+    - If the chosen set-up differs in a variable on more than 5 of the 20 works, the work stops for
+      the maintainer's decision.
+    - After this there is no other model, no other setting and no other reading of the pilot. A gap
+      in the codebook that shows up now is written down as a limit, and the codebook stays at 1.1.
+17. **Main figure 1** is also given for the works whose `automated_coding` is `none`.
 
 ## References
 - Kruijt et al. (2026). *Media and Communication, 14*. https://doi.org/10.17645/mac.12178. The
