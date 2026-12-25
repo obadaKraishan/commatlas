@@ -1,4 +1,4 @@
-# CommAtlas reporting codebook 0.1: what a communication article reports about its coders,
+# CommAtlas reporting codebook 0.2: what a communication article reports about its coders,
 # their agreement, its data, its code and its registration.
 #
 # Format: reliacode's codebook format (github.com/obadaKraishan/reliacode, commit b73f389).
@@ -6,8 +6,15 @@
 # `uv run commatlas codebook --path codebooks/commatlas_reporting.yaml`.
 # The study that uses it is described in docs/reporting-study.md.
 #
-# Provenance: llm_generated_unreviewed for this draft (Claude Code, Claude Opus 5.6,
-# 2026-12-25); llm_drafted_human_edited from the version that the maintainer has read.
+# Provenance: drafted with Claude Code (Claude Opus 5.6) on 2026-12-25, with the maintainer's
+# changes in 0.2; llm_drafted_human_edited from the version that the maintainer has read whole.
+#
+# Versions, both of 2026-12-25 and both before anyone read a text:
+# - 0.1: the first draft.
+# - 0.2: the maintainer's three changes. reliability_index has a category for a figure whose
+#   index is not named, apart from agreement_only (the two can be joined to compare with
+#   earlier audits). A Cronbach's alpha or a correlation given for the agreement between coders
+#   is agreement_only. In reliability_level, facts copied from the material need no figure.
 #
 # Sources. Each was tried once, on 2026-12-25, at its DOI.
 # - Opened and read: Kruijt et al. 2026 (10.17645/mac.12178, CC BY): its article, not its
@@ -40,7 +47,7 @@
 # Every example is invented. No text or title of a real work appears in this file.
 
 name: commatlas_reporting
-version: "0.1"
+version: "0.2"
 title: What communication articles report about reliability, data, code and preregistration
 description: >
   Whether an article reports human or automated coding, how it reports the agreement between
@@ -183,8 +190,8 @@ variables:
     decision_rules:
       - >-
         Cronbach's alpha and other figures about the items of a survey scale are not about
-        coders. Neither is a figure that compares a program's or a model's output with human
-        codes: that belongs to automated_validation.
+        coders. The same alpha given for the agreement between coders is a figure. A figure that compares a program's or a model's output with
+        human codes is not one: it belongs to automated_validation.
       - >-
         A test of one coder who coded the same material twice counts like a test between coders
         when the study has no other.
@@ -230,6 +237,13 @@ variables:
       - >-
         An "alpha" with no other name, given for the agreement between coders, is
         krippendorff_alpha. A "kappa" of any kind is kappa.
+      - >-
+        A Cronbach's alpha or a simple correlation that the text gives for the agreement between
+        its coders is agreement_only.
+      - >-
+        A percentage is agreement_only even when no index is named: "the coders agreed in 91% of
+        the cases". A number such as .91 for "reliability" or "agreement", with no index named,
+        is not_named.
       - Code none if and only if reliability_reported is not figure.
     categories:
       - code: krippendorff_alpha
@@ -258,11 +272,18 @@ variables:
       - code: agreement_only
         label: Agreement only
         definition: >
-          A percentage of agreement, Holsti's formula, a simple correlation between coders, or a
-          number for "reliability" whose index is not named.
+          A measure that does not correct for chance: a percentage of agreement, Holsti's
+          formula, or a Cronbach's alpha or a simple correlation between coders.
+        examples:
+          - "The coders agreed on 91% of the posts."
+          - "Holsti's coefficient was .89."
+      - code: not_named
+        label: Index not named
+        definition: >
+          A number for the "reliability" or the "agreement" between coders, and the text does
+          not say which index it is.
         examples:
           - "Intercoder reliability was .93."
-          - "Holsti's coefficient was .89."
       - code: none
         label: None
         definition: No figure is reported, or there was no human coding.
@@ -275,6 +296,9 @@ variables:
       - >-
         A study with one coded variable and its figure is every_variable. An average with
         nothing else is overall; an average with the lowest value or a range is some_or_range.
+      - >-
+        Facts copied from the material, such as its date, outlet or length, need no figure of
+        their own: a study can be every_variable without one for them.
       - Code none if and only if reliability_reported is not figure.
     categories:
       - code: every_variable

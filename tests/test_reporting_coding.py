@@ -72,7 +72,7 @@ def test_the_codebook_has_the_studys_fourteen_variables(codebook, names):
         3,
         5,
         5,
-        6,
+        7,
         4,
         4,
         4,
@@ -90,6 +90,11 @@ def test_the_codebook_has_the_studys_fourteen_variables(codebook, names):
     assert order["empirical"] < order["human_coding"] < order["reliability_reported"]
     assert all(order["reliability_reported"] < order[n] for n in kit.FOLLOW_FIGURE)
     assert order["automated_coding"] < order["automated_validation"]
+
+
+def test_an_unnamed_index_stands_apart_from_agreement_only(codebook):
+    codes = codebook.variable("reliability_index").codes
+    assert codes[4:] == ("agreement_only", "not_named", "none")
 
 
 def test_each_codebook_gets_its_own_rules(codebook, names):
