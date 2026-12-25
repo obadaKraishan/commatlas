@@ -1,0 +1,463 @@
+{
+ "what": "The frozen set-up of the reporting study (docs/reporting-study.md, section 5), fixed after the pilot and before any gold work is read by a model.",
+ "frozen_on": "2026-12-25",
+ "codebook": {
+  "label": "commatlas_reporting v1.1 sha256:0b7b561a4bcca81e5b4769a83d79b66997d6951adb2d2afeb7b986bb05cfb107",
+  "hash": "sha256:0b7b561a4bcca81e5b4769a83d79b66997d6951adb2d2afeb7b986bb05cfb107"
+ },
+ "text": "the whole text as commatlas.tei.full_text writes it; nothing is cut",
+ "study": {
+  "setup": "c",
+  "model": "claude-sonnet-5-6",
+  "unit_prompt": {
+   "hash": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+   "version": 1,
+   "rules": [
+    [
+     "When empirical is not_empirical, code human_coding and automated_coding as none.",
+     [
+      "empirical",
+      "human_coding",
+      "automated_coding"
+     ]
+    ],
+    [
+     "Code coders, reliability_reported, reliability_sample and codebook_shared as not_applicable if and only if human_coding is none.",
+     [
+      "human_coding",
+      "coders",
+      "reliability_reported",
+      "reliability_sample",
+      "codebook_shared"
+     ]
+    ],
+    [
+     "Code reliability_index, reliability_level and reliability_lowest as none if and only if reliability_reported is not figure.",
+     [
+      "reliability_reported",
+      "reliability_index",
+      "reliability_level",
+      "reliability_lowest"
+     ]
+    ],
+    [
+     "Code automated_validation as not_applicable if and only if automated_coding is none.",
+     [
+      "automated_coding",
+      "automated_validation"
+     ]
+    ]
+   ]
+  },
+  "settings": {
+   "model": "claude-sonnet-5-6",
+   "model_license": "Anthropic commercial terms",
+   "base_url": "https://api.anthropic.com",
+   "api_key_env": "ANTHROPIC_API_KEY",
+   "temperature": null,
+   "seed": null,
+   "max_tokens": 8000,
+   "structured_output": true,
+   "attempts": 2,
+   "part_size": 200,
+   "model_revision": null,
+   "context_tokens": null,
+   "answer_reserve": 256,
+   "extra_body": {},
+   "recipe": "per_unit",
+   "backend": "anthropic",
+   "route": "batches",
+   "cache": "1h",
+   "thinking": {
+    "type": "adaptive",
+    "display": "omitted"
+   },
+   "effort": "medium",
+   "api_version": "2026-10-21"
+  },
+  "price": {
+   "usd_per_million_tokens": {
+    "input_per_million": 2.0,
+    "output_per_million": 10.0,
+    "cache_write_5m_per_million": 2.5,
+    "cache_write_1h_per_million": 4.0,
+    "cache_read_per_million": 0.1,
+    "batch_discount": 0.5
+   },
+   "usd_for_the_sample": 25.37,
+   "note": "the sample's price is the pilot's price per work, the warm-up left out"
+  },
+  "pilot": {
+   "run_id": "setup-c",
+   "works": 20,
+   "cells_that_differ_from_the_decided_codes": {
+    "empirical": 0,
+    "human_coding": 0,
+    "coders": 0,
+    "reliability_reported": 1,
+    "reliability_index": 0,
+    "reliability_level": 1,
+    "reliability_lowest": 0,
+    "reliability_sample": 2,
+    "codebook_shared": 0,
+    "automated_coding": 0,
+    "automated_validation": 0,
+    "data_sharing": 1,
+    "code_sharing": 1,
+    "preregistration": 0
+   },
+   "note": "development figures: they decide nothing else and are no result"
+  },
+  "manifest_fixed_fields": {
+   "model": "claude-sonnet-5-6",
+   "model_license": "Anthropic commercial terms",
+   "base_url": "https://api.anthropic.com",
+   "api_key_env": "ANTHROPIC_API_KEY",
+   "temperature": null,
+   "seed": null,
+   "max_tokens": 8000,
+   "structured_output": true,
+   "attempts": 2,
+   "part_size": 200,
+   "variables": [
+    "empirical",
+    "human_coding",
+    "coders",
+    "reliability_reported",
+    "reliability_index",
+    "reliability_level",
+    "reliability_lowest",
+    "reliability_sample",
+    "codebook_shared",
+    "automated_coding",
+    "automated_validation",
+    "data_sharing",
+    "code_sharing",
+    "preregistration"
+   ],
+   "codebook": "commatlas_reporting v1.1 sha256:0b7b561a4bcca81e5b4769a83d79b66997d6951adb2d2afeb7b986bb05cfb107",
+   "codebook_hash": "sha256:0b7b561a4bcca81e5b4769a83d79b66997d6951adb2d2afeb7b986bb05cfb107",
+   "prompt_hashes": {
+    "empirical": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "human_coding": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "coders": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "reliability_reported": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "reliability_index": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "reliability_level": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "reliability_lowest": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "reliability_sample": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "codebook_shared": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "automated_coding": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "automated_validation": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "data_sharing": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "code_sharing": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "preregistration": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718"
+   },
+   "reliacode_version": "0.1.0.dev0",
+   "provenance": "llm_generated_unreviewed",
+   "model_revision": null,
+   "context_tokens": null,
+   "answer_reserve": 256,
+   "server": {},
+   "extra_body": {},
+   "recipe": "per_unit",
+   "unit_prompt": {
+    "hash": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "version": 1,
+    "rules": [
+     [
+      "When empirical is not_empirical, code human_coding and automated_coding as none.",
+      [
+       "empirical",
+       "human_coding",
+       "automated_coding"
+      ]
+     ],
+     [
+      "Code coders, reliability_reported, reliability_sample and codebook_shared as not_applicable if and only if human_coding is none.",
+      [
+       "human_coding",
+       "coders",
+       "reliability_reported",
+       "reliability_sample",
+       "codebook_shared"
+      ]
+     ],
+     [
+      "Code reliability_index, reliability_level and reliability_lowest as none if and only if reliability_reported is not figure.",
+      [
+       "reliability_reported",
+       "reliability_index",
+       "reliability_level",
+       "reliability_lowest"
+      ]
+     ],
+     [
+      "Code automated_validation as not_applicable if and only if automated_coding is none.",
+      [
+       "automated_coding",
+       "automated_validation"
+      ]
+     ]
+    ]
+   },
+   "backend": "anthropic",
+   "route": "batches",
+   "cache": "1h",
+   "thinking": {
+    "type": "adaptive",
+    "display": "omitted"
+   },
+   "effort": "medium",
+   "api_version": "2026-10-21"
+  }
+ },
+ "comparison": {
+  "setup": "a",
+  "model": "claude-haiku-5-5",
+  "unit_prompt": {
+   "hash": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+   "version": 1,
+   "rules": [
+    [
+     "When empirical is not_empirical, code human_coding and automated_coding as none.",
+     [
+      "empirical",
+      "human_coding",
+      "automated_coding"
+     ]
+    ],
+    [
+     "Code coders, reliability_reported, reliability_sample and codebook_shared as not_applicable if and only if human_coding is none.",
+     [
+      "human_coding",
+      "coders",
+      "reliability_reported",
+      "reliability_sample",
+      "codebook_shared"
+     ]
+    ],
+    [
+     "Code reliability_index, reliability_level and reliability_lowest as none if and only if reliability_reported is not figure.",
+     [
+      "reliability_reported",
+      "reliability_index",
+      "reliability_level",
+      "reliability_lowest"
+     ]
+    ],
+    [
+     "Code automated_validation as not_applicable if and only if automated_coding is none.",
+     [
+      "automated_coding",
+      "automated_validation"
+     ]
+    ]
+   ]
+  },
+  "settings": {
+   "model": "claude-haiku-5-5",
+   "model_license": "Anthropic commercial terms",
+   "base_url": "https://api.anthropic.com",
+   "api_key_env": "ANTHROPIC_API_KEY",
+   "temperature": null,
+   "seed": null,
+   "max_tokens": 4000,
+   "structured_output": true,
+   "attempts": 2,
+   "part_size": 200,
+   "model_revision": null,
+   "context_tokens": null,
+   "answer_reserve": 256,
+   "extra_body": {},
+   "recipe": "per_unit",
+   "backend": "anthropic",
+   "route": "batches",
+   "cache": "1h",
+   "thinking": {
+    "type": "adaptive",
+    "display": "omitted"
+   },
+   "effort": "medium",
+   "api_version": "2026-10-21"
+  },
+  "price": {
+   "usd_per_million_tokens": {
+    "input_per_million": 0.1,
+    "output_per_million": 0.5,
+    "cache_write_5m_per_million": 0.125,
+    "cache_write_1h_per_million": 0.2,
+    "cache_read_per_million": 0.01,
+    "batch_discount": 0.5,
+    "long_prompt_above": 100000,
+    "long_prompt_price": {
+     "input_per_million": 0.5,
+     "output_per_million": 2.5,
+     "cache_write_5m_per_million": 0.625,
+     "cache_write_1h_per_million": 1.0,
+     "cache_read_per_million": 0.05,
+     "batch_discount": 0.5
+    }
+   },
+   "usd_for_the_sample": 1.31,
+   "note": "the sample's price is the pilot's price per work, the warm-up left out"
+  },
+  "pilot": {
+   "run_id": "setup-a",
+   "works": 20,
+   "cells_that_differ_from_the_decided_codes": {
+    "empirical": 0,
+    "human_coding": 1,
+    "coders": 2,
+    "reliability_reported": 3,
+    "reliability_index": 1,
+    "reliability_level": 2,
+    "reliability_lowest": 2,
+    "reliability_sample": 3,
+    "codebook_shared": 1,
+    "automated_coding": 1,
+    "automated_validation": 1,
+    "data_sharing": 1,
+    "code_sharing": 0,
+    "preregistration": 0
+   },
+   "note": "development figures: they decide nothing else and are no result"
+  },
+  "manifest_fixed_fields": {
+   "model": "claude-haiku-5-5",
+   "model_license": "Anthropic commercial terms",
+   "base_url": "https://api.anthropic.com",
+   "api_key_env": "ANTHROPIC_API_KEY",
+   "temperature": null,
+   "seed": null,
+   "max_tokens": 4000,
+   "structured_output": true,
+   "attempts": 2,
+   "part_size": 200,
+   "variables": [
+    "empirical",
+    "human_coding",
+    "coders",
+    "reliability_reported",
+    "reliability_index",
+    "reliability_level",
+    "reliability_lowest",
+    "reliability_sample",
+    "codebook_shared",
+    "automated_coding",
+    "automated_validation",
+    "data_sharing",
+    "code_sharing",
+    "preregistration"
+   ],
+   "codebook": "commatlas_reporting v1.1 sha256:0b7b561a4bcca81e5b4769a83d79b66997d6951adb2d2afeb7b986bb05cfb107",
+   "codebook_hash": "sha256:0b7b561a4bcca81e5b4769a83d79b66997d6951adb2d2afeb7b986bb05cfb107",
+   "prompt_hashes": {
+    "empirical": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "human_coding": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "coders": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "reliability_reported": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "reliability_index": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "reliability_level": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "reliability_lowest": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "reliability_sample": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "codebook_shared": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "automated_coding": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "automated_validation": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "data_sharing": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "code_sharing": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "preregistration": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718"
+   },
+   "reliacode_version": "0.1.0.dev0",
+   "provenance": "llm_generated_unreviewed",
+   "model_revision": null,
+   "context_tokens": null,
+   "answer_reserve": 256,
+   "server": {},
+   "extra_body": {},
+   "recipe": "per_unit",
+   "unit_prompt": {
+    "hash": "sha256:72ca0869390e81878c20e5077d940d1ce2f5189b28b9285c9b95131d3440e718",
+    "version": 1,
+    "rules": [
+     [
+      "When empirical is not_empirical, code human_coding and automated_coding as none.",
+      [
+       "empirical",
+       "human_coding",
+       "automated_coding"
+      ]
+     ],
+     [
+      "Code coders, reliability_reported, reliability_sample and codebook_shared as not_applicable if and only if human_coding is none.",
+      [
+       "human_coding",
+       "coders",
+       "reliability_reported",
+       "reliability_sample",
+       "codebook_shared"
+      ]
+     ],
+     [
+      "Code reliability_index, reliability_level and reliability_lowest as none if and only if reliability_reported is not figure.",
+      [
+       "reliability_reported",
+       "reliability_index",
+       "reliability_level",
+       "reliability_lowest"
+      ]
+     ],
+     [
+      "Code automated_validation as not_applicable if and only if automated_coding is none.",
+      [
+       "automated_coding",
+       "automated_validation"
+      ]
+     ]
+    ]
+   },
+   "backend": "anthropic",
+   "route": "batches",
+   "cache": "1h",
+   "thinking": {
+    "type": "adaptive",
+    "display": "omitted"
+   },
+   "effort": "medium",
+   "api_version": "2026-10-21"
+  }
+ },
+ "comparison_note": "It codes the same works and is scored against the gold codes at the same time, once. The study's set-up stays whatever the gold set shows.",
+ "choice": {
+  "setups": {
+   "a": {
+    "works": 4,
+    "cells": 18,
+    "usd_for_the_sample": 1.31
+   },
+   "b": {
+    "works": 11,
+    "cells": 16,
+    "usd_for_the_sample": 1.4
+   },
+   "c": {
+    "works": 5,
+    "cells": 6,
+    "usd_for_the_sample": 25.37
+   }
+  },
+  "better_of_a_and_b": "a",
+  "c_may_replace_it": false
+ },
+ "departure_from_the_rule": "docs/reporting-study.md, section 10, item 19: by the rule of item 16 a stays; the maintainer takes c after seeing the counts",
+ "limit_for_the_sample_usd": 35.0,
+ "reliacode": {
+  "commit": "b73f3897f91cd48f3f94eabe98deed02ff5cc4d1",
+  "version": "0.1.0.dev0"
+ },
+ "commatlas_commit": "8a0675740e60047011930e0479e84eccb1ee4b7c",
+ "prices": {
+  "file": "data/evidence/anthropic_prices_2026-12-25.json",
+  "sha256": "e39819f78c064e72ec5f765787feffe60817b467676eef68402f089ce80af019"
+ }
+}
