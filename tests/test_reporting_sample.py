@@ -22,16 +22,16 @@ INPUT = reporting_cli.EXIT_INPUT
 IDS = {f"W{n}" for n in range(1, 25)}
 
 
-@pytest.fixture
-def api(ready, monkeypatch):  # noqa: F811
-    """The small study, complete: every text there, both sheets locked, the API a mock."""
+def prepare(ready, monkeypatch, reply, change=None):  # noqa: F811
+    """The small study, complete: every text there, both sheets locked, the API a mock.
+    ``change`` gives the two coders' codes for the works that differ from ``CODED``."""
     paths, table = ready
     shutil.copy(ROOT / "data" / "reporting" / sample.FREEZE, reporting_cli.tracked(paths))
     monkeypatch.setattr(sample, "SLICE", 10)
     monkeypatch.setattr(second, "_pilot_ids", lambda _: [])
     monkeypatch.setattr(tagging.Settings, "poll_every", 0.0)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "invented")
-    fake = FakeAnthropic(answer(CODED))
+    fake = FakeAnthropic(reply)
     real = tagging.make_backend
     monkeypatch.setattr(
         sample,
@@ -46,9 +46,15 @@ def api(ready, monkeypatch):  # noqa: F811
         if name == "coder_2":
             made = second.handed_over(paths, "gold") / "sheets" / "coder_2.xlsx"
             shutil.copy(made, gold.gold_dir(paths) / "sheets" / "coder_2.xlsx")
-        complete(paths, name)
+        ids = set(gold.sheet_ids(paths, name))
+        complete(paths, name, {w: c for w, c in (change or {}).items() if w in ids})
         assert run(paths, "gold", "lock", name) == 0
     return paths, table, fake
+
+
+@pytest.fixture
+def api(ready, monkeypatch):  # noqa: F811
+    return prepare(ready, monkeypatch, answer(CODED))
 
 
 def read(paths, table, *args):

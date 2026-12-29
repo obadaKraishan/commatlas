@@ -138,11 +138,15 @@ def in_the_way(paths: Paths, freeze: Mapping[str, Any], codebook: Any) -> list[s
 # -- sizes, slices and prices ---------------------------------------------------------------------
 
 
-def read_texts(paths: Paths, works_table: Path, ids: Sequence[str]) -> list[tuple[str, str]]:
-    """The works as the models get them, the longest first."""
+def check_works_table(paths: Paths, works_table: Path) -> None:
     frame = json.loads((tracked(paths) / "frame_v1.json").read_text(encoding="utf-8"))
     if _sha(works_table) != frame["works_table_sha256"]:
         raise ReportingError(f"the works table is not that of version {frame['version']}")
+
+
+def read_texts(paths: Paths, works_table: Path, ids: Sequence[str]) -> list[tuple[str, str]]:
+    """The works as the models get them, the longest first."""
+    check_works_table(paths, works_table)
     texts = store(paths)
     titles = {w.id: w.title for w in reporting.frame(works_table)}
     units = [(w, tei.full_text(titles[w], tei.parse(texts.read(w)))) for w in ids]

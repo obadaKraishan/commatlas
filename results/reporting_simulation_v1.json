@@ -1,0 +1,366 @@
+{
+ "what": "Invented studies with known true shares: how often the intervals of the reporting study hold them (scripts/simulate_reporting_study.py). No real work.",
+ "studies_by_scenario": 400,
+ "bootstrap_draws": 1000,
+ "scenarios": {
+  "no_errors": {
+   "deciding_variables": 0.0,
+   "other_variables": 0.0,
+   "missed_figures": 0.0
+  },
+  "few_errors": {
+   "deciding_variables": 0.04,
+   "other_variables": 0.08,
+   "missed_figures": 0.05
+  },
+  "many_errors": {
+   "deciding_variables": 0.1,
+   "other_variables": 0.2,
+   "missed_figures": 0.2
+  }
+ },
+ "results": {
+  "no_errors": {
+   "agreement_figure": {
+    "true_share": 0.5166,
+    "models_share": 0.5165,
+    "mean_estimate": 0.5132,
+    "mean_corrected": 0.5132,
+    "mean_width_of_the_corrected_interval": 0.1375,
+    "corrected_share_given": 1.0,
+    "how_often_the_95%_interval_holds": {
+     "the_models_share": 0.9425,
+     "the_same_in_one_period": 0.918,
+     "the_same_for_the_difference_of_periods": 0.9225,
+     "the_true_share_uncorrected": 0.9425,
+     "the_true_share_corrected": 0.95,
+     "the_true_share_corrected_in_its_group": 0.9675
+    }
+   },
+   "agreement_every_variable": {
+    "true_share": 0.1982,
+    "models_share": 0.1982,
+    "mean_estimate": 0.1975,
+    "mean_corrected": 0.1975,
+    "mean_width_of_the_corrected_interval": 0.1087,
+    "corrected_share_given": 1.0,
+    "how_often_the_95%_interval_holds": {
+     "the_models_share": 0.9625,
+     "the_same_in_one_period": 0.858,
+     "the_same_for_the_difference_of_periods": 0.9125,
+     "the_true_share_uncorrected": 0.9625,
+     "the_true_share_corrected": 0.9625,
+     "the_true_share_corrected_in_its_group": 0.9625
+    }
+   },
+   "codebook_shared": {
+    "true_share": 0.1518,
+    "models_share": 0.1521,
+    "mean_estimate": 0.1528,
+    "mean_corrected": 0.1528,
+    "mean_width_of_the_corrected_interval": 0.0844,
+    "corrected_share_given": 1.0,
+    "how_often_the_95%_interval_holds": {
+     "the_models_share": 0.96,
+     "the_same_in_one_period": 0.9335,
+     "the_same_for_the_difference_of_periods": 0.94,
+     "the_true_share_uncorrected": 0.96,
+     "the_true_share_corrected": 0.95,
+     "the_true_share_corrected_in_its_group": null
+    }
+   },
+   "automated_compared": {
+    "true_share": 0.3599,
+    "models_share": 0.3596,
+    "mean_estimate": 0.3603,
+    "mean_corrected": 0.3603,
+    "mean_width_of_the_corrected_interval": 0.1645,
+    "corrected_share_given": 1.0,
+    "how_often_the_95%_interval_holds": {
+     "the_models_share": 0.945,
+     "the_same_in_one_period": 0.9095,
+     "the_same_for_the_difference_of_periods": 0.91,
+     "the_true_share_uncorrected": 0.9475,
+     "the_true_share_corrected": 0.9475,
+     "the_true_share_corrected_in_its_group": 0.945
+    }
+   },
+   "data_shared": {
+    "true_share": 0.174,
+    "models_share": 0.1743,
+    "mean_estimate": 0.1747,
+    "mean_corrected": 0.1747,
+    "mean_width_of_the_corrected_interval": 0.0722,
+    "corrected_share_given": 1.0,
+    "how_often_the_95%_interval_holds": {
+     "the_models_share": 0.9525,
+     "the_same_in_one_period": 0.9475,
+     "the_same_for_the_difference_of_periods": 0.945,
+     "the_true_share_uncorrected": 0.9525,
+     "the_true_share_corrected": 0.95,
+     "the_true_share_corrected_in_its_group": null
+    }
+   },
+   "code_shared": {
+    "true_share": 0.0666,
+    "models_share": 0.0668,
+    "mean_estimate": 0.0669,
+    "mean_corrected": 0.0669,
+    "mean_width_of_the_corrected_interval": 0.0462,
+    "corrected_share_given": 1.0,
+    "how_often_the_95%_interval_holds": {
+     "the_models_share": 0.95,
+     "the_same_in_one_period": 0.8455,
+     "the_same_for_the_difference_of_periods": 0.9375,
+     "the_true_share_uncorrected": 0.95,
+     "the_true_share_corrected": 0.9425,
+     "the_true_share_corrected_in_its_group": null
+    }
+   },
+   "preregistration": {
+    "true_share": 0.0495,
+    "models_share": 0.0494,
+    "mean_estimate": 0.0503,
+    "mean_corrected": 0.0503,
+    "mean_width_of_the_corrected_interval": 0.0404,
+    "corrected_share_given": 1.0,
+    "how_often_the_95%_interval_holds": {
+     "the_models_share": 0.95,
+     "the_same_in_one_period": 0.917,
+     "the_same_for_the_difference_of_periods": 0.9275,
+     "the_true_share_uncorrected": 0.95,
+     "the_true_share_corrected": 0.9375,
+     "the_true_share_corrected_in_its_group": null
+    }
+   }
+  },
+  "few_errors": {
+   "agreement_figure": {
+    "true_share": 0.5088,
+    "models_share": 0.4837,
+    "mean_estimate": 0.4839,
+    "mean_corrected": 0.5084,
+    "mean_width_of_the_corrected_interval": 0.2323,
+    "corrected_share_given": 0.96,
+    "how_often_the_95%_interval_holds": {
+     "the_models_share": 0.9425,
+     "the_same_in_one_period": 0.919,
+     "the_same_for_the_difference_of_periods": 0.9225,
+     "the_true_share_uncorrected": 0.895,
+     "the_true_share_corrected": 0.9349,
+     "the_true_share_corrected_in_its_group": 0.9575
+    }
+   },
+   "agreement_every_variable": {
+    "true_share": 0.2054,
+    "models_share": 0.1957,
+    "mean_estimate": 0.1984,
+    "mean_corrected": 0.197,
+    "mean_width_of_the_corrected_interval": 0.1829,
+    "corrected_share_given": 0.985,
+    "how_often_the_95%_interval_holds": {
+     "the_models_share": 0.94,
+     "the_same_in_one_period": 0.8505,
+     "the_same_for_the_difference_of_periods": 0.885,
+     "the_true_share_uncorrected": 0.9225,
+     "the_true_share_corrected": 0.9289,
+     "the_true_share_corrected_in_its_group": 0.9325
+    }
+   },
+   "codebook_shared": {
+    "true_share": 0.1454,
+    "models_share": 0.1487,
+    "mean_estimate": 0.1502,
+    "mean_corrected": 0.1481,
+    "mean_width_of_the_corrected_interval": 0.112,
+    "corrected_share_given": 1.0,
+    "how_often_the_95%_interval_holds": {
+     "the_models_share": 0.9525,
+     "the_same_in_one_period": 0.928,
+     "the_same_for_the_difference_of_periods": 0.935,
+     "the_true_share_uncorrected": 0.94,
+     "the_true_share_corrected": 0.9425,
+     "the_true_share_corrected_in_its_group": null
+    }
+   },
+   "automated_compared": {
+    "true_share": 0.3514,
+    "models_share": 0.3437,
+    "mean_estimate": 0.3445,
+    "mean_corrected": 0.3489,
+    "mean_width_of_the_corrected_interval": 0.1964,
+    "corrected_share_given": 0.93,
+    "how_often_the_95%_interval_holds": {
+     "the_models_share": 0.925,
+     "the_same_in_one_period": 0.8905,
+     "the_same_for_the_difference_of_periods": 0.885,
+     "the_true_share_uncorrected": 0.9225,
+     "the_true_share_corrected": 0.9194,
+     "the_true_share_corrected_in_its_group": 0.9425
+    }
+   },
+   "data_shared": {
+    "true_share": 0.1748,
+    "models_share": 0.1721,
+    "mean_estimate": 0.1734,
+    "mean_corrected": 0.1754,
+    "mean_width_of_the_corrected_interval": 0.1022,
+    "corrected_share_given": 1.0,
+    "how_often_the_95%_interval_holds": {
+     "the_models_share": 0.9475,
+     "the_same_in_one_period": 0.934,
+     "the_same_for_the_difference_of_periods": 0.9475,
+     "the_true_share_uncorrected": 0.945,
+     "the_true_share_corrected": 0.9425,
+     "the_true_share_corrected_in_its_group": null
+    }
+   },
+   "code_shared": {
+    "true_share": 0.0623,
+    "models_share": 0.0623,
+    "mean_estimate": 0.0616,
+    "mean_corrected": 0.0624,
+    "mean_width_of_the_corrected_interval": 0.0577,
+    "corrected_share_given": 1.0,
+    "how_often_the_95%_interval_holds": {
+     "the_models_share": 0.95,
+     "the_same_in_one_period": 0.8005,
+     "the_same_for_the_difference_of_periods": 0.93,
+     "the_true_share_uncorrected": 0.95,
+     "the_true_share_corrected": 0.93,
+     "the_true_share_corrected_in_its_group": null
+    }
+   },
+   "preregistration": {
+    "true_share": 0.0495,
+    "models_share": 0.0494,
+    "mean_estimate": 0.0488,
+    "mean_corrected": 0.0479,
+    "mean_width_of_the_corrected_interval": 0.0482,
+    "corrected_share_given": 1.0,
+    "how_often_the_95%_interval_holds": {
+     "the_models_share": 0.955,
+     "the_same_in_one_period": 0.9345,
+     "the_same_for_the_difference_of_periods": 0.9075,
+     "the_true_share_uncorrected": 0.955,
+     "the_true_share_corrected": 0.915,
+     "the_true_share_corrected_in_its_group": null
+    }
+   }
+  },
+  "many_errors": {
+   "agreement_figure": {
+    "true_share": 0.5326,
+    "models_share": 0.4249,
+    "mean_estimate": 0.4282,
+    "mean_corrected": 0.5331,
+    "mean_width_of_the_corrected_interval": 0.3086,
+    "corrected_share_given": 0.7975,
+    "how_often_the_95%_interval_holds": {
+     "the_models_share": 0.9325,
+     "the_same_in_one_period": 0.9205,
+     "the_same_for_the_difference_of_periods": 0.925,
+     "the_true_share_uncorrected": 0.17,
+     "the_true_share_corrected": 0.9279,
+     "the_true_share_corrected_in_its_group": 0.965
+    }
+   },
+   "agreement_every_variable": {
+    "true_share": 0.2129,
+    "models_share": 0.1726,
+    "mean_estimate": 0.1751,
+    "mean_corrected": 0.2181,
+    "mean_width_of_the_corrected_interval": 0.2344,
+    "corrected_share_given": 0.9675,
+    "how_often_the_95%_interval_holds": {
+     "the_models_share": 0.9225,
+     "the_same_in_one_period": 0.836,
+     "the_same_for_the_difference_of_periods": 0.8475,
+     "the_true_share_uncorrected": 0.715,
+     "the_true_share_corrected": 0.9302,
+     "the_true_share_corrected_in_its_group": 0.9525
+    }
+   },
+   "codebook_shared": {
+    "true_share": 0.1505,
+    "models_share": 0.149,
+    "mean_estimate": 0.1496,
+    "mean_corrected": 0.1475,
+    "mean_width_of_the_corrected_interval": 0.16,
+    "corrected_share_given": 1.0,
+    "how_often_the_95%_interval_holds": {
+     "the_models_share": 0.9525,
+     "the_same_in_one_period": 0.929,
+     "the_same_for_the_difference_of_periods": 0.915,
+     "the_true_share_uncorrected": 0.95,
+     "the_true_share_corrected": 0.9475,
+     "the_true_share_corrected_in_its_group": null
+    }
+   },
+   "automated_compared": {
+    "true_share": 0.3591,
+    "models_share": 0.3614,
+    "mean_estimate": 0.3583,
+    "mean_corrected": 0.3394,
+    "mean_width_of_the_corrected_interval": 0.2564,
+    "corrected_share_given": 0.86,
+    "how_often_the_95%_interval_holds": {
+     "the_models_share": 0.905,
+     "the_same_in_one_period": 0.887,
+     "the_same_for_the_difference_of_periods": 0.8625,
+     "the_true_share_uncorrected": 0.905,
+     "the_true_share_corrected": 0.9128,
+     "the_true_share_corrected_in_its_group": 0.95
+    }
+   },
+   "data_shared": {
+    "true_share": 0.173,
+    "models_share": 0.1727,
+    "mean_estimate": 0.1733,
+    "mean_corrected": 0.1741,
+    "mean_width_of_the_corrected_interval": 0.1444,
+    "corrected_share_given": 1.0,
+    "how_often_the_95%_interval_holds": {
+     "the_models_share": 0.9575,
+     "the_same_in_one_period": 0.943,
+     "the_same_for_the_difference_of_periods": 0.945,
+     "the_true_share_uncorrected": 0.955,
+     "the_true_share_corrected": 0.9475,
+     "the_true_share_corrected_in_its_group": null
+    }
+   },
+   "code_shared": {
+    "true_share": 0.0649,
+    "models_share": 0.0679,
+    "mean_estimate": 0.0673,
+    "mean_corrected": 0.0669,
+    "mean_width_of_the_corrected_interval": 0.0717,
+    "corrected_share_given": 1.0,
+    "how_often_the_95%_interval_holds": {
+     "the_models_share": 0.9475,
+     "the_same_in_one_period": 0.857,
+     "the_same_for_the_difference_of_periods": 0.925,
+     "the_true_share_uncorrected": 0.9425,
+     "the_true_share_corrected": 0.95,
+     "the_true_share_corrected_in_its_group": null
+    }
+   },
+   "preregistration": {
+    "true_share": 0.0531,
+    "models_share": 0.0529,
+    "mean_estimate": 0.0539,
+    "mean_corrected": 0.055,
+    "mean_width_of_the_corrected_interval": 0.0641,
+    "corrected_share_given": 1.0,
+    "how_often_the_95%_interval_holds": {
+     "the_models_share": 0.955,
+     "the_same_in_one_period": 0.9325,
+     "the_same_for_the_difference_of_periods": 0.9175,
+     "the_true_share_uncorrected": 0.9575,
+     "the_true_share_corrected": 0.94,
+     "the_true_share_corrected_in_its_group": null
+    }
+   }
+  }
+ }
+}
