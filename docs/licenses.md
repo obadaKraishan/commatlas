@@ -122,6 +122,9 @@ and a pilot of 20, with some more in the place of works that cannot be used.
 - **Where they go.** To a local folder that this repository ignores, and that no release command
   reads. For the coding by a model they go to Anthropic's Messages API, by Message Batches, under
   the terms in the next section.
+- **A second person** who codes gets the pages of the works they code, 20 for the training and 50 of
+  the gold set, for that coding and nothing else. The pages stay out of this repository and of every
+  release.
 - **What is never shipped:** the texts, any passage from them, and the pages made for the human
   coders. What is published is the ids, the codes and counts.
 

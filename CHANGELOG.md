@@ -35,6 +35,26 @@ All notable changes to this project are recorded here. The format follows
   after seeing the counts, and the plan says why (section 10, items 18 and 19). Haiku codes the same
   1,000 works, and its results stand beside Sonnet's. `freeze` records both set-ups, and refuses one
   that the rule does not give unless `--departure` names the place in the plan.
+- **The gold set** (`data/reporting/gold_v1.json`): 150 works of the sample, drawn on 2026-12-29 by
+  the plan's rule from the 379 usable texts that were there, and the 50 of them for a second coding.
+  Ids, groups and places only. What the plan had left open was written into its section 10 first
+  (items 21 to 29).
+- **`python -m commatlas.study`** starts the study's steps after the pilot:
+  - `gold halves`, `draw`, `kit`, `sitting` and `lock`: the draw, the pages and the coder's sheet, what
+    is still missing after a sitting (cells, never a code) with a dated copy, and the lock, which
+    makes a sheet's SHA-256 public;
+  - `second kit`, `zip`, `training-compare`, `again-kit`, `source-kit` and `source-check`: a second
+    person's folders and training, the first coder's second coding if there is no second person, and
+    the check of 30 works against the article's own page;
+  - `sample read`: both frozen set-ups read the sample by Message Batches, in slices, for at most $35
+    together. It sends nothing before both gold sheets are locked, every text has its final status
+    and everything is as frozen;
+  - `figures score` and `compute`: the scoring, which runs once, and the shares with their intervals,
+    also corrected for the model's errors.
+- **`scripts/second_reporting_figures.py`** computes the scores and the main figures again and shares no
+  code with the package. **`scripts/simulate_reporting_study.py`** draws studies from an invented
+  frame whose true shares are known and counts how often the intervals hold them
+  (`results/reporting_simulation_v1.json`).
 - **`commatlas tag` and the batch runs** take the cross-variable rules of the codebook they are given.
   The prompt of the CommAtlas codebook is unchanged.
 
