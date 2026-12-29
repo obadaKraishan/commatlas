@@ -106,7 +106,8 @@ effort, with the same prompt. It codes the same works. Its codes are not the stu
 
 **The human coders** read the same text as local pages, in which the terms of a fixed list
 (`data/reporting/terms_v1.csv`) are highlighted. The list is the same for every work. The pages
-never show a model's answer. Coders are named `coder_1` and `coder_2`.
+never show a model's answer. Coders are named `coder_1` and `coder_2`. A second person first codes the
+pilot's 20 works as training (changed: [section 10](#10-changes-to-this-plan), 22).
 
 **The pilot,** in this order:
 1. the coders code its 20 works alone;
@@ -121,8 +122,9 @@ the work stops for the maintainer's decision. The pilot's figures are developmen
 nothing else and are not results.
 
 ## 6. The gold set
-**What it is.** Works of the sample, coded by hand, blind to the models' codes. Both models read
-them only after the human sheets are back.
+**What it is.** Works of the sample, coded by hand, blind to the models' codes. No model reads any
+work of the sample before the human sheets are back, checked and locked (changed:
+[section 10](#10-changes-to-this-plan), 23 and 25).
 
 **Its size** follows from the median minutes per work in the pilot, and from nothing else:
 
@@ -153,7 +155,8 @@ two is reported for each variable beside the model's.
 **The bar** is that of the [validation plan](validation-plan.md): a variable passes when
 Krippendorff's alpha (nominal) between the model and the gold codes is at least 0.70, on the point
 estimate. When its interval (2,000 bootstrap resamples of works, seed 20261225) goes below 0.70,
-the results say so. There are three additions:
+the results say so. A gold work that a coder could not code is left out (added:
+[section 10](#10-changes-to-this-plan), 24). There are three additions:
 - **Works to which a variable does not apply.** A work that both sides call `not_applicable` does
   not count for that variable. For `reliability_index`, `reliability_level` and
   `reliability_lowest`, `none` has that role.
@@ -180,7 +183,8 @@ the results say so. There are three additions:
 | `code_sharing` | shared (`repository_or_link`, `in_article_or_supplement`), or not (the other two) |
 | `preregistration` | reported (`link`, `claimed`), or `none` |
 
-A variable that fails in both versions is not used in any result. The results say which.
+A variable that fails in both versions is not used in any result. The results say which. What that
+means for each main figure is in [section 10](#10-changes-to-this-plan), 27.
 
 **The gold set is scored once,** for the study's set-up and the comparison at the same time
 (changed: [section 10](#10-changes-to-this-plan), 19). The bar is applied to the study's set-up alone:
@@ -223,8 +227,8 @@ Every other table by group, period and category is descriptive.
   share, and p and n its own share and number of works. For a share inside a subgroup, v is the
   linearized variance of the ratio. When p is 0 or 1, p(1 - p) is taken as equal in every cell,
   and it cancels.
-- **Between periods,** the difference between the first and the last with its 95% interval. There
-  is no other test.
+- **Between periods,** the difference between the first and the last with its 95% interval (its
+  formula: [section 10](#10-changes-to-this-plan), 28). There is no other test.
 
 **Beside the main figures:**
 - **the same main figures from the comparison's codes,** for the same variables in the same versions
@@ -233,9 +237,10 @@ Every other table by group, period and category is descriptive.
   [section 10](#10-changes-to-this-plan), 17);
 - **the same without the largest journal** (1,893 works of the frame), taken out of both the
   sample and the frame's counts;
-- **the same corrected for the model's errors:** the model's share plus the weighted mean
-  difference between gold and model codes on the gold works (its interval:
-  [section 10](#10-changes-to-this-plan), 4);
+- **the same corrected for the model's errors** (changed: [section 10](#10-changes-to-this-plan),
+  21): numerator and denominator of the model's share, each plus the weighted mean difference
+  between gold and model codes on the gold works. Overall only, with main figure 1 also inside the
+  content analyses and main figure 3 inside the computational works;
 - **the abstract-based tags against the full-text codes:** `method_manual_content_analysis` with
   `human_coding` = `quantitative`, `primary_method` = `computational` with `automated_coding`
   other than `none`, and `empirical` with `empirical`;
@@ -251,7 +256,8 @@ Every other table by group, period and category is descriptive.
   codebook, this plan and the code.
 - **Not published:** the texts, any passage from them, and the reading pages.
 - **Provenance.** A model's codes are `llm_generated_unreviewed`, with the model's name. The
-  gold codes are `human_written`.
+  gold codes are `human_written`. The comparison's codes stand in a file of their own (added:
+  [section 10](#10-changes-to-this-plan), 26).
 - **What the codes are not.** They say what an article reports. They do not judge its quality, and
   an article that reports nothing may still have done the work.
 - **People.** No author is named, and nothing is recorded about one.
@@ -418,6 +424,58 @@ gold work was coded (the maintainer's decisions).
     - **`reliability_reported`:** one coder looks at a few units again during the revision, settles
       some discrepancies without giving a figure, and says that this was no test of reliability. In
       the pilot: `discussion_only`.
+
+**2026-12-29, before the gold set was drawn,** and before a person or a model read any text of the
+sample (the maintainer's decisions). Only a program had looked at the texts that were there.
+
+21. **The corrected shares** (item 4). They use the six strata of the gold set: the three groups, each
+    in the two halves of the word rule.
+    - **The estimate.** A main figure is a ratio. In each stratum, take the mean difference, gold
+      minus model, over its gold works, each with its cell's weight. Do this for the numerator and
+      for the denominator. Weight the six means with the strata's shares of the frame, estimated from
+      all eligible works of the sample, and add the sum to the model's numerator or denominator. Then
+      divide.
+    - **Missing codes.** A gold work without a gold code, or without a code of the model, for a
+      variable that the figure uses is left out of that figure's correction.
+    - **The interval** is a bootstrap with 2,000 draws and seed 20261225. In each draw, works are
+      drawn again within the 15 cells and, apart from that, gold works within the six strata, and
+      everything above is computed again, the strata's shares included. The limits are the 2.5th and
+      97.5th percentiles.
+    - **The limits** and the estimate are cut at 0 and 100%.
+    - **No corrected share** is given when the interval, so cut, is wider than 50 points, or when a
+      draw has no denominator above zero. The text then says that the gold set is too small for it.
+    - **Overall only,** never by period. Two more are given inside the groups where the gold set is
+      densest: main figure 1 in the content analyses, and main figure 3 in the computational works.
+      They use the two strata and the five cells of their group.
+22. **The second person** (item 6) trains with codebook 1.1, not 1.0. The training's differences are
+    shown to that person with the codebook's rules. They are no result. Once the person is named, this
+    plan says whether it is the same `coder_2` as in the gold set of CommAtlas's tags.
+23. **When the models read.** No model reads any work of the sample before both gold sheets, the first
+    coder's 150 works and the second coding of the 50, are back, checked and locked. Then both set-ups
+    read all 1,000 works in one go, so the gold works are read under the same conditions as the rest.
+24. **A gold work that a coder cannot code** is not replaced. It stays in the sample, is left out of
+    the scoring and of the correction, and is counted with its reason. A work that only one of two
+    people can code is left out for every variable. With more than 8 such works, the study stops for
+    the maintainer's decision.
+25. **The lock.** When a sheet is complete, a read-only copy is made and its SHA-256 is made public
+    here in the repository. After that no code changes.
+26. **The comparison's codes** (Claude Haiku 5.5) are published too, in a file of their own that says
+    what they are: the comparison, `llm_generated_unreviewed`, with the model's name.
+27. **A figure whose variable is not validated.** Section 6 says that such a variable is not used. For
+    the main figures this means:
+    - A main figure is given only when every variable it uses has passed, in a version that still
+      shows what the figure needs. Main figure 2 needs the full `human_coding`, because the coarser
+      version puts `qualitative` and `none` together.
+    - **`coders` is the one exception.** If it passes in neither version, main figure 1 is given
+      without setting one coder who coded twice apart (item 1), and the results say so.
+    - **`empirical`** will probably be "not validated", because the frame is empirical by its tags and
+      hardly any gold work will be `not_empirical`. Then no work leaves the denominators of main
+      figure 4 because of it. How many the model calls `not_empirical` is still counted.
+28. **The difference between two periods** gets Newcombe's interval, made from the two periods' Wilson
+    intervals: with shares p and q and limits (l, u) and (m, v), from
+    p - q - sqrt((p - l)² + (v - q)²) to p - q + sqrt((u - p)² + (q - m)²).
+29. **The word rule** of section 6 is applied to the text as the model gets it, with the title and the
+    abstract. The pages show the same text.
 
 ## References
 - Kruijt et al. (2026). *Media and Communication, 14*. https://doi.org/10.17645/mac.12178. The
