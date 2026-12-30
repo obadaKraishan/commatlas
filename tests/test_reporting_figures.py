@@ -46,28 +46,62 @@ def test_a_cell_stands_for_its_works_inside_the_population():
     assert figures.Cell(200, 0, 0).inside == 200
 
 
-def test_a_share_of_all_works_has_the_plans_variance():
-    sizes = {A: 100.0, B: 900.0}
-    s = figures.share(sizes, values(A, 12, 20) + values(B, 6, 30))
-    p = 0.1 * 0.6 + 0.9 * 0.2
-    v = 0.1**2 * (1 - 0.2) * 0.6 * 0.4 / 19 + 0.9**2 * (1 - 30 / 900) * 0.2 * 0.8 / 29
-    assert s.share == pytest.approx(p) and s.effective_n == pytest.approx(p * (1 - p) / v)
-    assert (s.low, s.high) == pytest.approx(wilson(p, p * (1 - p) / v))
-    assert (s.has, s.of, s.coded, s.without_a_code) == (18, 50, 50, 0)
-
-
-def test_a_share_inside_a_subgroup_is_a_ratio_with_its_linearized_variance():
-    sizes = {A: 100.0, B: 900.0}
-    s = figures.share(sizes, values(A, 6, 12, 8) + values(B, 2, 6, 24))
-    x = 0.1 * 12 / 20 + 0.9 * 6 / 30
-    p = (0.1 * 6 / 20 + 0.9 * 2 / 30) / x
-    v = 0.0
-    for w, n, big, has, of in ((0.1, 20, 100, 6, 12), (0.9, 30, 900, 2, 6)):
+def sample_sizes(cells):
+    """The share, section 8's effective sample size, and the one it uses when p is 0 or 1, by hand.
+    ``cells`` holds (works it stands for, coded, that count, that have it)."""
+    whole = sum(size for size, *_ in cells)
+    x = sum(size / whole * of / n for size, n, of, _ in cells)
+    p = sum(size / whole * has / n for size, n, _, has in cells) / x
+    v = alike = 0.0
+    for size, n, of, has in cells:
         e = [1 - p] * has + [-p] * (of - has) + [0.0] * (n - of)
         m = sum(e) / n
-        v += w**2 * (1 - n / big) * sum((i - m) ** 2 for i in e) / (n - 1) / n
-    assert s.share == pytest.approx(p)
-    assert s.effective_n == pytest.approx(p * (1 - p) * x**2 / v)
+        a = (size / whole / x) ** 2 * (1 - n / size) / (n - 1)
+        v += a * sum((i - m) ** 2 for i in e) / n
+        alike += a * of / n
+    return p, p * (1 - p) / v if v else math.inf, 1 / alike
+
+
+#: Two cells each, and whether section 8's own sample size is the smaller one (item 30).
+CASES = {
+    "all works, the even spread": ([(100, 20, 20, 12), (900, 30, 30, 6)], False),
+    "all works, the plan's variance": ([(300, 30, 30, 0), (700, 10, 10, 5)], True),
+    "a subgroup, the even spread": ([(100, 20, 12, 6), (900, 30, 6, 1)], False),
+    "a subgroup, the plan's variance": ([(300, 30, 20, 0), (700, 12, 8, 4)], True),
+    "a heavy cell with none": ([(100, 20, 20, 2), (900, 30, 30, 0)], False),
+    "every cell all or none": ([(100, 20, 20, 20), (900, 30, 30, 0)], False),
+}
+
+
+@pytest.mark.parametrize(("cells", "the_plans"), CASES.values(), ids=list(CASES))
+def test_a_share_takes_the_smaller_of_two_sample_sizes(cells, the_plans):
+    (a, *in_a), (b, *in_b) = cells
+    rows = [
+        r for cell, (n, of, has) in ((A, in_a), (B, in_b)) for r in values(cell, has, of, n - of)
+    ]
+    s = figures.share({A: float(a), B: float(b)}, rows)
+    p, plans, even = sample_sizes(cells)
+    assert (plans < even) is the_plans
+    assert s.share == pytest.approx(p) and s.effective_n == pytest.approx(min(plans, even))
+    assert (s.low, s.high) == pytest.approx(wilson(p, min(plans, even)))
+    second = script("second_reporting_figures").estimate({A: a, B: b}, rows)
+    assert second == pytest.approx((s.share, s.low, s.high))
+
+
+def test_a_share_of_all_works_has_the_plans_variance():
+    s = figures.share({A: 300.0, B: 700.0}, values(A, 0, 30) + values(B, 5, 10))
+    v = 0.7**2 * (1 - 10 / 700) * 0.5 * 0.5 / 9
+    assert s.share == pytest.approx(0.35) and s.effective_n == pytest.approx(0.35 * 0.65 / v)
+    assert (s.has, s.of, s.coded, s.without_a_code) == (5, 40, 40, 0)
+
+
+def test_a_rare_practice_missing_from_a_heavy_cell_does_not_look_certain():
+    """2 of 20 in a cell with a tenth of the weight, 0 of 30 in the other: a share of 1%."""
+    s = figures.share({A: 100.0, B: 900.0}, values(A, 2, 20) + values(B, 0, 30))
+    _, plans, _ = sample_sizes([(100, 20, 20, 2), (900, 30, 30, 0)])
+    assert s.share == pytest.approx(0.01)
+    assert plans > 200 and s.effective_n < 50
+    assert s.high > 0.10 > 2 * wilson(0.01, plans)[1]
 
 
 @pytest.mark.parametrize("has", [0, 1])
@@ -250,6 +284,8 @@ def test_the_intervals_hold_the_true_shares_about_as_often_as_they_say():
     summary = sim.summary("few_errors", done)
     held = [r["how_often_the_95%_interval_holds"] for r in summary.values()]
     assert all(h["the_models_share"] >= 0.85 for h in held)
+    # In one period, rare practices too (item 30).
+    assert all(h["the_same_in_one_period"] >= 0.9 for h in held)
     assert sum(h["the_models_share"] for h in held) / len(held) > 0.92
     assert sum(h["the_true_share_corrected"] for h in held) / len(held) > 0.88
     for r in summary.values():

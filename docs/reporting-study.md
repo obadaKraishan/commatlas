@@ -223,10 +223,10 @@ Every other table by group, period and category is descriptive.
   cell is reported.
 - **Intervals** (changed: [section 10](#10-changes-to-this-plan), 30). 95% Wilson intervals with an
   effective sample size, n = p(1 - p) / v. Here v is the variance of the stratified estimate, with
-  the finite population correction: the sum over cells of W²(1 - f) p(1 - p) / (n - 1), with W the cell's
-  share of the frame, f its sampled share, and p and n its own share and number of works. For a
-  share inside a subgroup, v is the linearized variance of the ratio. When p is 0 or 1, p(1 - p) is
-  taken as equal in every cell, and it cancels.
+  the finite population correction: the sum over cells of W²(1 - f) p(1 - p) / (n - 1), with W the
+  cell's share of the frame, f its sampled share, and p and n its own share and number of works. For
+  a share inside a subgroup, v is the linearized variance of the ratio. When p is 0 or 1, p(1 - p)
+  is taken as equal in every cell, and it cancels.
 - **Between periods,** the difference between the first and the last with its 95% interval (its
   formula: [section 10](#10-changes-to-this-plan), 28). There is no other test.
 
