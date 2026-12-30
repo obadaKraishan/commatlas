@@ -217,16 +217,16 @@ Every other table by group, period and category is descriptive.
 - **The codes** are the study's model's, for every work of the sample. A work that the model calls
   `not_empirical` leaves the denominators and is counted. A code that the model could not give is
   missing, is left out, and is counted.
-- **Weights** (changed: [section 10](#10-changes-to-this-plan), 2). Each work stands for (works of
-  the frame in its cell) / (works coded in its cell).
+- **Weights** (changed: [section 10](#10-changes-to-this-plan), 2 and 31). Each work stands for
+  (works of the frame in its cell) / (works coded in its cell).
   This takes works without an eligible text to be like the others in their cell. Their number by
   cell is reported.
-- **Intervals.** 95% Wilson intervals with an effective sample size, n = p(1 - p) / v. Here v is
-  the variance of the stratified estimate, with the finite population correction: the sum over
-  cells of W²(1 - f) p(1 - p) / (n - 1), with W the cell's share of the frame, f its sampled
-  share, and p and n its own share and number of works. For a share inside a subgroup, v is the
-  linearized variance of the ratio. When p is 0 or 1, p(1 - p) is taken as equal in every cell,
-  and it cancels.
+- **Intervals** (changed: [section 10](#10-changes-to-this-plan), 30). 95% Wilson intervals with an
+  effective sample size, n = p(1 - p) / v. Here v is the variance of the stratified estimate, with
+  the finite population correction: the sum over cells of W²(1 - f) p(1 - p) / (n - 1), with W the
+  cell's share of the frame, f its sampled share, and p and n its own share and number of works. For
+  a share inside a subgroup, v is the linearized variance of the ratio. When p is 0 or 1, p(1 - p)
+  is taken as equal in every cell, and it cancels.
 - **Between periods,** the difference between the first and the last with its 95% interval (its
   formula: [section 10](#10-changes-to-this-plan), 28). There is no other test.
 
@@ -476,6 +476,31 @@ sample (the maintainer's decisions). Only a program had looked at the texts that
     p - q - sqrt((p - l)² + (v - q)²) to p - q + sqrt((u - p)² + (q - m)²).
 29. **The word rule** of section 6 is applied to the text as the model gets it, with the title and the
     abstract. The pages show the same text.
+
+**2026-12-29, after the gold set was drawn** and before a model read any work of the sample (the
+maintainer's decisions):
+
+30. **The interval for rare practices.** For every share of section 8, also one inside a subgroup, the
+    effective sample size is now the smaller of two: p(1 - p) / v, and the one that section 8 uses
+    when p is 0 or 1. The interval for the difference between two periods (item 28) follows from it.
+    The corrected shares keep their bootstrap (item 21).
+    - **Why.** When a practice is rare, a cell with much weight may hold no work that has it. Such a
+      cell adds nothing to v, or next to nothing inside a subgroup, and the interval comes out too
+      narrow.
+    - **What showed it.** On invented studies whose true shares are known, section 8's intervals held
+      the share in only 80 to 86% of the cases for two main figures in one period: agreement figures
+      for every variable, and shared code. A second simulation with separate code, the real cells and
+      20,000 draws a period agrees. In one period, section 8's rule holds the share in 74 to 94.5% of
+      the draws, the new one in 95.5 to 99%.
+    - **The extra misses lie on one side:** the true share is above the upper limit. A rare practice
+      would look rarer than it is.
+    - **When it was decided:** on invented studies only, before a model read any work of the sample,
+      and without looking at a gold code.
+31. **Two readings of this plan,** written down because its text leaves them open:
+    - **The share of a cell's tried texts that are inside the population** (item 2) is taken from the
+      tried texts of the sample. The pilot's texts do not count.
+    - **A work that the first coder cannot code in a second pass** is left out for every variable, as
+      it is with a second person (item 24).
 
 ## References
 - Kruijt et al. (2026). *Media and Communication, 14*. https://doi.org/10.17645/mac.12178. The

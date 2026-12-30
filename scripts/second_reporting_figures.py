@@ -218,17 +218,17 @@ def estimate(cells, rows):
     p = top / bottom
     everyone = all(y == x for c in cells for y, x in in_cell[c])
     nobody = top == 0
-    variance = 0.0
+    seen, even = [], []  # in units of p(1 - p): as the works lie, and as if spread evenly
     for c in cells:
         n, size = len(in_cell[c]), cells[c]
-        if nobody or everyone:
-            spread = math.fsum(x for _, x in in_cell[c]) / (n - 1)
-        else:
+        heavy = size**2 * max(0, 1 - n / size) / n
+        even.append(heavy * math.fsum(x for _, x in in_cell[c]) / (n - 1))
+        if not nobody and not everyone:
             residuals = [y - p * x for y, x in in_cell[c]]
             middle = math.fsum(residuals) / n
             spread = math.fsum((e - middle) ** 2 for e in residuals) / (n - 1)
-            spread /= p * (1 - p)
-        variance += size**2 * max(0, 1 - n / size) * spread / n
+            seen.append(heavy * spread / (p * (1 - p)))
+    variance = max(math.fsum(seen), math.fsum(even))  # the larger one: the smaller sample size
     if variance == 0:
         return p, p, p
     p = 0.0 if nobody else 1.0 if everyone else p

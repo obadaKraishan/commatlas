@@ -75,6 +75,11 @@ def test_only_the_cells_on_which_two_people_agree_are_gold():
     # The first coder's own second coding changes no gold code.
     again = scores.gold_codes(first, second, [], ["a", "b"], person=False)
     assert again.codes == first and not again.differ
+    # A work that this second coding could not code is left out for every variable (item 31).
+    assert set(scores.gold_codes(first, second, ["W3"], ["a", "b"], person=False).codes) == {
+        "W1",
+        "W2",
+    }
 
 
 # -- one variable ---------------------------------------------------------------------------------

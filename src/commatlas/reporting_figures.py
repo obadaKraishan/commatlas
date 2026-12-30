@@ -1,5 +1,5 @@
 """The reporting study's figures (``docs/reporting-study.md``, section 8, and section 10, items 1,
-2, 17, 19, 21, 27 and 28).
+2, 17, 19, 21, 27, 28, 30 and 31).
 
 Everything is computed from one plain record, ``Study``: the cells of the frame, the works of the
 sample with their codes, the gold codes, and which variables passed. ``compute`` builds it from the
@@ -12,7 +12,8 @@ same figures again and shares no code with this module.
 - **A work without a code** of the model for a variable that a figure uses is left out of that
   figure, and counted.
 - **Intervals** are Wilson's with an effective sample size, from the linearized variance with the
-  finite population correction.
+  finite population correction; or, where that is smaller, the one for a practice that is equally
+  common in every cell (item 30).
 
 No id, title or text is in the results: counts, shares and OpenAlex source ids only.
 """
@@ -271,20 +272,17 @@ def share(sizes: Mapping[CellKey, float], values: Iterable[tuple[CellKey, Value 
         y_h, x_h = k[1, 1] / n, (k[1, 1] + k[0, 1]) / n
         y, x = y + w * y_h, x + w * x_h
         parts.append((n, w, max(0.0, 1 - n / sizes[cell]), y_h, x_h))
-    p = y / x
-    if 0 < has < of:
-        v = 0.0
-        for n, w, free, y_h, x_h in parts:
-            # The residuals y - p·x: 1 - p where a work has it, -p where it only counts, else 0.
-            squares = y_h * (1 - p) ** 2 + (x_h - y_h) * p**2
-            mean = y_h - p * x_h
-            v += w**2 * free * (squares - mean**2) / (n - 1)
-        v /= x**2
-        n_eff = p * (1 - p) / v if v > 0 else math.inf
-    else:
-        p = float(has > 0)
-        v = sum(w**2 * free * x_h / (n - 1) for n, w, free, _, x_h in parts) / x**2
-        n_eff = 1 / v if v > 0 else math.inf
+    p = y / x if 0 < has < of else float(has > 0)
+    # The variance of the share, and what it is per p(1 - p) when that is the same in every cell.
+    v = alike = 0.0
+    for n, w, free, y_h, x_h in parts:
+        # The residuals y - p·x: 1 - p where a work has it, -p where it only counts, else 0.
+        squares = y_h * (1 - p) ** 2 + (x_h - y_h) * p**2
+        mean = y_h - p * x_h
+        v += (w / x) ** 2 * free * (squares - mean**2) / (n - 1)
+        alike += (w / x) ** 2 * free * x_h / (n - 1)
+    # The smaller of the two: a heavy cell without a single work that has it adds nothing to v.
+    n_eff = min(p * (1 - p) / v if v > 0 else math.inf, 1 / alike if alike > 0 else math.inf)
     low, high = wilson(p, n_eff)
     return Share(p, low, high, n_eff, **tail)
 
