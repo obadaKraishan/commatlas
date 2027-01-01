@@ -1,0 +1,14 @@
+{
+ "what": "The locked sheets of the reporting study's gold set (docs/reporting-study.md, section 10, item 25): the SHA-256 of each read-only copy. No code changes after it.",
+ "sheets": {
+  "coder_1": {
+   "locked_utc": "2027-01-01T14:43:26Z",
+   "sheet_sha256": "ff5ef19c04452453c0227eb73b8b0b26eb065236862dbfd609a50edeb980e470",
+   "codes_sha256": "cb668e532db13523c591e816df25292e2aeaff2bcd86b1abbb15f8340497cdb2",
+   "codebook": "commatlas_reporting v1.1 sha256:0b7b561a4bcca81e5b4769a83d79b66997d6951adb2d2afeb7b986bb05cfb107",
+   "works": 150,
+   "coded": 150,
+   "cannot_code": {}
+  }
+ }
+}
